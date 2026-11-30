@@ -5,7 +5,7 @@ import { WEAPONS } from '../content/weapons';
 import type { Settings } from '../ui/types';
 import type { AssetLibrary } from './assets';
 import { BeamPool, ParticleSystem } from './particles';
-import { makeCrossTexture, makeDecalTexture, makeGlowTexture } from './textures';
+import { makeDecalTexture, makeGlowTexture } from './textures';
 
 const v3 = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -51,6 +51,7 @@ export class Fx {
   private muzzle: (w: WeaponId) => THREE.Vector3 = () => new THREE.Vector3();
   private glowTex = makeGlowTexture();
   private pickupTemplates = new Map<string, THREE.Object3D>();
+  private pulseMats: THREE.MeshStandardMaterial[] = [];
   private geoSphere = new THREE.SphereGeometry(1, 16, 12);
   private geoCone: THREE.BufferGeometry;
   private geoRing = new THREE.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2);
@@ -375,40 +376,29 @@ export class Fx {
   }
 
   // ----------------------------------------------------------- pickups
+  /** Meshy pickup model, scaled to height, with a hue-agnostic pulsing emissive (all of one kind pulse together). */
+  private meshyPickup(id: string, height: number, tint: number): THREE.Object3D {
+    const t = this.assets.makeStatic(id, height, { lod: false, cloneMaterials: true });
+    t.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m && m.isMeshStandardMaterial) {
+        m.emissive = new THREE.Color(tint);
+        if (m.map) m.emissiveMap = m.map;
+        m.emissiveIntensity = 0.3;
+        this.pulseMats.push(m);
+      }
+    });
+    return t;
+  }
+
   private pickupTemplate(kind: string): THREE.Object3D {
     let t = this.pickupTemplates.get(kind);
     if (t) return t;
-    if (kind === 'ammo_coil' || kind === 'ammo_arc') {
-      const tint = kind === 'ammo_coil' ? 0xffa030 : 0x70c0ff;
-      t = this.assets.makeStatic('env.ammo_box', 0.32, { lod: false, cloneMaterials: true });
-      t.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-        if (m && m.emissive) {
-          m.emissive.setHex(tint);
-          m.emissiveIntensity = 0.35;
-        }
-      });
-      // tinted stripe so the two types read at a glance
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.2), new THREE.MeshBasicMaterial({ color: tint }));
-      stripe.position.y = 0.2;
-      t.add(stripe);
-    } else if (kind === 'health') {
-      const tx = makeCrossTexture();
-      const m = new THREE.MeshStandardMaterial({ map: tx, emissive: 0x552222, emissiveIntensity: 0.6, roughness: 0.6 });
-      t = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.22), m);
-      t.position.y = 0.1;
-      const g = new THREE.Group();
-      g.add(t);
-      t = g;
-    } else if (kind === 'salvage') {
-      const m = new THREE.MeshStandardMaterial({ color: 0xd9a030, emissive: 0xffa010, emissiveIntensity: 0.9, metalness: 0.7, roughness: 0.35 });
-      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), m);
-      mesh.position.y = 0.13;
-      mesh.scale.y = 1.4;
-      const g = new THREE.Group();
-      g.add(mesh);
-      t = g;
-    } else if (kind === 'armor') {
+    if (kind === 'ammo_coil') t = this.meshyPickup('meshy.pickups.coil_cell', 0.35, 0xffa030);
+    else if (kind === 'ammo_arc') t = this.meshyPickup('meshy.pickups.arc_charge', 0.4, 0x70c0ff);
+    else if (kind === 'health') t = this.meshyPickup('meshy.pickups.health_kit', 0.3, 0x40ffd0);
+    else if (kind === 'salvage') t = this.meshyPickup('meshy.pickups.salvage', 0.35, 0xffb040);
+    else if (kind === 'armor') {
       const m = new THREE.MeshStandardMaterial({ color: 0x6a8aa8, emissive: 0x2a60a0, emissiveIntensity: 0.8, metalness: 0.6, roughness: 0.4 });
       const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.07, 6), m);
       mesh.rotation.x = Math.PI / 2;
@@ -417,7 +407,7 @@ export class Fx {
       g.add(mesh);
       t = g;
     } else if (kind.startsWith('weapon_')) {
-      const id = kind === 'weapon_coil_carbine' ? 'weapon.coil_carbine' : 'weapon.arc_scattergun';
+      const id = kind === 'weapon_coil_carbine' ? 'meshy.weapons.coil_carbine' : 'meshy.weapons.arc_scattergun';
       const gun = this.assets.rawClone(id);
       const g = new THREE.Group();
       if (gun) {
@@ -445,6 +435,8 @@ export class Fx {
 
   private updatePickups(list: PickupRenderState[], time: number): void {
     for (const p of this.pickups.values()) p.seen = false;
+    const pulse = 0.3 + 0.22 * Math.sin(time * 4);
+    for (const m of this.pulseMats) m.emissiveIntensity = pulse;
     for (const pk of list) {
       let o = this.pickups.get(pk.id);
       if (!o) {

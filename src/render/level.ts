@@ -72,6 +72,9 @@ interface VentObj {
 
 interface GateObj {
   mesh: THREE.Mesh;
+  pos: { x: number; y: number; z: number };
+  /** Meshy blast gate model sitting on this gate (replaces the plain slab visually). */
+  prop?: THREE.Object3D;
   keys: string[];
   opensAfter: boolean;
 }
@@ -94,8 +97,9 @@ export class LevelView {
   private tmp = new THREE.Vector3();
   private landmarkMats = new Map<THREE.Material, THREE.Material>();
   groundMats: THREE.Material[] = [];
+  private dropBeacon: THREE.Sprite | null = null;
+  private blastGates: { obj: THREE.Object3D; pos: { x: number; y: number; z: number } }[] = [];
   private lamps: { pos: THREE.Vector3; color: number; intensity: number; strobe: boolean; sprite: THREE.Sprite }[] = [];
-  private levelRef: LevelDef | null = null;
 
   constructor(private assets: AssetLibrary, private fx: Fx) {}
 
@@ -116,6 +120,8 @@ export class LevelView {
     this.shaderMats = [];
     this.landmarkMats.clear();
     this.lamps = [];
+    this.dropBeacon = null;
+    this.blastGates = [];
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
   }
@@ -156,9 +162,9 @@ export class LevelView {
 
   build(level: LevelDef): void {
     this.clear();
-    this.levelRef = level;
     this.buildBoxes(level);
     this.buildProps(level);
+    this.matchBlastGates();
     this.buildSigns(level);
     this.buildVents(level);
     this.buildCaches(level);
@@ -180,7 +186,7 @@ export class LevelView {
         mesh.userData.sharedGeo = false;
         this.group.add(mesh);
         const keys = [b.id, b.gateOpensAfter, b.gateClosesOn].filter((k): k is string => !!k);
-        this.gates.push({ mesh, keys, opensAfter: !!b.gateOpensAfter });
+        this.gates.push({ mesh, pos: b.pos, keys, opensAfter: !!b.gateOpensAfter });
         // hazard trim on gates so they read as barriers
         continue;
       }
@@ -236,6 +242,7 @@ export class LevelView {
         }
       });
       this.group.add(obj);
+      if (/blast_gate/.test(p.asset)) this.blastGates.push({ obj, pos: p.pos });
       this.addPropHints(p.asset, p.pos, p.height ?? 2);
     }
     for (const p of level.landmarks) {
@@ -261,6 +268,22 @@ export class LevelView {
         this.shaderMats.push(mat);
         this.pillar = { flame, mat, glow };
       }
+    }
+  }
+
+  /** Pair each blast-gate prop with the nearest gate slab; the prop then follows that gate's open state. */
+  private matchBlastGates(): void {
+    for (const b of this.blastGates) {
+      let best: GateObj | null = null;
+      let bd = 6;
+      for (const g of this.gates) {
+        const d = Math.hypot(g.pos.x - b.pos.x, g.pos.z - b.pos.z);
+        if (d < bd) {
+          bd = d;
+          best = g;
+        }
+      }
+      if (best) best.prop = b.obj;
     }
   }
 
@@ -407,31 +430,39 @@ export class LevelView {
   // ------------------------------------------------------------- relay
   private buildRelay(level: LevelDef): void {
     const p = level.relay.pos;
-    const tower = this.assets.makeStatic('prop.signal_tower', 9, { lod: true });
-    tower.position.set(p.x, p.y, p.z);
-    tower.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) m.castShadow = m.receiveShadow = true;
-    });
-    this.group.add(tower);
+    // Use the level-placed mast if there is one near the relay point; otherwise spawn our own.
+    const placed = this.placedNear(level, /signal_tower|relay_uplink/, p, 12);
+    let top: THREE.Vector3;
+    if (placed) {
+      top = new THREE.Vector3(placed.pos.x, placed.pos.y + (placed.height ?? 9), placed.pos.z);
+    } else {
+      const tower = this.assets.makeStatic('meshy.props.relay_uplink', 9, { lod: true });
+      tower.position.set(p.x, p.y, p.z);
+      tower.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.castShadow = m.receiveShadow = true;
+      });
+      this.group.add(tower);
+      top = new THREE.Vector3(p.x, p.y + 9, p.z);
+    }
     const mat = makeBeamMaterial(0x4fe0ff);
     mat.fog = false;
     this.shaderMats.push(mat);
     const beam = new THREE.Mesh(columnGeometry(0.55, 0.9, 16, 2), mat);
-    beam.position.set(p.x, p.y + 9, p.z);
+    beam.position.copy(top);
     beam.scale.y = 260;
     beam.renderOrder = 3;
     beam.frustumCulled = false;
     this.group.add(beam);
     const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0x6fe8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
     lamp.scale.setScalar(5);
-    lamp.position.set(p.x, p.y + 9, p.z);
+    lamp.position.copy(top);
     this.group.add(lamp);
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x4fe0ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
     const ring = new THREE.Mesh(new THREE.RingGeometry(level.relay.interactRadius - 0.15, level.relay.interactRadius, 64, 1, 0, 0.001).rotateX(-Math.PI / 2), ringMat);
     ring.position.set(p.x, p.y + 0.06, p.z);
     this.group.add(ring);
-    this.relay = { beam, mat, lamp, top: new THREE.Vector3(p.x, p.y + 9, p.z), ring, ringProg: -1, radius: level.relay.interactRadius };
+    this.relay = { beam, mat, lamp, top, ring, ringProg: -1, radius: level.relay.interactRadius };
   }
 
   // -------------------------------------------------------- extraction
@@ -451,6 +482,22 @@ export class LevelView {
     const disc = new THREE.Mesh(new THREE.CircleGeometry(e.radius - 0.25, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9dffb8, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     disc.position.y = 0.05;
     group.add(col, ring, disc);
+    // Dropship parked beside the pad (unless the level already placed one); nose -X, open ramp +X.
+    if (!this.placedNear(level, /dropship/, e.pos, 25)) {
+      const ship = this.assets.makeStatic('meshy.props.dropship', 5, { lod: true });
+      ship.position.set(0, 0, -e.radius - 6);
+      ship.rotation.y = -Math.PI / 2; // ramp toward +Z (the approach)
+      ship.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.castShadow = m.receiveShadow = true;
+      });
+      group.add(ship);
+      const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff3020, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
+      beacon.scale.setScalar(1.4);
+      beacon.position.set(0, 5.2, -e.radius - 6);
+      group.add(beacon);
+      this.dropBeacon = beacon;
+    }
     this.group.add(group);
     this.extraction = { group, col, colMat, ring, ringMat, pos: new THREE.Vector3(e.pos.x, e.pos.y + 2, e.pos.z) };
   }
@@ -472,7 +519,8 @@ export class LevelView {
       // gates removed after an arena (gateOpensAfter) default to closed; gates that
       // close behind the player (gateClosesOn) default to open until told otherwise.
       const isOpen = open ?? !g.opensAfter;
-      g.mesh.visible = !isOpen;
+      g.prop?.parent && (g.prop.visible = !isOpen);
+      g.mesh.visible = !isOpen && !g.prop;
     }
 
     for (const v of this.vents) {
@@ -552,5 +600,13 @@ export class LevelView {
       e.ringMat.color.setHex(on ? 0x9dffb8 : 0x886644);
       if (on) this.fx.requestLight(e.pos, 0x9dffb8, 0.9, camPos);
     }
+
+    // lamps / strobes: sprite pulse + pooled-light candidates for nearby ones
+    for (const l of this.lamps) {
+      const on = l.strobe ? (Math.floor(time * 1.4 + l.pos.x) % 2 === 0 ? 1 : 0.15) : 0.85 + 0.15 * Math.sin(time * 3 + l.pos.z);
+      l.sprite.material.opacity = on;
+      if (camPos.distanceToSquared(l.pos) < 38 * 38) this.fx.requestLight(l.pos, l.color, l.intensity * on, camPos);
+    }
+    if (this.dropBeacon) this.dropBeacon.material.opacity = Math.floor(time * 1.2) % 2 === 0 ? 0.95 : 0.2;
   }
 }
