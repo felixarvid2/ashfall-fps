@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { BoxDef, LevelDef, SurfaceMat } from '../content/levelTypes';
+import type { BoxDef, LevelDef, PropDef, SurfaceMat } from '../content/levelTypes';
 import type { RenderFrame } from './types';
 import type { AssetLibrary } from './assets';
 import type { Fx } from './fx';
@@ -94,6 +94,8 @@ export class LevelView {
   private tmp = new THREE.Vector3();
   private landmarkMats = new Map<THREE.Material, THREE.Material>();
   groundMats: THREE.Material[] = [];
+  private lamps: { pos: THREE.Vector3; color: number; intensity: number; strobe: boolean; sprite: THREE.Sprite }[] = [];
+  private levelRef: LevelDef | null = null;
 
   constructor(private assets: AssetLibrary, private fx: Fx) {}
 
@@ -113,6 +115,7 @@ export class LevelView {
     this.pillar = null;
     this.shaderMats = [];
     this.landmarkMats.clear();
+    this.lamps = [];
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
   }
@@ -143,8 +146,17 @@ export class LevelView {
     return std;
   }
 
+  /** A level-placed prop whose asset matches `re` within `r` metres of `at`, if any. */
+  private placedNear(level: LevelDef, re: RegExp, at: { x: number; y: number; z: number }, r: number): PropDef | null {
+    for (const p of [...level.props, ...level.landmarks]) {
+      if (re.test(p.asset) && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) <= r) return p;
+    }
+    return null;
+  }
+
   build(level: LevelDef): void {
     this.clear();
+    this.levelRef = level;
     this.buildBoxes(level);
     this.buildProps(level);
     this.buildSigns(level);
@@ -224,6 +236,7 @@ export class LevelView {
         }
       });
       this.group.add(obj);
+      this.addPropHints(p.asset, p.pos, p.height ?? 2);
     }
     for (const p of level.landmarks) {
       const obj = this.assets.makeStatic(p.asset, p.height);
@@ -251,6 +264,31 @@ export class LevelView {
     }
   }
 
+  /** Small budget-conscious glows for lamp / beacon / furnace props (sprite + candidate for the pooled lights). */
+  private addPropHints(asset: string, pos: { x: number; y: number; z: number }, h: number): void {
+    const kind = asset.replace(/^meshy\.props\./, '');
+    if (kind === 'floodlight_tower') {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xfff0d0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.8, fog: false }));
+      sp.scale.setScalar(2.4);
+      sp.position.set(pos.x, pos.y + h * 0.95, pos.z);
+      this.group.add(sp);
+      this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y + h * 0.9, pos.z), color: 0xffe8c0, intensity: 1.4, strobe: false, sprite: sp });
+    } else if (kind === 'landing_beacon') {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffb020, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
+      sp.scale.setScalar(1.6);
+      sp.position.set(pos.x, pos.y + h * 0.92, pos.z);
+      this.group.add(sp);
+      this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y + h, pos.z), color: 0xffa020, intensity: 1.0, strobe: true, sprite: sp });
+    } else if (kind === 'smelter_furnace' || kind === 'slag_heap' || kind === 'vent_grate' || kind === 'lumen_growth' || kind === 'transformer') {
+      const col = kind === 'lumen_growth' || kind === 'transformer' ? 0x60ff90 : 0xff7020;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: kind === 'smelter_furnace' ? 0.6 : 0.35, fog: false }));
+      sp.scale.setScalar(Math.max(1.5, h * (kind === 'smelter_furnace' ? 0.5 : 1.3)));
+      sp.position.set(pos.x, pos.y + h * (kind === 'smelter_furnace' ? 0.3 : 0.4), pos.z);
+      this.group.add(sp);
+      if (kind === 'smelter_furnace') this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y + h * 0.25, pos.z), color: 0xff6a20, intensity: 1.6, strobe: false, sprite: sp });
+    }
+  }
+
   private buildSigns(level: LevelDef): void {
     const edge = new THREE.MeshStandardMaterial({ color: 0x24201c, roughness: 0.8, metalness: 0.5 });
     for (const s of level.signs) {
@@ -272,9 +310,11 @@ export class LevelView {
     for (const h of level.hazards) {
       const group = new THREE.Group();
       group.position.set(h.pos.x, h.pos.y, h.pos.z);
-      const prop = this.assets.makeStatic('prop.vent', 0.4, { lod: false });
-      prop.scale.setScalar(Math.max(1, h.radius * 0.7));
-      group.add(prop);
+      if (!this.placedNear(level, /vent/, h.pos, 2.5)) {
+        const prop = this.assets.makeStatic('meshy.props.vent_grate', 0.6, { lod: true });
+        prop.scale.setScalar(Math.max(1, h.radius * 0.5));
+        group.add(prop);
+      }
       const discMat = new THREE.MeshBasicMaterial({ color: 0xff5010, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false });
       const disc = new THREE.Mesh(new THREE.CircleGeometry(h.radius, 36).rotateX(-Math.PI / 2), discMat);
       disc.position.y = 0.04;
@@ -299,7 +339,8 @@ export class LevelView {
     for (const a of level.arenas) {
       const g = new THREE.Group();
       g.position.set(a.cache.x, a.cache.y, a.cache.z);
-      const chest = this.assets.makeStatic('prop.supply_chest', 0.9, { lod: true });
+      const chest = this.assets.makeStatic('meshy.props.supply_cache', 0.6, { lod: true });
+      chest.scale.setScalar(1.35);
       chest.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) m.castShadow = m.receiveShadow = true;
@@ -346,7 +387,7 @@ export class LevelView {
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.5), orange);
     base.position.set(0, 0.04, 0);
     g.add(bar, bar2, base);
-    const id = r.weapon === 'coil_carbine' ? 'weapon.coil_carbine' : 'weapon.arc_scattergun';
+    const id = r.weapon === 'coil_carbine' ? 'meshy.weapons.coil_carbine' : 'meshy.weapons.arc_scattergun';
     const gun = this.assets.rawClone(id) ?? new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 0.15), new THREE.MeshStandardMaterial({ color: 0x777777 }));
     gun.scale.setScalar(1.25 / 1.9);
     gun.position.set(0, 0.92, 0.0);
