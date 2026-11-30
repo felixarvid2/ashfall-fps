@@ -1,0 +1,169 @@
+[
+  {
+    "id": "meshy.enemies.scorched_miner",
+    "file": "meshy/enemies/scorched_miner.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.75,
+    "tris": 15477,
+    "bytes": 1170452,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "run": "Run_02",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Third Scorched Walker look (walker variant)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.1 (remesh 15000, a-pose)",
+    "tasks": [
+      "01a22b7f-d184-72c8-a41a-ae1f995721fd",
+      "01a22b80-aa71-7566-8088-b015487f9e78",
+      "01a22b82-6414-7386-8dbe-816f995c7b98",
+      "01a22b82-b778-7520-be46-c6492b3d748a",
+      "01a22b83-5d6c-7694-ac51-4b75c35b742f"
+    ],
+    "credits": 60,
+    "notes": "Same rig/clip set as smelter_zealot, drop-in walker skin. Orange hi-vis coverall + yellow hardhat + green shoulder crystals read at range. Emissive hint: green crystals/veins. Actions [0,674,14,4,178,8]."
+  },
+  {
+    "id": "meshy.enemies.flame_drone",
+    "file": "meshy/enemies/flame_drone.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/enemies/flame_drone_lod1.glb",
+      "meshy/enemies/flame_drone_lod2.glb"
+    ],
+    "heightMeters": 1,
+    "tris": 11943,
+    "bytes": 974448,
+    "forward": "-x",
+    "clips": {},
+    "role": "Flame Drone (ranged hover); animate hover procedurally",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.1 (remesh 12000)",
+    "tasks": [
+      "01a22b7f-f141-70a2-8551-d03caedaaac5",
+      "01a22b80-cf0a-766c-874d-5958844829b6"
+    ],
+    "credits": 36,
+    "notes": "Static. Pivot at base centre (y 0..1, x +-0.67, z +-0.86). Nozzle points -X (forward = -X); fans on +-Z sides; fuel tank underneath; amber sensor eye is the emissive hint (front, -X side). Matches DRONE radius 0.6/height 1.0. Fan blades could be spun only by splitting the mesh (not done)."
+  },
+  {
+    "id": "meshy.enemies.fire_bloater",
+    "file": "meshy/enemies/fire_bloater.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.85,
+    "tris": 15457,
+    "bytes": 1276204,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "tell": "Zombie_Scream",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Fire Bloater (later variant, explosion telegraph = tell clip, 2.8 s)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.1 (remesh 15000, a-pose)",
+    "tasks": [
+      "01a22b80-fa1a-7466-9271-46a6a698e609",
+      "01a22b83-7566-72f2-8b30-cce5ea0d7c0c",
+      "01a22b85-ff4e-766b-b39f-1b4895329060",
+      "01a22b86-65ba-74a1-94f2-dc9feab81919",
+      "01a22b87-660f-764f-9b70-5796f7568c1a"
+    ],
+    "credits": 57,
+    "notes": "No run/attack clips (it only walks, then tells and explodes). Walk cycle is 5.5 s, play at timeScale ~1.5-2 if faster needed. Wide (1.39 m rig width). Emissive hint: orange heat sacs. Actions [0,669,386,178,8]."
+  },
+  {
+    "id": "meshy.enemies.slagborn",
+    "file": "meshy/enemies/slagborn.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.4,
+    "tris": 15688,
+    "bytes": 1023604,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Heavy_Hammer_Swing",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Slagborn (later heavy, holds a lane)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.1 (remesh 15000, a-pose)",
+    "tasks": [
+      "01a22b82-e1d2-751d-af60-fd0d71c4536d",
+      "01a22b83-9b30-7249-a512-c50958b1dab9",
+      "01a22b86-0ebe-74c0-b7cf-26a7314c0a58",
+      "01a22b86-94e3-738f-960a-7db3f14d7cd4",
+      "01a22b87-7e1d-701a-83a3-adcc3fc1f913"
+    ],
+    "credits": 57,
+    "notes": "Attack/slam = Heavy_Hammer_Swing (1.83 s), arms swing as if holding a hammer; not visually reviewed at close range. Emissive hint: orange seams. Actions [0,669,128,178,8]."
+  },
+  {
+    "id": "meshy.enemies.smelter_priest",
+    "file": "meshy/enemies/smelter_priest.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2,
+    "tris": 15444,
+    "bytes": 1352744,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "run": "Run_02",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Smelter Priest (elite walker)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.1 (remesh 15000, a-pose)",
+    "tasks": [
+      "01a22b87-a57d-7245-abe2-d003750e41e8",
+      "01a22b88-1199-76d1-b98f-3606bdb4cfe7",
+      "01a22b8a-0f78-7099-94a8-c5e7c94f3bc3",
+      "01a22b8a-373d-7609-82bc-462e942e3b9c",
+      "01a22b8a-c20d-727b-82ac-f6823786604b"
+    ],
+    "credits": 60,
+    "notes": "The concept staff + censer was dropped by Meshy in the a-pose mesh (robed iron-mask priest only, no staff); accepted rather than spend a re-roll. Actions [0,674,14,4,178,8]."
+  },
+  {
+    "id": "meshy.enemies.lumen_crawler",
+    "file": null,
+    "later": "assets-src/meshy/later/enemies/lumen_crawler.glb",
+    "kind": "model",
+    "lods": [
+      "assets-src/meshy/later/enemies/lumen_crawler_lod1.glb",
+      "assets-src/meshy/later/enemies/lumen_crawler_lod2.glb"
+    ],
+    "heightMeters": 0.9,
+    "tris": 15605,
+    "bytes": 684380,
+    "forward": "unverified",
+    "clips": {},
+    "role": "Lumen Crawler (later) - STATIC ONLY, NOT RIGGED",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-7.1 (remesh 15000)",
+    "tasks": [
+      "01a22b8a-60ad-75ca-a5d8-940e7ef17670",
+      "01a22b8a-dcfb-7143-be91-095bc361199b",
+      "01a22b8c-821a-77c9-95ee-ba2d886410c7",
+      "01a22b8c-dac2-73e4-96e2-d896963674b5"
+    ],
+    "credits": 39,
+    "notes": "Humanoid-on-all-fours mesh failed rigging-check (not_standing); a forced quadruped rig succeeded but the animation API refused it (skeleton not recognized). Only usable as a static/procedurally animated mesh. A proper re-roll (true quadruped concept, ~54 cr) was unaffordable."
+  }
+]
