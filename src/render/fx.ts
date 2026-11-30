@@ -411,7 +411,7 @@ export class Fx {
       const gun = this.assets.rawClone(id);
       const g = new THREE.Group();
       if (gun) {
-        gun.scale.setScalar(0.6 / 1.9);
+        gun.scale.setScalar(0.9 / 1.9);
         gun.rotation.z = 0.3;
         g.add(gun);
         gun.position.y = 0.2;

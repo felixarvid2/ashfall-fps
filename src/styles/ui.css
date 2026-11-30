@@ -263,9 +263,9 @@
 .hud-banner { left: 50%; top: max(22%, 150px); transform: translateX(-50%); text-align: center; font-size: clamp(26px, 4.2vw, 52px); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0; transition: opacity 0.35s; white-space: nowrap; }
 .hud-banner.show { opacity: 1; }
 .hud-banner.wave { color: var(--orange); } .hud-banner.clear { color: var(--lumen); } .hud-banner.objective { color: var(--text); font-size: clamp(22px, 3.4vw, 40px); } .hud-banner.warn { color: var(--danger); }
-.hud-sub { left: 50%; bottom: 190px; transform: translateX(-50%); width: 1000px; text-align: center; opacity: 0; transition: opacity 0.3s; }
+.hud-sub { left: 50%; bottom: 300px; transform: translateX(-50%); width: min(50vw, 720px); text-align: center; opacity: 0; transition: opacity 0.3s; }
 .hud-sub.show { opacity: 1; }
-.hud-sub span { display: inline-block; font-size: 26px; background: rgba(8,6,5,0.78); padding: 6px 18px; border-left: 3px solid var(--orange); text-align: left; text-shadow: none; }
+.hud-sub span { display: inline-block; max-width: 100%; font-size: 24px; white-space: normal; background: rgba(8,6,5,0.78); padding: 6px 18px; border-left: 3px solid var(--orange); text-align: left; text-shadow: none; }
 .hud-sub b { color: var(--orange); letter-spacing: 0.14em; text-transform: uppercase; margin-right: 10px; }
 
 .sw-debug { position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,0.72); color: #b9e07a; font-family: var(--mono); font-size: 14px; line-height: 1.35; padding: 8px 10px; white-space: pre; border: 1px solid #3a4a20; max-width: 520px; overflow: hidden; }
@@ -306,7 +306,7 @@
 .sw-own .own-body { grid-column: 2; grid-row: 1; min-width: 0; }
 
 /* ---------- HUD sector title card ---------- */
-.hud-sector { left: 48px; top: 27vh; width: min(520px, 40vw); height: clamp(150px, 27vh, 200px); padding: 22px 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
+.hud-sector { left: 48px; top: clamp(200px, 27vh, 300px); width: min(460px, 36vw); height: clamp(130px, 22vh, 190px); padding: 22px 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
   border-left: 4px solid var(--orange); background-color: rgba(8,6,5,0.9); background-size: cover; background-position: center;
   opacity: 0; transform: translateX(-14px); transition: opacity 0.45s ease, transform 0.45s ease; text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
 .hud-sector.show { opacity: 1; transform: none; }

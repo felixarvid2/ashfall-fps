@@ -309,6 +309,8 @@ export class Hud {
   }
 
   banner(text: string, kind: BannerKind, seconds = 3.2): void {
+    // Objective lines that name a sector are carried by the sector card and the top objective line.
+    if (kind === 'objective' && sectorForObjective(text)) return;
     window.clearTimeout(this.bannerTimer);
     this.bannerEl.textContent = text;
     this.bannerEl.className = `hud-blk hud-banner ${kind} show`;

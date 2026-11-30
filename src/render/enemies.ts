@@ -311,7 +311,7 @@ export class EnemiesView {
     // visibility: frustum + distance
     this.sphere.center.set(st.pos.x, st.pos.y + cfg.height * 0.5, st.pos.z);
     this.sphere.radius = cfg.height * 1.2 + 1.5;
-    const visible = dist < 140 && this.frustum.intersectsSphere(this.sphere);
+    const visible = dist < 90 && this.frustum.intersectsSphere(this.sphere);
     g.visible = visible;
     e.dist = dist;
 
@@ -452,7 +452,7 @@ export class EnemiesView {
     m.position.y -= sink;
 
     // shadows only for nearby enemies
-    const wantShadow = dist < 28 && !dead;
+    const wantShadow = dist < 22 && !dead;
     if (wantShadow !== e.shadowOn) {
       e.shadowOn = wantShadow;
       for (const mesh of e.meshes) mesh.castShadow = wantShadow;

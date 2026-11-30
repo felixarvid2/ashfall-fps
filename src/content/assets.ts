@@ -20,7 +20,6 @@ export const ASSETS: Record<string, AssetEntry> = {
   'env.smokestack': model('env.smokestack', 'environment/smokestack.glb', 16),
   'env.pipe_cluster': model('env.pipe_cluster', 'environment/pipe_cluster.glb', 3),
   'env.catwalk': model('env.catwalk', 'environment/catwalk.glb', 4),
-  'env.ammo_box': { ...model('env.ammo_box', 'environment/ammo_box.glb', 0.45) },
   'prop.giant_crane': model('prop.giant_crane', 'props/giant_crane.glb', 35),
   'prop.the_pillar': model('prop.the_pillar', 'props/the_pillar.glb', 70),
   'prop.fuel_tank': model('prop.fuel_tank', 'props/fuel_tank.glb', 2.2),
@@ -29,7 +28,6 @@ export const ASSETS: Record<string, AssetEntry> = {
   'prop.refinery_silhouette': model('prop.refinery_silhouette', 'props/refinery_silhouette.glb', 45),
   'prop.cargo_crate': model('prop.cargo_crate', 'props/cargo_crate.glb', 1.1),
   'prop.barricade': model('prop.barricade', 'props/barricade.glb', 1.3),
-  'prop.supply_chest': model('prop.supply_chest', 'props/supply_chest.glb', 0.9),
 
   'enemy.walker': {
     id: 'enemy.walker',

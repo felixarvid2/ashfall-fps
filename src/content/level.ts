@@ -545,6 +545,13 @@ const hazards: HazardDef[] = [
 vent('vent_shortcut', 0, -62);
 vent('vent_entry', -8, -26);
 vent('vent_outside', 40, -62);
+// Final Meshy dressing: steam stacks beside the vents, drum clusters, service stairs.
+props.push({ asset: 'meshy.props.steam_vent_stack', pos: V(-12.5, 0, -26), yaw: 0.4, height: 3, collider: CYL(3, 0.8) });
+props.push({ asset: 'meshy.props.steam_vent_stack', pos: V(44.5, 0, -58), yaw: -0.6, height: 3, collider: CYL(3, 0.8) });
+props.push({ asset: 'meshy.props.barrel_cluster', pos: V(-28, 0, 50), yaw: 0.9, height: 1, collider: BOXC(2.2, 1, 2.2) });
+props.push({ asset: 'meshy.props.barrel_cluster', pos: V(-10, 0, -263), yaw: -0.3, height: 1, collider: BOXC(2.2, 1, 2.2) });
+props.push({ asset: 'meshy.props.barrel_cluster', pos: V(10.5, 0, -262), yaw: 2.1, height: 1, collider: BOXC(2.2, 1, 2.2) });
+props.push({ asset: 'meshy.props.catwalk_stairs', pos: V(37.2, 0, -200), yaw: Math.PI / 2, height: 3, collider: null });
 
 const signs: SignDef[] = [
   { pos: V(-6, 3.4, 134.2), yaw: 0, width: 5, height: 1.6, style: 'stencil', lines: ['RECOVERY TEAM 7', 'DEPLOYMENT PAD', 'FOLLOW THE SIGNAL NORTH'] },

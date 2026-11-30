@@ -26,6 +26,11 @@ const SURF: Record<Exclude<SurfaceMat, 'invisible'>, SurfDef> = {
   conveyor: { tex: 'tex.steel_grating', tile: 2, color: 0xc8c2bc, rough: 0.6, metal: 0.3 },
 };
 
+/** Held-on-rack placement of the displayed weapon (rack-local metres). */
+const RACK_GUN_LEN = 0.9;
+const RACK_GUN_Y = 0.78;
+const RACK_GUN_Z = 0.12;
+
 function boxMatrix(b: BoxDef): THREE.Matrix4 {
   const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(b.pitch ?? 0, b.yaw ?? 0, 0, 'YXZ'));
   return new THREE.Matrix4().compose(new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z), q, new THREE.Vector3(1, 1, 1));
@@ -394,34 +399,28 @@ export class LevelView {
     const g = new THREE.Group();
     g.position.set(r.pos.x, r.pos.y, r.pos.z);
     g.rotation.y = r.yaw;
-    const steel = new THREE.MeshStandardMaterial({ color: 0x3a3632, metalness: 0.8, roughness: 0.55 });
-    const orange = new THREE.MeshStandardMaterial({ color: 0x8a4418, metalness: 0.4, roughness: 0.6 });
-    const post = new THREE.BoxGeometry(0.08, 1.5, 0.08);
-    for (const x of [-0.6, 0.6]) {
-      const p = new THREE.Mesh(post, steel);
-      p.position.set(x, 0.75, 0);
-      p.castShadow = true;
-      g.add(p);
-    }
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.06), steel);
-    bar.position.set(0, 1.05, -0.04);
-    const bar2 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.06, 0.06), steel);
-    bar2.position.set(0, 0.7, -0.04);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.5), orange);
-    base.position.set(0, 0.04, 0);
-    g.add(bar, bar2, base);
+    const rackModel = this.assets.makeStatic('meshy.props.weapon_rack_t25', 1.5, { lod: false });
+    rackModel.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.castShadow = m.receiveShadow = true;
+    });
+    const inner = new THREE.Group();
+    inner.rotation.y = Math.PI / 2; // model front is +Z; at yaw 0 the rack faces +X (toward the pad gap)
+    inner.add(rackModel);
+    g.add(inner);
     const id = r.weapon === 'coil_carbine' ? 'meshy.weapons.coil_carbine' : 'meshy.weapons.arc_scattergun';
     const gun = this.assets.rawClone(id) ?? new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 0.15), new THREE.MeshStandardMaterial({ color: 0x777777 }));
-    gun.scale.setScalar(1.25 / 1.9);
-    gun.position.set(0, 0.92, 0.0);
+    gun.scale.setScalar(RACK_GUN_LEN / 1.9);
+    gun.position.set(0, RACK_GUN_Y, RACK_GUN_Z);
+    gun.rotation.z = -Math.PI / 2; // muzzle up, mounted in the locker
     gun.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) m.castShadow = true;
     });
-    g.add(gun);
+    inner.add(gun);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0x6fd8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5, fog: false }));
     glow.scale.setScalar(2.4);
-    glow.position.set(0, 0.95, 0.15);
+    glow.position.set(0.3, 0.95, 0);
     g.add(glow);
     this.group.add(g);
     this.rack = { group: g, gun, glow };

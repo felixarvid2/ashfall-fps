@@ -113,7 +113,8 @@ switch (screen) {
     ui.setHudVisible(true);
     ui.updateHud(hud);
     ui.updateDebug({ frameMs: 6.9, p50: 6.2, p95: 8.1, p99: 11.4, liveEnemies: 24, queuedEnemies: 12, projectiles: 3, seed: 'ASH-4471', wave: '2/4', weapon: 'arc_scattergun', cards: ['hot_cycle', 'ion_primer'], drawCalls: 148, triangles: 212000 });
-    ui.banner('WAVE 2', 'wave');
-    ui.subtitle('DISPATCH', 'Relay crew, hold the yard until the uplink completes.', 30);
+    if (new URLSearchParams(location.search).get('obj')) ui.banner(hud.objective, 'objective');
+    else ui.banner('WAVE 2', 'wave');
+    ui.subtitle('DISPATCH', new URLSearchParams(location.search).get('obj') === 'slag' ? 'Swarm closing from the north gate. Keep moving through the slag.' : 'Relay crew, hold the yard until the uplink completes.', 30);
     break;
 }
