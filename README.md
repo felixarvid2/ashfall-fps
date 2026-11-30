@@ -59,7 +59,10 @@ The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience volu
 
 1. **Deployment.** You start with the Coil Carbine and a deployment draft (one of three cards). Once you have extracted at least once, the Arc Scattergun can be your starter instead. You can enter a seed manually in the run setup. The seed is shown on the pause and results screens.
 2. **Conveyor Loading Yard.** The Arc Scattergun hangs on a weapon rack before the fight. The encounter block runs in waves: a slow pack from the main gate, pressure on the outer lane, then hounds and drones. Clearing it opens a supply cache. That draft offers a pact for each equipped main weapon.
-3. **Slag Fields.** A larger field with staggered lanes, an exposed shortcut under the giant crane, and vents that warn before they erupt. Mixed charging groups, hounds and drones. A draft follows.
+3. **Slag Fields.** A larger field with staggered lanes, an exposed shortcut under the giant crane, and vents that warn before they erupt. Mixed charging groups, hounds and drones, then a dense swarm.
+   - **Fire Bloaters** wind up and explode. The blast also kills the enemies around them, so shoot one inside a pack.
+   - A **Slagborn** holds a lane behind armour that breaks after 150 damage. It slams when you get close.
+   - A draft follows.
 4. **Relay approach.** A short fight, then a final supply and draft.
 5. **Relay platform.** The Cargo Loader boss has two attacks: a claw sweep and an overhead slam. After each attack its glowing joint is exposed, and it calls in walkers at 66% and 33% health. Hold E at the relay to cut the uplink, then reach extraction.
 6. **Results.** Shows seed, time, encounters cleared, weapons, pact, active cards and kills. You can restart with the same seed or a fresh one.
@@ -110,7 +113,12 @@ These are combined as query parameters, e.g. `/?seed=TEST-1&loadout=coil-cascade
 Art for later content is kept in `assets-src/meshy/later/` and is not shipped: four future weapons, a rigged Lumen Crawler, and Cinder Flats and Hydroponic Vaults starter kits. Total Meshy spend was 2165 credits.
 
 
-[docs/ASSETS.md](docs/ASSETS.md) records the provenance of every shipped file. Environment pieces, props, enemies, ground textures, the industrial ambience and the refinery music come unmodified from [felixarvid2/Ashfall](https://github.com/felixarvid2/Ashfall) @ `7c2b0a6`. The two weapon models were generated for this project with Meshy Text-to-3D; see [assets-src/weapons/PROVENANCE.md](assets-src/weapons/PROVENANCE.md). Card mechanics follow [felixarvid2/krypta](https://github.com/felixarvid2/krypta) @ `06e1521` (reference notes in `docs/research/`).
+[docs/ASSETS.md](docs/ASSETS.md) records the provenance of every shipped file.
+
+- **From ASHFALL.** The refinery architecture, the Cargo Loader, the infected colonist walker skin, the ground textures, the industrial ambience and the refinery music come unmodified from [felixarvid2/Ashfall](https://github.com/felixarvid2/Ashfall) @ `7c2b0a6`.
+- **Replaced.** Meshy assets replace these Ashfall stand-ins: `quad_shell` (hound), `eye_drone` (drone), `supply_chest`, `ammo_box`, `signal_tower` and `vent`. They are no longer shipped.
+- **Earlier weapons.** The first Text-to-3D weapon models (`assets-src/weapons/`) are superseded by the Meshy image-to-3D weapons.
+- **Card mechanics** follow [felixarvid2/krypta](https://github.com/felixarvid2/krypta) @ `06e1521`; reference notes are in `docs/research/`.
 
 ## Status and verification (first slice)
 
