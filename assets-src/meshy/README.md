@@ -132,4 +132,4 @@ The 39-credit difference comes from three tasks that did **not** go through the 
 | `190c760c-0078-4c22-8fb1-0a2582daa9b8` | 08:30 | image-to-3d | "Slagborn Bloater Model" |
 | `095dc0d9-f8ea-59d2-9a67-ac65b9fc1ff9` | 08:32 | image-to-3d | "Slagborn Bloater Model" |
 
-These tasks look like Meshy web-app usage: they have named tasks, an id format the API does not produce here, and an image model no pipeline worker used. None of their outputs are in this repository.
+The account owner confirmed on 2026-11-30 that they created these three tasks in the Meshy web app. They are not part of this pipeline, and none of their outputs are in this repository. With them, the spend reconciles exactly: 2126 + 39 = 2165.
