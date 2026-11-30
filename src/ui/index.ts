@@ -14,6 +14,12 @@ import {
   type MenuState,
 } from './screens';
 import { defaultSettings, loadProfile, saveProfile } from '../profile/profile';
+import { artBackground } from './art';
+
+const MENU_SCRIM =
+  'linear-gradient(90deg, rgba(7,6,5,0.94) 0%, rgba(7,6,5,0.8) 36%, rgba(7,6,5,0.25) 68%, rgba(7,6,5,0.5) 100%)';
+const LOADING_SCRIM = 'linear-gradient(180deg, rgba(7,6,5,0.6), rgba(7,6,5,0.88))';
+const RESULTS_SCRIM = 'linear-gradient(180deg, rgba(6,4,3,0.7), rgba(6,4,3,0.82))';
 
 export { loadProfile, saveProfile, defaultSettings };
 
@@ -101,7 +107,8 @@ export class Ui {
 
   showLoading(frac: number, label: string): void {
     if (this.screen !== 'loading') {
-      const s = el('div', 'sw-screen sw-solid sw-loading');
+      const s = el('div', 'sw-screen sw-solid sw-loading sw-artbg');
+      s.style.backgroundImage = artBackground('ui/loading_bg.webp', LOADING_SCRIM);
       const t = el('h1', 'sw-title', undefined, s);
       t.style.fontSize = '64px';
       el('span', 'b', 'Ashfall: Slagwire', t);
@@ -120,7 +127,8 @@ export class Ui {
     this.hud.setVisible(false);
     this.hud.clearTransient();
     this.draft.hide();
-    const scr = el('div', 'sw-screen sw-solid');
+    const scr = el('div', 'sw-screen sw-solid sw-artbg');
+    scr.style.backgroundImage = artBackground('ui/keyart.webp', MENU_SCRIM);
     scr.appendChild(
       buildMenu(profile, this.menuState, {
         play: (setup) => {
@@ -207,7 +215,9 @@ export class Ui {
       fresh: go(() => this.actions.restart(false)),
       menu: go(() => this.actions.quitToMenu()),
     };
-    const scr = el('div', 'sw-screen sw-dim');
+    const scr = el('div', 'sw-screen sw-dim sw-artbg');
+    const art = view.outcome === 'extracted' ? 'ui/results_extracted.webp' : 'ui/results_dead.webp';
+    scr.style.backgroundImage = artBackground(art, RESULTS_SCRIM);
     scr.appendChild(buildResults(view, this.resultsHandlers));
     this.setScreen('results', scr);
   }

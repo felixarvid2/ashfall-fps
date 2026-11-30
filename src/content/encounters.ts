@@ -144,8 +144,9 @@ const SLAG: EncounterTemplate = {
         { kind: 'drone', count: 3, lanes: ['slag_air'], burst: 1, gap: 5 },
         { kind: 'hound', count: 4, lanes: ['slag_nw', 'slag_ne', 'slag_rear_w', 'slag_rear_e'], burst: 2, gap: 5, delay: 2 },
         { kind: 'walker', count: [9, 11], lanes: SLAG_GROUND, burst: 5, gap: 4, delay: 1, charge: 0.4 },
+        { kind: 'slagborn', count: 1, lanes: ['slag_west', 'slag_east'], burst: 1, gap: 1, delay: 3 },
       ],
-      { liveCap: 28, budget: 40, advanceAt: 4, cooldown: 6 },
+      { liveCap: 28, budget: 54, advanceAt: 4, cooldown: 6 },
     ),
     wave(
       'THE SWARM',
@@ -153,9 +154,11 @@ const SLAG: EncounterTemplate = {
         { kind: 'walker', count: [62, 68], lanes: SLAG_GROUND, burst: 18, gap: 2.4, charge: 0.35, hpMul: 0.6 },
         { kind: 'hound', count: 8, lanes: ['slag_west', 'slag_east', 'slag_rear_w', 'slag_rear_e'], burst: 2, gap: 5, delay: 3 },
         { kind: 'drone', count: 4, lanes: ['slag_air'], burst: 2, gap: 9, delay: 5 },
+        { kind: 'bloater', count: 4, lanes: SLAG_GROUND, burst: 1, gap: 6, delay: 5 },
+        { kind: 'slagborn', count: 1, lanes: ['slag_nw', 'slag_ne'], burst: 1, gap: 1, delay: 9 },
       ],
       {
-        liveCap: 76, budget: 108, advanceAt: 10, cooldown: 2, maxTime: 90,
+        liveCap: 76, budget: 136, advanceAt: 10, cooldown: 2, maxTime: 90,
         resupply: [
           { kind: 'ammo_coil', pos: { x: -6, y: 0, z: -40 }, amount: 90 },
           { kind: 'ammo_coil', pos: { x: 6, y: 0, z: -48 }, amount: 90 },
@@ -197,16 +200,19 @@ const APPROACH: EncounterTemplate = {
         { kind: 'drone', count: 2, lanes: ['appr_air'], burst: 1, gap: 3 },
         { kind: 'walker', count: [6, 8], lanes: ['appr_rear', 'appr_west', 'appr_east'], burst: 4, gap: 3.5, pick: 'cycle', delay: 1 },
         { kind: 'hound', count: 2, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 4, delay: 3, pick: 'cycle' },
+        { kind: 'bloater', count: 2, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 6, delay: 5, pick: 'cycle' },
       ],
-      { liveCap: 16, budget: 26, advanceAt: 2, cooldown: 5 },
+      { liveCap: 16, budget: 34, advanceAt: 2, cooldown: 5 },
     ),
     wave(
       'SECOND SQUAD',
       [
         { kind: 'walker', count: [8, 10], lanes: ['appr_west', 'appr_east', 'appr_rear'], burst: 4, gap: 4, pick: 'cycle', charge: 0.4 },
         { kind: 'drone', count: 2, lanes: ['appr_air'], burst: 1, gap: 5, delay: 3 },
+        { kind: 'slagborn', count: 1, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 1, delay: 2, pick: 'cycle' },
+        { kind: 'bloater', count: 1, lanes: ['appr_rear'], burst: 1, gap: 1, delay: 6 },
       ],
-      { liveCap: 16, budget: 22, advanceAt: 0, cooldown: 3 },
+      { liveCap: 18, budget: 46, advanceAt: 0, cooldown: 3 },
     ),
   ],
 };

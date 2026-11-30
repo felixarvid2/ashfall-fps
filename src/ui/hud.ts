@@ -1,5 +1,9 @@
 import type { DebugModel, HudModel } from './types';
 import { classSetter, clamp, el, hiddenSetter, styleSetter, textSetter } from './dom';
+import { SECTOR_INFO, artBackground, artUrl, sectorForObjective, type SectorKey } from './art';
+
+const SECTOR_MS = 2500;
+const SECTOR_SCRIM = 'linear-gradient(90deg, rgba(8,6,5,0.93) 0%, rgba(8,6,5,0.6) 58%, rgba(8,6,5,0.2) 100%)';
 
 const RING_C = 2 * Math.PI * 30;
 const DMG_POOL = 8;
@@ -74,6 +78,12 @@ export class Hud {
   private subText = el('em');
   private subTimer = 0;
 
+  private sectorEl = el('div', 'hud-blk hud-sector');
+  private sectorName = el('b');
+  private sectorTimer = 0;
+  private lastSector: SectorKey | null = null;
+  private lastObjective = '';
+
   constructor(parent: HTMLElement) {
     this.buildCrosshair();
     this.buildHealth();
@@ -81,6 +91,10 @@ export class Hud {
     this.buildAmmo();
     el('span', undefined, undefined, this.subEl).append(this.subSpeaker, this.subText);
     this.subText.style.fontStyle = 'normal';
+    el('small', undefined, 'Sector', this.sectorEl);
+    this.sectorEl.appendChild(this.sectorName);
+    this.root.appendChild(this.sectorEl);
+    for (const k of Object.keys(SECTOR_INFO) as SectorKey[]) new Image().src = artUrl(SECTOR_INFO[k].img);
     parent.appendChild(this.root);
     parent.appendChild(this.dbg);
     this.dbg.hidden = true;
@@ -89,6 +103,10 @@ export class Hud {
 
   setVisible(v: boolean): void {
     this.root.hidden = !v;
+    if (!v) {
+      this.sectorEl.classList.remove('show');
+      this.lastSector = null;
+    }
   }
 
   private buildCrosshair(): void {
@@ -252,6 +270,14 @@ export class Hud {
     }
 
     this.setObj(m.objective);
+    if (m.objective !== this.lastObjective) {
+      this.lastObjective = m.objective;
+      const sector = sectorForObjective(m.objective);
+      if (sector && sector !== this.lastSector && !this.root.hidden) {
+        this.lastSector = sector;
+        this.showSector(sector);
+      }
+    }
     const wave = [m.waveText, m.enemiesLeft !== null ? `${m.enemiesLeft} left` : null].filter(Boolean).join('  •  ');
     this.setWave(wave);
     this.hideBoss(!m.bossHealth);
@@ -297,11 +323,25 @@ export class Hud {
     this.subTimer = window.setTimeout(() => this.subEl.classList.remove('show'), Math.max(2.5, seconds) * 1000);
   }
 
+  /** Brief, non-blocking sector title card (fade in/out via the .show class). */
+  private showSector(key: SectorKey): void {
+    const info = SECTOR_INFO[key];
+    this.sectorName.textContent = info.name;
+    this.sectorEl.style.backgroundImage = artBackground(info.img, SECTOR_SCRIM);
+    window.clearTimeout(this.sectorTimer);
+    this.sectorEl.classList.add('show');
+    this.sectorTimer = window.setTimeout(() => this.sectorEl.classList.remove('show'), SECTOR_MS);
+  }
+
   clearTransient(): void {
     window.clearTimeout(this.bannerTimer);
     window.clearTimeout(this.subTimer);
+    window.clearTimeout(this.sectorTimer);
     this.bannerEl.classList.remove('show');
     this.subEl.classList.remove('show');
+    this.sectorEl.classList.remove('show');
+    this.lastSector = null;
+    this.lastObjective = '';
   }
 
   debug(m: DebugModel | null): void {

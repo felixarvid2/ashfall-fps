@@ -1,4 +1,4 @@
-import { CORPSE_FADE_START, CORPSE_TIME, DRONE, HOUND, LOADER, OUT_OF_BOUNDS_TIME, WALKER } from '../../content/enemies';
+import { BLOATER, CORPSE_FADE_START, CORPSE_TIME, DRONE, ENEMIES, HOUND, LOADER, OUT_OF_BOUNDS_TIME, SLAGBORN, WALKER } from '../../content/enemies';
 import type { ArenaDef, LaneDef, LevelDef } from '../../content/levelTypes';
 import type { PhysicsQueries } from '../../physics/types';
 import type { EnemyRenderState, ProjectileRenderState } from '../../render/types';
@@ -90,6 +90,14 @@ class Enemy {
   // ramp routing
   via: Ramp | null = null;
   viaStage = 0;
+  // bloater
+  exploded = false;
+  fuseT = 0;
+  // slagborn
+  holding = false;
+  holdUntil = 0;
+  burstUntil = 0;
+  absorbed = 0;
   followUntil = 0;
   followMin = 0;
   fx = 0;
@@ -123,6 +131,7 @@ export class EnemyManager {
   private ramps: Ramp[];
   private flow: FlowField;
   private flowOk = false;
+  private lastPlayer: PlayerTarget | null = null;
   private pool: Enemy[] = [];
   private free: number[] = [];
   private active: Enemy[] = [];
@@ -182,7 +191,7 @@ export class EnemyManager {
         this.gNext = n;
       }
     }
-    const prof = kind === 'walker' ? WALKER : kind === 'hound' ? HOUND : kind === 'drone' ? DRONE : LOADER;
+    const prof = ENEMIES[kind];
     const slotKeep = e.slot;
     Object.assign(e, new Enemy());
     e.slot = slotKeep;
@@ -280,6 +289,14 @@ export class EnemyManager {
     if (e.kind === 'loader' && e.exposed) {
       dmg *= LOADER.jointMul;
       if (!e.armorBroken) {
+        e.armorBroken = true;
+        armorBreak = true;
+      }
+    }
+    if (e.kind === 'slagborn' && !e.armorBroken) {
+      e.absorbed += amount;
+      dmg *= SLAGBORN.armorMul;
+      if (e.absorbed >= SLAGBORN.armorHp) {
         e.armorBroken = true;
         armorBreak = true;
       }
@@ -438,11 +455,16 @@ export class EnemyManager {
       this.gHead[ci] = e.slot;
     }
     const pl = player;
+    this.lastPlayer = player;
     this.flow.update(pl.pos.x, pl.pos.z, time);
     for (let i = 0; i < this.active.length; i++) {
       const e = this.active[i]!;
       if (e.dead) {
         e.deadT += dt;
+        if (e.kind === 'bloater' && e.fuseT > 0) {
+          e.fuseT -= dt;
+          if (e.fuseT <= 0) this.detonate(e);
+        }
         continue;
       }
       this.updateEnemy(e, dt, pl);
@@ -472,7 +494,7 @@ export class EnemyManager {
   // -------------------------------------------------------------------------
 
   private prof(e: Enemy) {
-    return e.kind === 'walker' ? WALKER : e.kind === 'hound' ? HOUND : e.kind === 'drone' ? DRONE : LOADER;
+    return ENEMIES[e.kind];
   }
 
   private toInfo(e: Enemy): EnemyInfo {
@@ -522,6 +544,10 @@ export class EnemyManager {
     e.exposed = false;
     e.vx = e.vz = 0;
     this.live--;
+    if (e.kind === 'bloater' && !e.exploded) {
+      e.fuseT = BLOATER.deathFuse;
+      this.emit({ type: 'enemy_tell', id: e.id, kind: e.kind, attack: 'detonate', pos: { x: e.x, y: e.y, z: e.z }, duration: BLOATER.deathFuse });
+    }
     this.emit({ type: 'enemy_die', id: e.id, kind: e.kind, pos: { x: e.x, y: e.y, z: e.z }, origin });
   }
 
@@ -572,6 +598,15 @@ export class EnemyManager {
     const look = 1.4 + e.radius * 2;
     const r = e.radius * 0.9;
     const og = this.obstacles;
+    // Long detour (walls between us and the player): follow the flow field the whole way.
+    if (this.flowOk) {
+      const fd = this.flow.distAt(e.x, e.z);
+      if (fd >= 0 && fd > l * 1.3 + 8 && this.flow.dir(e.x, e.z)) {
+        e.dirx = this.flow.outX;
+        e.dirz = this.flow.outZ;
+        return;
+      }
+    }
     const directFree =
       !og.blocked(e.x + dx * look, e.z + dz * look, r, e.y, e.height) && !og.blocked(e.x + dx * look * 0.5, e.z + dz * look * 0.5, r, e.y, e.height);
     if (e.followUntil > this.time) {
@@ -718,6 +753,12 @@ export class EnemyManager {
       case 'loader':
         this.updateLoader(e, dt, pl);
         break;
+      case 'bloater':
+        this.updateBloater(e, dt, pl);
+        break;
+      case 'slagborn':
+        this.updateSlagborn(e, dt, pl);
+        break;
     }
   }
 
@@ -786,6 +827,158 @@ export class EnemyManager {
         if (e.stateT >= e.stateDur) {
           this.setState(e, 'advance', 0);
           e.cd = this.time + 0.2;
+        }
+        break;
+      case 'stagger':
+        this.move(e, 0, 0, 0, dt, 12);
+        if (e.stateT >= e.stateDur) this.setState(e, 'advance', 0);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ---- Bloater ------------------------------------------------------------
+
+  /** Blast: hurts the player and every other enemy in range exactly once. */
+  private detonate(e: Enemy): void {
+    if (e.exploded) return;
+    e.exploded = true;
+    const P = BLOATER;
+    const cx = e.x;
+    const cy = e.y + e.height * 0.5;
+    const cz = e.z;
+    this.emit({ type: 'enemy_attack', id: e.id, kind: e.kind, attack: 'detonate', pos: { x: e.x, y: e.y, z: e.z } });
+    this.emit({ type: 'burst', pos: { x: cx, y: cy, z: cz }, radius: P.blastRadius, origin: 'hazard' });
+    const pl = this.lastPlayer;
+    if (pl && pl.alive) {
+      const d = Math.hypot(pl.pos.x - cx, pl.pos.y + 1 - cy, pl.pos.z - cz);
+      if (d <= P.blastRadius) pl.hurt(P.playerDamage * (1 - (1 - P.edgeMul) * (d / P.blastRadius)), { x: cx, y: cy, z: cz });
+    }
+    // Snapshot first: damage may start other bloaters' fuses but must not change this list.
+    const victims: { e: Enemy; d: number }[] = [];
+    for (const o of this.active) {
+      if (o === e || o.dead) continue;
+      const d = Math.hypot(o.x - cx, o.y + o.height * 0.5 - cy, o.z - cz);
+      if (d <= P.blastRadius) victims.push({ e: o, d });
+    }
+    victims.sort((a, b) => a.e.id - b.e.id);
+    for (const v of victims) {
+      const base = P.enemyDamage * (1 - (1 - P.edgeMul) * (v.d / P.blastRadius)) * (v.e.heavy ? P.heavyMul : 1);
+      this.applyDamage(v.e.id, base, { x: v.e.x, y: v.e.y + v.e.height * 0.5, z: v.e.z }, 'hazard');
+    }
+    if (!e.dead) {
+      e.hp = 0;
+      this.kill(e, 'hazard');
+    }
+  }
+
+  private updateBloater(e: Enemy, dt: number, pl: PlayerTarget): void {
+    const P = BLOATER;
+    const dx = pl.pos.x - e.x;
+    const dz = pl.pos.z - e.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    switch (e.state) {
+      case 'spawning':
+        this.move(e, 0, 0, 0, dt, 10);
+        if (e.stateT >= e.stateDur) this.setState(e, 'advance', 0);
+        break;
+      case 'advance':
+        if (pl.alive && d < P.triggerRange && Math.abs(pl.pos.y - e.y) < 3) {
+          this.setState(e, 'windup', P.tell);
+          this.tell(e, 'detonate', P.tell);
+          break;
+        }
+        this.pursue(e, dt, pl, P.speed, 4);
+        break;
+      case 'windup':
+        this.move(e, 0, 0, 0, dt, 8);
+        this.faceToward(e, dx, dz, 3, dt);
+        if (e.stateT >= e.stateDur) this.detonate(e);
+        break;
+      case 'stagger':
+        this.move(e, 0, 0, 0, dt, 12);
+        if (e.stateT >= e.stateDur) this.setState(e, 'advance', 0);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ---- Slagborn -----------------------------------------------------------
+
+  private updateSlagborn(e: Enemy, dt: number, pl: PlayerTarget): void {
+    const P = SLAGBORN;
+    const dx = pl.pos.x - e.x;
+    const dz = pl.pos.z - e.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    switch (e.state) {
+      case 'spawning':
+        this.move(e, 0, 0, 0, dt, 10);
+        if (e.stateT >= e.stateDur) {
+          this.setState(e, 'advance', 0);
+          e.burstUntil = this.time + this.rng.range(P.burstTime[0], P.burstTime[1]);
+        }
+        break;
+      case 'advance':
+        e.holding = false;
+        if (pl.alive && d < P.slamRange && Math.abs(pl.pos.y - e.y) < 2.5) {
+          this.setState(e, 'windup', P.slam.windup);
+          this.tell(e, 'slam', P.slam.windup);
+          break;
+        }
+        // Within hold range (and off the lane path): stop and hold, then push in bursts.
+        if (pl.alive && !e.path && d < P.holdRange && this.time >= e.burstUntil) {
+          this.setState(e, 'flank', 0);
+          e.holding = true;
+          e.holdUntil = this.time + this.rng.range(P.holdTime[0], P.holdTime[1]);
+          e.sx = e.x;
+          e.sz = e.z;
+          break;
+        }
+        this.pursue(e, dt, pl, P.speed, 5);
+        break;
+      case 'flank': // hold
+        e.holding = true;
+        e.sx = e.x;
+        e.sz = e.z;
+        this.move(e, 0, 0, 0, dt, 10);
+        this.faceToward(e, dx, dz, 2.5, dt);
+        if (this.time >= e.holdUntil || !pl.alive) {
+          e.holding = false;
+          this.setState(e, 'advance', 0);
+          e.burstUntil = this.time + this.rng.range(P.burstTime[0], P.burstTime[1]);
+        }
+        break;
+      case 'windup':
+        this.move(e, 0, 0, 0, dt, 10);
+        if (e.stateT < e.stateDur * 0.6) this.faceToward(e, dx, dz, 2.5, dt);
+        if (e.stateT >= e.stateDur) {
+          this.setState(e, 'attack', P.slam.duration);
+          const ix = e.x - Math.sin(e.yaw) * P.slam.reach;
+          const iz = e.z - Math.cos(e.yaw) * P.slam.reach;
+          this.release(e, 'slam', { x: ix, y: e.y, z: iz });
+          this.emit({ type: 'burst', pos: { x: ix, y: e.y + 0.2, z: iz }, radius: P.slam.radius, origin: 'enemy' });
+          if (pl.alive) {
+            const pd = Math.hypot(pl.pos.x - ix, pl.pos.z - iz);
+            if (pd <= P.slam.radius && Math.abs(pl.pos.y - e.y) < 2.5) {
+              pl.hurt(P.slam.damage * (1 - 0.4 * (pd / P.slam.radius)), { x: ix, y: e.y, z: iz });
+            }
+          }
+        }
+        break;
+      case 'attack':
+        this.move(e, 0, 0, 0, dt, 10);
+        if (e.stateT >= e.stateDur) {
+          this.setState(e, 'recover', P.slam.recover);
+          e.attack = null;
+        }
+        break;
+      case 'recover':
+        this.move(e, 0, 0, 0, dt, 8);
+        if (e.stateT >= e.stateDur) {
+          this.setState(e, 'advance', 0);
+          e.burstUntil = this.time + this.rng.range(P.burstTime[0], P.burstTime[1]);
         }
         break;
       case 'stagger':
@@ -1303,7 +1496,7 @@ export class EnemyManager {
       } else e.outsideT = 0;
     }
     // Stuck: trying to move but not getting anywhere.
-    const moving = e.state === 'advance' || e.state === 'flank';
+    const moving = (e.state === 'advance' || e.state === 'flank') && !e.holding;
     if (moving && !e.air) {
       const mx = e.x - e.sx;
       const mz = e.z - e.sz;

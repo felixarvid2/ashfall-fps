@@ -168,7 +168,83 @@ export const LOADER: LoaderProfile = {
   jointMul: 2,
 };
 
-export const ENEMIES = { walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER } as const;
+export interface BloaterProfile extends BaseProfile {
+  kind: 'bloater';
+  speed: number;
+  /** Starts the detonation tell inside this range of the player. */
+  triggerRange: number;
+  tell: number;
+  /** Fuse after a kill before it still goes off. */
+  deathFuse: number;
+  blastRadius: number;
+  /** Player damage at the center; falls off to `edgeMul` at the edge. */
+  playerDamage: number;
+  /** Damage to other enemies at the center (hazard origin, same falloff). */
+  enemyDamage: number;
+  /** Heavies take this fraction of enemyDamage. */
+  heavyMul: number;
+  edgeMul: number;
+}
+
+export interface SlagbornProfile extends BaseProfile {
+  kind: 'slagborn';
+  speed: number;
+  /** Stops and holds the lane inside this distance of the player. */
+  holdRange: number;
+  holdTime: [number, number];
+  /** Advance burst length after a hold. */
+  burstTime: [number, number];
+  slamRange: number;
+  slam: { windup: number; duration: number; radius: number; damage: number; recover: number; reach: number };
+  /** Raw damage absorbed (at armorMul) before the armor breaks. */
+  armorHp: number;
+  armorMul: number;
+}
+
+export const BLOATER: BloaterProfile = {
+  kind: 'bloater',
+  name: 'Fire Bloater',
+  hp: 120,
+  radius: 0.7,
+  height: 1.85,
+  heavy: false,
+  pushResist: 0.8,
+  cost: 4,
+  threat: 4,
+  spawnTime: 0.5,
+  speed: 1.6,
+  triggerRange: 6,
+  tell: 1.4,
+  deathFuse: 0.5,
+  blastRadius: 5,
+  playerDamage: 45,
+  enemyDamage: 120,
+  heavyMul: 0.35,
+  edgeMul: 0.5,
+};
+
+export const SLAGBORN: SlagbornProfile = {
+  kind: 'slagborn',
+  name: 'Slagborn',
+  hp: 600,
+  radius: 0.9,
+  height: 2.4,
+  heavy: true,
+  pushResist: 0,
+  cost: 10,
+  threat: 10,
+  spawnTime: 0.8,
+  speed: 1.7,
+  holdRange: 14,
+  holdTime: [2.0, 3.2],
+  burstTime: [1.6, 2.4],
+  slamRange: 4.2,
+  slam: { windup: 1.8, duration: 0.3, radius: 3.5, damage: 34, recover: 1.6, reach: 2.2 },
+  armorHp: 150,
+  armorMul: 0.5,
+};
+
+export const ENEMIES = { walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN } as const;
 
 export type AnyEnemyProfile = (typeof ENEMIES)[EnemyKind];
 

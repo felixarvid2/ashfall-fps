@@ -105,6 +105,15 @@ export class FlowField {
     }
   }
 
+  /** Walking distance in meters (cells * cell size) to the player, or -1 when unknown/unreachable. */
+  distAt(x: number, z: number): number {
+    const cx = Math.floor((x - this.ox) / this.cell);
+    const cz = Math.floor((z - this.oz) / this.cell);
+    if (cx < 0 || cz < 0 || cx >= this.w || cz >= this.h) return -1;
+    const d = this.dist[cz * this.w + cx]!;
+    return d === 0xffff ? -1 : d * this.cell;
+  }
+
   /** Writes the descent direction at (x,z) into outX/outZ; false if the cell is unreachable. */
   dir(x: number, z: number): boolean {
     const cx = Math.floor((x - this.ox) / this.cell);

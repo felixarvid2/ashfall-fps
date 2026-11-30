@@ -2,6 +2,39 @@ import type { MainWeaponId } from '../sim/types';
 import type { OwnedCardView, Profile, ResultsView, RunSetup, Settings } from './types';
 import { el, fmtTime } from './dom';
 import { buildOwnedCard } from './cardDom';
+import { artUrl } from './art';
+
+const CODEX: { img: string; name: string; note: string }[] = [
+  {
+    img: 'ui/enemy_codex_walker.webp',
+    name: 'Scorched Walker',
+    note: 'Refinery crew the Lumen kept. They come in packs and do not stop.',
+  },
+  {
+    img: 'ui/enemy_codex_loader.webp',
+    name: 'Cargo Loader',
+    note: 'Ore hauler grown through with Lumen. Watch the claw; hit the glowing joint after it swings.',
+  },
+];
+
+/** Compact "Field notes" strip for the main menu. */
+function buildCodex(): HTMLElement {
+  const box = el('div', 'sw-codex');
+  el('div', 'sw-label', 'Field notes', box);
+  const row = el('div', 'sw-codex-row', undefined, box);
+  for (const c of CODEX) {
+    const f = el('figure', 'sw-codex-item', undefined, row);
+    const img = el('img', undefined, undefined, f);
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.src = artUrl(c.img);
+    const txt = el('figcaption', undefined, undefined, f);
+    el('b', undefined, c.name, txt);
+    el('span', undefined, c.note, txt);
+  }
+  return box;
+}
 
 export const CONTROLS: [string, string][] = [
   ['W A S D', 'Move'],
@@ -181,6 +214,7 @@ export function buildMenu(
   (nav.children[0] as HTMLElement).onclick = h.settings;
   (nav.children[1] as HTMLElement).onclick = h.controls;
   (nav.children[2] as HTMLElement).onclick = h.credits;
+  left.appendChild(buildCodex());
   el('div', 'sw-hint sw-mono', `Runs ${stats.runs}  •  Extractions ${stats.extractions}  •  Deaths ${stats.deaths}` + (stats.bestTimeSec !== null ? `  •  Best ${fmtTime(stats.bestTimeSec)}` : ''), setup).style.marginTop = '16px';
   return wrap;
 }

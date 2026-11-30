@@ -44,30 +44,40 @@ const cards: CardView[] = [
     isSupply: false, isPact: false,
   },
   {
-    id: 'pact_coil', name: 'Coil Pact', rarity: 'legendary', scopeLabel: 'Pact — Coil Carbine',
+    id: 'coil_covenant', name: 'Coil Covenant', rarity: 'legendary', scopeLabel: 'Pact — Coil Carbine',
     text: 'Pledge to the Coil Carbine: +10% damage, and weapon upgrades unlock.', drawback: 'Cannot swap to another main weapon.',
     rankLabel: null, previewLines: ['Damage +0% → +10%'],
     consequences: ['Second main weapon surrendered for this run'], prereqLines: [], isSupply: false, isPact: true,
   },
 ];
+const supplyCard: CardView = {
+  id: 'supply_ammo', name: 'Ammo Crate', rarity: 'common', scopeLabel: 'Supply', text: 'Refill 40% of reserve ammo.',
+  drawback: null, rankLabel: null, previewLines: [], consequences: [], prereqLines: [], isSupply: true, isPact: false,
+};
+const draftCards = new URLSearchParams(location.search).get('supply') ? [supplyCard, cards[1]!, cards[2]!] : cards;
 const draft = (overrides: Partial<DraftView> = {}): DraftView => ({
   offer: { offerId: 7, rewardIndex: 1, options: [], rerollsLeft: 1, rerollCost: 20, skipSalvage: 15 },
-  title: 'SUPPLY CACHE — CHOOSE ONE', cards, salvage: 35, canReroll: true, rerollCost: 20, skipSalvage: 15, ...overrides,
+  title: 'SUPPLY CACHE — CHOOSE ONE', cards: draftCards, salvage: 35, canReroll: true, rerollCost: 20, skipSalvage: 15, ...overrides,
 });
 
 const owned: OwnedCardView[] = [
   { ...cards[0]!, rank: 2, maxRank: 3, inactive: false, group: 'handling' },
-  { ...cards[1]!, id: 'ion', name: 'Ion Primer', rarity: 'uncommon', rank: 1, maxRank: 2, inactive: false, group: 'proc', prereqLines: [], text: 'Direct hits Ionize targets for 4 s.' },
+  { ...cards[1]!, id: 'ion_primer', name: 'Ion Primer', rarity: 'uncommon', rank: 1, maxRank: 2, inactive: false, group: 'proc', prereqLines: [], text: 'Direct hits Ionize targets for 4 s.' },
   { ...cards[1]!, rank: 1, maxRank: 2, inactive: true, group: 'proc' },
-  { ...cards[0]!, id: 'dmg', name: 'Overcharge', rarity: 'common', rank: 3, maxRank: 5, inactive: false, group: 'damage', drawback: null, text: '+10% damage per rank.' },
+  { ...cards[0]!, id: 'salvage_funnel', name: 'Salvage Funnel', rarity: 'common', rank: 3, maxRank: 5, inactive: false, group: 'damage', drawback: null, text: '+10% damage per rank.' },
   { ...cards[2]!, rank: 1, maxRank: 1, inactive: false, group: 'pact' },
   { ...cards[0]!, id: 'plate', name: 'Slag Plate', rarity: 'rare', rank: 1, maxRank: 3, inactive: false, group: 'survival', text: '+25 max integrity.', drawback: null },
 ];
 
+const OBJECTIVES: Record<string, string> = {
+  yard: 'Clear the yard. Open the exit gate.',
+  slag: 'Cross the Slag Fields. Break the swarm.',
+  relay: 'Clear the approach. Reach the relay platform.',
+};
 const hud: HudModel = {
   health: 72, maxHealth: 100, weaponId: 'arc_scattergun', weaponName: 'Arc Scattergun', magazine: 4, capacity: 8,
   reserve: 36, ammoLabel: 'Arc cells', reloading: 0.45, backupCharge: 0.6, dashReady: 1,
-  objective: 'Hold the conveyor yard', waveText: 'WAVE 2 / 4', enemiesLeft: 11, salvage: 85,
+  objective: OBJECTIVES[new URLSearchParams(location.search).get('obj') ?? 'yard'] ?? OBJECTIVES.yard!, waveText: 'WAVE 2 / 4', enemiesLeft: 11, salvage: 85,
   cascade: { count: 4, of: 6 }, coldChamberReady: true, crosshairSpread: 18, hitMarker: 1, killMarker: 0,
   damageDirs: [{ angle: 0.6, alpha: 0.9 }, { angle: -2.4, alpha: 0.5 }], bossHealth: { name: 'Cargo Loader', frac: 0.62 },
   relayProgress: 0.37, interactPrompt: '[E] Open supply chest', lowAmmo: true,

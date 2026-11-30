@@ -136,15 +136,25 @@ export class Bot {
 
     // Find a target.
     let target: { x: number; y: number; z: number; d: number; los: boolean } | null = null;
-    for (const e of run.enemies.renderStates(1)) {
+    const states = run.enemies.renderStates(1);
+    let bloaterNear = false;
+    for (const e of states) {
       if (e.state === 'dead' || e.state === 'spawning') continue;
       const info = run.enemies.info(e.id);
       if (!info || !info.alive) continue;
       const c = info.center;
       const d = Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z);
       const los = run.phys.lineOfSight(eye, c);
-      const score = d + (los ? 0 : 1000);
-      if (!target || score < target.d + (target.los ? 0 : 1000)) target = { x: c.x, y: c.y, z: c.z, d, los };
+      let bonus = 0;
+      if (e.kind === 'bloater') {
+        if (d < 8) bloaterNear = true;
+        // Pop bloaters that sit in a pack (and are not on top of us).
+        let pack = 0;
+        for (const o of states) if (o !== e && o.state !== 'dead' && Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 5) pack++;
+        if (pack >= 2 && d > 8) bonus = 14 + pack;
+      }
+      const score = d - bonus + (los ? 0 : 1000);
+      if (!target || score < target.d + (target.los ? 0 : 1000)) target = { x: c.x, y: c.y, z: c.z, d: score - (los ? 0 : 1000) + bonus, los };
     }
 
     // Weapon selection with hysteresis (no swap flapping).
@@ -205,6 +215,7 @@ export class Bot {
       out.moveX = this.strafeDir;
       const pref = w.current === 'arc_scattergun' ? 5 : 14;
       out.moveZ = target.d < pref - 3 ? -1 : target.d > pref + 6 ? 1 : 0;
+      if (bloaterNear) out.moveZ = -1; // back out of the blast radius
       if (run.player.dashReady >= 1 && target.d < 5) out.dash = true;
     } else {
       // Reload while idle.
