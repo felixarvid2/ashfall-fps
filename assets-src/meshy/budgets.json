@@ -1,1 +1,7 @@
-{"pilot": 240}
+{
+  "pilot": 240,
+  "weapons": 290,
+  "enemies": 340,
+  "props": 620,
+  "art2d": 200
+}

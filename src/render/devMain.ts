@@ -125,6 +125,12 @@ async function main() {
   const canvas = document.getElementById('c') as HTMLCanvasElement;
   const hud = document.getElementById('hud')!;
   const params = new URLSearchParams(location.search);
+  if (params.has('asset')) {
+    // ?asset=<path under public/assets> viewer for pipeline verification (see assetViewer.ts)
+    const { runAssetViewer } = await import('./assetViewer');
+    await runAssetViewer(canvas, hud, params);
+    return;
+  }
   const r = new GameRenderer(canvas);
   const errors: string[] = [];
   window.addEventListener('error', (e) => errors.push(String(e.message)));
