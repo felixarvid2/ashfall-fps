@@ -467,8 +467,8 @@ export class EnemiesView {
   private applyEmissive(e: EnemyInst, st: EnemyRenderState, cfg: KindCfg, prog: number, time: number): void {
     const f = e.flash.value;
     f.set(0, 0, 0);
-    const hit = Math.exp(-st.sinceHit * 13);
-    if (hit > 0.02) f.add(this.tmp.set(1.0, 0.75, 0.55).multiplyScalar(hit * 0.9));
+    const hit = Math.exp(-st.sinceHit * 16);
+    if (hit > 0.02) f.add(this.tmp.set(1.0, 0.75, 0.55).multiplyScalar(hit * 0.5));
     if (st.state === 'windup') {
       const c = new THREE.Color(cfg.tell);
       const pulse = 0.55 + 0.45 * Math.sin(time * (14 + prog * 20));
@@ -479,12 +479,12 @@ export class EnemiesView {
     }
     if (st.kind === 'bloater' && st.state !== 'dead') {
       // heat sacs pulse constantly, harder as the detonation tell runs
-      const k = 0.05 + 0.04 * Math.sin(time * 5 + st.id) + (st.state === 'windup' ? 0.3 * prog * (0.6 + 0.4 * Math.sin(time * 18)) : 0);
+      const k = 0.05 + 0.04 * Math.sin(time * 5 + st.id) + (st.state === 'windup' ? 0.1 * prog * (0.6 + 0.4 * Math.sin(time * 18)) : 0);
       f.x += 1.0 * k;
       f.y += 0.45 * k;
       f.z += 0.1 * k;
     }
-    if (e.breakFlash > 0.02) f.add(this.tmp.set(1.0, 0.8, 0.5).multiplyScalar(e.breakFlash * 1.2));
+    if (e.breakFlash > 0.02) f.add(this.tmp.set(1.0, 0.8, 0.5).multiplyScalar(e.breakFlash * 0.5));
     if (st.ionized) {
       const p = 0.03 + 0.012 * Math.sin(time * 8 + st.id);
       f.x += 0.1 * p;
