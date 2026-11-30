@@ -132,6 +132,10 @@ export const ASSETS: Record<string, AssetEntry> = {
   'meshy.weapons.service_emitter': { id: 'meshy.weapons.service_emitter', file: 'meshy/weapons/service_emitter.glb', kind: 'model', forward: '-x', meshopt: true },
 
 
+  'meshy.props.catwalk_stairs': { id: 'meshy.props.catwalk_stairs', file: 'meshy/props/catwalk_stairs.glb', lods: ['meshy/props/catwalk_stairs_lod1.glb', 'meshy/props/catwalk_stairs_lod2.glb'], kind: 'model', heightMeters: 3.0, forward: '-z', meshopt: true },
+  'meshy.props.barrel_cluster': { id: 'meshy.props.barrel_cluster', file: 'meshy/props/barrel_cluster.glb', lods: ['meshy/props/barrel_cluster_lod1.glb', 'meshy/props/barrel_cluster_lod2.glb'], kind: 'model', heightMeters: 1.0, forward: '-z', meshopt: true },
+  'meshy.props.steam_vent_stack': { id: 'meshy.props.steam_vent_stack', file: 'meshy/props/steam_vent_stack.glb', lods: ['meshy/props/steam_vent_stack_lod1.glb', 'meshy/props/steam_vent_stack_lod2.glb'], kind: 'model', heightMeters: 3.0, forward: '-z', meshopt: true },
+
   'tex.slag': { id: 'tex.slag', file: 'textures/ground/slag_ground.webp', kind: 'texture' },
   'tex.cooling_slag': { id: 'tex.cooling_slag', file: 'textures/ground/cooling_slag.webp', kind: 'texture' },
   'tex.grit': { id: 'tex.grit', file: 'textures/ground/industrial_grit.webp', kind: 'texture' },
