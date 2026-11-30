@@ -99,6 +99,17 @@ These are combined as query parameters, e.g. `/?seed=TEST-1&loadout=coil-cascade
 
 ## Assets
 
+**Meshy expansion (2026-11-30).** About 90 new shipped assets were generated with Meshy through a spend-capped gateway (`scripts/meshy/meshy.mjs`; ledger and pipeline in [assets-src/meshy/README.md](assets-src/meshy/README.md)). The pipeline was a Meshy text-to-image concept, then image-to-3D, then rigging and animation for characters, then `scripts/meshy/optimize.mjs` (meshopt, WebP, LODs). They include:
+
+- all three viewmodel weapons
+- four walker skins, the Slag Hound and the Flame Drone
+- the new **Fire Bloater** and **Slagborn** enemies
+- pickups, the relay uplink and console, the extraction dropship and about 40 arena-dressing props and landmarks
+- 20 card illustrations, menu key art, and sector, results and loading art
+
+Art for later content is kept in `assets-src/meshy/later/` and is not shipped: four future weapons, a rigged Lumen Crawler, and Cinder Flats and Hydroponic Vaults starter kits. Total Meshy spend was 2165 credits.
+
+
 [docs/ASSETS.md](docs/ASSETS.md) records the provenance of every shipped file. Environment pieces, props, enemies, ground textures, the industrial ambience and the refinery music come unmodified from [felixarvid2/Ashfall](https://github.com/felixarvid2/Ashfall) @ `7c2b0a6`. The two weapon models were generated for this project with Meshy Text-to-3D; see [assets-src/weapons/PROVENANCE.md](assets-src/weapons/PROVENANCE.md). Card mechanics follow [felixarvid2/krypta](https://github.com/felixarvid2/krypta) @ `06e1521` (reference notes in `docs/research/`).
 
 ## Status and verification (first slice)
@@ -129,6 +140,8 @@ The following has not been verified here:
 - a human playthrough to confirm the 8–12 minute target (the bot is faster than a human)
 
 ### Known issues and next tasks
+
+0. **Crowd triangle budget.** The new rigged enemies are about 15k triangles each with no skinned LODs. Sixty walkers in view come to roughly 0.9–1.2M triangles. Add decimated far-distance rigs, or simplify the walker skins, if real-GPU profiling shows a cost.
 
 1. **Human playtest on target hardware.** Do one full run per path. Record 1080p p50/p95/p99 frame times in `vite preview` together with browser, GPU, render scale and enemy count. Then tune run length against the 8–12 minute target.
 2. **Service Emitter viewmodel.** It is still a rough procedural device. The viewmodels have no hands.
