@@ -120,40 +120,48 @@ Art for later content is kept in `assets-src/meshy/later/` and is not shipped: f
 - **Earlier weapons.** The first Text-to-3D weapon models (`assets-src/weapons/`) are superseded by the Meshy image-to-3D weapons.
 - **Card mechanics** follow [felixarvid2/krypta](https://github.com/felixarvid2/krypta) @ `06e1521`; reference notes are in `docs/research/`.
 
-## Status and verification (first slice)
+## Status and verification
 
-All four milestones are implemented: movement, weapons and import, horde encounters, the roguelite run, and refinery and weapon art.
+All four milestones are implemented: movement, weapons and import, horde encounters, the roguelite run, and refinery and weapon art. The Meshy asset expansion (2026-11-30) is integrated.
 
-The following was run and checked:
+The following was run and checked on 2026-11-30:
 
-- `npm ci`, `npm run typecheck`, `npm test` (14 files, 141 tests) and `npm run build` all pass.
+- `npm ci`, `npm run typecheck`, `npm test` (15 files, 148 tests) and `npm run build` all pass.
 - The tests cover:
   - stat formulas and clamps, rank caps, distinct offers, exhausted pools
-  - pact rules and inactive cards, reroll/skip/double-pick guards
+  - pact rules and inactive cards, reroll, skip and double-pick guards
   - same-seed offer determinism
   - proc limits: a 9-pellet Ionized check, a kill by secondary damage, a Mass Driver pierce, cascade counter consumption
   - frame-rate-independent movement at 30, 60 and 144 Hz
   - reload and swap rules, muzzle obstruction
   - ramp walkability, director accounting and stuck recovery
+  - Fire Bloater detonation, which hurts neighbours once, has a fuse on death and uses a hazard origin
+  - Slagborn armour break, push immunity and slam
   - full headless autoplay runs
-- The autoplay bot (seed `AUTOPLAY-1`, simulated time) extracts with no pact in 7.1 min and with the Coil Pact in 6.9 min. With the Arc Pact it extracts in 10.0 min with assist and dies at 9.2 min without it. The Slag Fields swarm peaks at 54–69 live enemies, 144 total.
-- In headless Chromium with SwiftShader, both the dev server and the production preview played menu → drafts → yard → Slag Fields → Cargo Loader → relay → extraction → results → same-seed restart. There were zero console errors. Every request in the preview build went to the local server: GLB, WebP, OGG and fonts, with Rapier WASM and the Meshopt decoder bundled.
-- Stress test, `?stress=120` on the production build at 1280×720 with render scale 1: about 175 draw calls and 254k triangles. Frame times in this container come from software GL and are not representative. On the simulation side, a sim step with 120 enemies takes 0.15 ms at p50 and 1.6 ms at p99 in Node.
+- Autoplay bot runs on seed `AUTOPLAY-1` (simulated time):
+
+  | Path | With assist | Without assist |
+  |---|---|---|
+  | No pact | Extracts, 8.1 min | Extracts, 8.1 min |
+  | Coil Pact | Extracts, 7.1 min | Extracts, 7.1 min |
+  | Arc Pact | Extracts, 10.5 min | Dies at 4.5 min |
+
+  The Slag Fields swarm peaks at 59–74 live enemies, 150 spawned.
+- **Full run in the browser.** The production build ran under `vite preview` in headless Chromium with SwiftShader, using `?bot=none&assist=1&turbo=240`. It went deployment draft → Yard → Slag Fields swarm with Bloaters and Slagborn → approach → Cargo Loader → relay shutdown → extraction → results. Results showed EXTRACTED, 8:21, 4/4 encounters and 252 kills, and the Arc Scattergun unlocked. There were zero console errors. Every request went to the local server; Rapier WASM and the Meshopt decoder are bundled.
+- **Crowd budget.** The walker skins are about 6k triangles and the hound about 8k; they were simplified from 15–21k with no visible loss at eye height. Bloater, Slagborn and Drone are 11–16k.
 
 The following has not been verified here:
 
-- real GPU frame times at 1080p
+- real GPU frame times at 1080p (software GL in this container is not representative)
 - real pointer lock
 - audible audio
-- a human playthrough to confirm the 8–12 minute target (the bot is faster than a human)
+- a human playthrough to confirm the 8–12 minute target
 
 ### Known issues and next tasks
 
-0. **Crowd triangle budget.** The new rigged enemies are about 15k triangles each with no skinned LODs. Sixty walkers in view come to roughly 0.9–1.2M triangles. Add decimated far-distance rigs, or simplify the walker skins, if real-GPU profiling shows a cost.
-
-1. **Human playtest on target hardware.** Do one full run per path. Record 1080p p50/p95/p99 frame times in `vite preview` together with browser, GPU, render scale and enemy count. Then tune run length against the 8–12 minute target.
-2. **Service Emitter viewmodel.** It is still a rough procedural device. The viewmodels have no hands.
-3. **Arc Scattergun model.** Meshy did not produce the forked two-jaw emitter. Regenerate with Image-to-3D once a concept-image service is available; fal.ai refused authentication in this session. Then clean up the rear geometry and add separate moving parts.
-4. **Telegraph readability.** Telegraphs on small enemies at 30 m and beyond could be stronger.
+1. **Human playtest on target hardware.** Do one full run per path. Record 1080p p50/p95/p99 frame times in `vite preview` together with browser, GPU, render scale and enemy count. Then tune run length and the Arc Pact path.
+2. **Viewmodels have no hands.** The Service Emitter reads as a floating gauntlet.
+3. **Meshy meshes are fused.** Coils, jaws and fans cannot move separately, and emissive detail is baked into the albedo.
+4. **Skinned LODs.** Rigged enemies have a single LOD. If profiling shows a cost, add far-distance rigs.
 5. **`skipTo` objective text.** With `skipTo`, the first frame still shows the deployment objective. This only affects the dev flag.
-6. **Later content.** Furnace Lobber, Rivet Lance, Lumen Splicer and Induction Array; the Fire Bloater and Slagborn; Cinder Flats and the Hydroponic Vaults; feats, sidegrades and difficulty modifiers.
+6. **Later content, art ready in `assets-src/meshy/later/`.** Furnace Lobber, Rivet Lance, Lumen Splicer and Induction Array; a rigged Lumen Crawler; Cinder Flats and Hydroponic Vaults kits. Also still to do: feats, sidegrades and difficulty modifiers.

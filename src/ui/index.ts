@@ -19,7 +19,7 @@ import { artBackground } from './art';
 const MENU_SCRIM =
   'linear-gradient(90deg, rgba(7,6,5,0.94) 0%, rgba(7,6,5,0.8) 36%, rgba(7,6,5,0.25) 68%, rgba(7,6,5,0.5) 100%)';
 const LOADING_SCRIM = 'linear-gradient(180deg, rgba(7,6,5,0.6), rgba(7,6,5,0.88))';
-const RESULTS_SCRIM = 'linear-gradient(180deg, rgba(6,4,3,0.7), rgba(6,4,3,0.82))';
+const RESULTS_SCRIM = 'linear-gradient(180deg, rgba(6,4,3,0.45), rgba(6,4,3,0.7))';
 
 export { loadProfile, saveProfile, defaultSettings };
 
