@@ -133,3 +133,7 @@ The 39-credit difference comes from three tasks that did **not** go through the 
 | `095dc0d9-f8ea-59d2-9a67-ac65b9fc1ff9` | 08:32 | image-to-3d | "Slagborn Bloater Model" |
 
 The account owner confirmed on 2026-11-30 that they created these three tasks in the Meshy web app. They are not part of this pipeline, and none of their outputs are in this repository. With them, the spend reconciles exactly: 2126 + 39 = 2165.
+
+## Raw outputs
+
+By the owner's decision on 2026-11-30, the full-resolution Meshy outputs (2K textures, about 3.5 GB) are **not** kept. The gitignored `staging/` folder disappears with the container, and Meshy deletes API outputs after 3 days. The canonical sources are the optimized 1024 px assets (2048 px for viewmodel weapons), together with the 512 px concepts in `concepts/` and the task ids in `ledger.jsonl`.
