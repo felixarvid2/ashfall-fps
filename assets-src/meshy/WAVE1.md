@@ -16,7 +16,7 @@ Project: ASHFALL: SLAGWIRE (`/home/user/ashfall-fps`). Read `README.md`, `docs/A
 - Static prop / pickup: `image-to-3d` `{"ai_model":"meshy-t2.5","model_type":"smart-topology","should_texture":true,"enable_pbr":true,"target_polycount":<3000 pickup / 8000–15000 prop>}` = 15. Hero props (seen up close, objectives): meshy-7.1 `{"should_remesh":true,"target_polycount":20000,"enable_pbr":true}` = 30.
 - Weapon (viewmodel): meshy-7.1, remesh 30000, enable_pbr = 30. Orient so barrel is along X with muzzle at −X, +Y up (pilot scattergun came out that way).
 - Biped enemy: a-pose concept → meshy-7.1 (pose_mode a-pose, remesh 20000) 30 → rigging-check 1 → rigging (height_meters) 5 → ONE animation task with `action_ids` (3 each; returns one GLB, one clip per action). Prefer in-place actions (e.g. 674 Stumble_Walk_inplace). Pilot used [0 Idle, 674, 14 Run_02, 4 Attack, 178 Hit_Reaction, 8 Dead]. Action list: `/tmp/claude-0/-home-user-ashfall-fps/a279d549-df0a-5c1b-8507-39e5c0ea7dd9/scratchpad/meshydocs/animation-library.txt`.
-- Quadruped: rigging `{"type":"quadruped"}`; wolf actions 1264 walk_forward, 1257 run_fight_forward, 1253 idle_fight, 1256 jump_start, 1250 dead.
+- Quadruped: rigging `{"animation_type":"quadruped"}` (NOT "type"); wolf actions 1264 walk_forward, 1257 run_fight_forward, 1253 idle_fight, 1256 jump_start, 1250 dead.
 - Optimize every accepted raw GLB with `node scripts/meshy/optimize.mjs` (see its header: `--out`, `--max`, `--height`, `--rotate-y`, `--pivot`, `--tris`, `--lod-ratios`, `--no-lods`). Static assets get LOD1/LOD2 (no images); skinned assets get no LODs. Texture max 1024 (2048 only for viewmodel weapons).
 
 ## Outputs
