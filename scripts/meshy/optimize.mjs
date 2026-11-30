@@ -31,7 +31,7 @@ import path from 'node:path';
 import { Document, NodeIO, Logger } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { compactPrimitive, dedup, getBounds, meshopt, prune, resample, textureCompress, weld } from '@gltf-transform/functions';
-import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 
 function parseArgs(argv) {
@@ -61,11 +61,12 @@ export function countTriangles(doc) {
 
 async function makeIO() {
   await MeshoptEncoder.ready;
+  await MeshoptDecoder.ready;
   await MeshoptSimplifier.ready;
   return new NodeIO()
     .setLogger(new Logger(Logger.Verbosity.WARN))
     .registerExtensions(ALL_EXTENSIONS)
-    .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+    .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 }
 
 /** Give every material a stable, unique name so LOD files match LOD0 by name. */

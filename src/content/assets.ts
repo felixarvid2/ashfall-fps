@@ -23,8 +23,6 @@ export const ASSETS: Record<string, AssetEntry> = {
   'prop.giant_crane': model('prop.giant_crane', 'props/giant_crane.glb', 35),
   'prop.the_pillar': model('prop.the_pillar', 'props/the_pillar.glb', 70),
   'prop.fuel_tank': model('prop.fuel_tank', 'props/fuel_tank.glb', 2.2),
-  'prop.signal_tower': model('prop.signal_tower', 'props/signal_tower.glb', 9),
-  'prop.vent': model('prop.vent', 'props/vent.glb', 0.4),
   'prop.refinery_silhouette': model('prop.refinery_silhouette', 'props/refinery_silhouette.glb', 45),
   'prop.cargo_crate': model('prop.cargo_crate', 'props/cargo_crate.glb', 1.1),
   'prop.barricade': model('prop.barricade', 'props/barricade.glb', 1.3),
