@@ -142,7 +142,10 @@ export class GameRenderer {
   }
 
   handleEvents(events: readonly GameEvent[]): void {
-    for (const e of events) this.fx.handleEvent(e);
+    for (const e of events) {
+      this.fx.handleEvent(e);
+      this.enemies.handleEvent(e);
+    }
   }
 
   /** Converts a horizontal FOV in degrees (at the current aspect) to the vertical FOV three.js wants. */

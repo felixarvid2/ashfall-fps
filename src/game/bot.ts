@@ -44,7 +44,7 @@ const ROUTE: Waypoint[] = [
   { x: 0, z: -168 },
   { x: 0, z: -180 }, // relay trigger
   { x: 0, z: -215, after: 'relay' },
-  { x: 0, z: -224, act: 'relay' },
+  { x: 0, z: -226, act: 'relay' },
   { x: 3, z: -229 },
   { x: 3, z: -234 },
   { x: 0, z: -241 },
@@ -178,7 +178,8 @@ export class Bot {
     const fighting = st.arena !== null && !st.cleared.includes(st.arena) && (st.live > 0 || st.queued > 0);
 
     // Mid-fight scavenging: grab nearby wanted drops when nothing is on top of us.
-    const loot = fighting && (!target || target.d > 6) ? this.wantedPickup(run, 14, true) : null;
+    const urgent = run.player.health < 45;
+    const loot = fighting && (urgent || !target || target.d > 6) ? this.wantedPickup(run, urgent ? 24 : 14, true) : null;
     if (loot) {
       this.steerTo(run, out, loot.x, loot.z, 1);
       if (target && target.los && target.d < 30) out.fireHeld = false;

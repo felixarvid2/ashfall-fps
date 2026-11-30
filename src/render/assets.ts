@@ -4,13 +4,38 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ASSETS } from '../content/assets';
 import { assetUrl } from '../content/assetTypes';
-import { makeCrackEmissive } from './textures';
+import { makeCrackEmissive, makeHueEmissive } from './textures';
 
 /**
  * LOD files whose simplified triangles stretch across UV islands (verified
  * visually: texture looks smeared/muddy vs LOD0) even though vertex UVs match.
  */
 const LOD_BLOCKLIST = new Set(['props/fuel_tank_lod1.glb', 'props/fuel_tank_lod2.glb']);
+
+/** Hue-keyed emissive hints from the Meshy manifests (hue deg range, min saturation/value). */
+export interface EmissiveHint {
+  hue: [number, number];
+  sat: number;
+  val: number;
+  color: number;
+  intensity: number;
+}
+const GREEN: EmissiveHint = { hue: [75, 165], sat: 0.3, val: 0.35, color: 0x60ff90, intensity: 1.3 };
+const ORANGE: EmissiveHint = { hue: [6, 46], sat: 0.55, val: 0.7, color: 0xff7020, intensity: 1.5 };
+export const EMISSIVE_HINTS: Record<string, EmissiveHint> = {
+  'meshy.props.lumen_growth': GREEN,
+  'meshy.props.relay_uplink': GREEN,
+  'meshy.props.transformer': GREEN,
+  'meshy.enemies.scorched_miner': GREEN,
+  'meshy.props.smelter_furnace': ORANGE,
+  'meshy.props.vent_grate': ORANGE,
+  'meshy.props.slag_heap': ORANGE,
+  'meshy.props.slag_boulder': { ...ORANGE, intensity: 0.8 },
+  'meshy.enemies.fire_bloater': { ...ORANGE, intensity: 1.2 },
+  'meshy.enemies.slagborn': { ...ORANGE, intensity: 1.2 },
+  'meshy.props.landing_beacon': { hue: [28, 58], sat: 0.6, val: 0.7, color: 0xffb020, intensity: 2 },
+  'meshy.props.equipment_crates': { hue: [150, 200], sat: 0.35, val: 0.55, color: 0x40e0c0, intensity: 1 },
+};
 
 /** Everything the renderer knows how to load, shared across runs. */
 export class AssetLibrary {
@@ -105,6 +130,7 @@ export class AssetLibrary {
       }
     });
     await Promise.all(workers);
+    this.applyEmissiveHints();
   }
 
   has(assetId: string): boolean {
@@ -117,9 +143,65 @@ export class AssetLibrary {
     return e ? (this.gltfs.get(e.file)?.scene ?? null) : null;
   }
 
+  private inPlaceCache = new Map<string, THREE.AnimationClip[]>();
+
+  /**
+   * Clips with root translation stripped (Meshy clips such as Hit_Reaction slide the
+   * hips ~1 m sideways; the sim owns movement). Death clips keep their fall.
+   */
   animations(assetId: string): THREE.AnimationClip[] {
+    const cached = this.inPlaceCache.get(assetId);
+    if (cached) return cached;
     const e = ASSETS[assetId];
-    return e ? (this.gltfs.get(e.file)?.animations ?? []) : [];
+    const src = e ? (this.gltfs.get(e.file)?.animations ?? []) : [];
+    const out = src.map((c) => {
+      if (/dead|death|turnoff/i.test(c.name)) return c;
+      const clip = c.clone();
+      for (const t of clip.tracks) {
+        if (!/^(hips|root)\.position$/i.test(t.name) || !(t instanceof THREE.VectorKeyframeTrack)) continue;
+        const v = t.values;
+        let maxY = 0;
+        for (let i = 1; i < v.length; i += 3) maxY = Math.max(maxY, Math.abs(v[i]));
+        const thr = maxY > 10 ? 12 : 0.12; // cm-scale rigs vs metre-scale rigs
+        let drift = 0;
+        for (let i = 0; i < v.length; i += 3) drift = Math.max(drift, Math.abs(v[i] - v[0]), Math.abs(v[i + 2] - v[2]));
+        if (drift <= thr) continue;
+        for (let i = 0; i < v.length; i += 3) {
+          v[i] = v[0];
+          v[i + 2] = v[2];
+        }
+      }
+      return clip;
+    });
+    this.inPlaceCache.set(assetId, out);
+    return out;
+  }
+
+  /** Bake hue-keyed emissive masks for glowing parts (crystals, furnace mouths, sacs) into the shared source materials. */
+  private applyEmissiveHints(): void {
+    for (const [id, h] of Object.entries(EMISSIVE_HINTS)) {
+      const scene = this.scene(id);
+      if (!scene) continue;
+      const done = new Set<THREE.Material>();
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+          const sm = mat as THREE.MeshStandardMaterial;
+          if (done.has(mat) || !sm.isMeshStandardMaterial || !sm.map) continue;
+          done.add(mat);
+          try {
+            const mask = makeHueEmissive(sm.map.image as CanvasImageSource & { width: number; height: number }, h);
+            mask.channel = sm.map.channel;
+            sm.emissiveMap = mask;
+            sm.emissive = new THREE.Color(h.color);
+            sm.emissiveIntensity = h.intensity;
+          } catch (err) {
+            console.warn('[render] emissive hint failed', id, err);
+          }
+        }
+      });
+    }
   }
 
   private bbox(assetId: string, obj: THREE.Object3D) {

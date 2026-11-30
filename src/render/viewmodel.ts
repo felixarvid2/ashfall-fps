@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { WeaponId } from '../sim/types';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { MUZZLE_OFFSET, type ViewmodelState } from './types';
 import type { Settings } from '../ui/types';
 import { WEAPONS } from '../content/weapons';
@@ -9,7 +8,8 @@ import { cloneMaterials } from './assets';
 import { makeFlashTexture, makeGlowTexture } from './textures';
 
 /** Held length of the weapon model in meters. */
-const HELD_LENGTH: Record<WeaponId, number> = { coil_carbine: 0.62, arc_scattergun: 0.6, service_emitter: 0.2 };
+const HELD_LENGTH: Record<WeaponId, number> = { coil_carbine: 0.62, arc_scattergun: 0.6, service_emitter: 0.3 };
+const WEAPON_ASSET: Record<WeaponId, string> = { coil_carbine: 'meshy.weapons.coil_carbine', arc_scattergun: 'meshy.weapons.arc_scattergun', service_emitter: 'meshy.weapons.service_emitter' };
 /** Toe-in yaw (rad, +left) and pitch (rad) so the barrel points a little toward screen centre. */
 const TOE: Record<WeaponId, { yaw: number; pitch: number; roll: number }> = {
   coil_carbine: { yaw: 0.07, pitch: 0.02, roll: 0 },
@@ -78,7 +78,7 @@ export class Viewmodel {
     this.scene.add(this.flashSprite, this.flashCore, this.flashLight);
 
     for (const id of ['coil_carbine', 'arc_scattergun', 'service_emitter'] as WeaponId[]) {
-      const rig = id === 'service_emitter' ? this.buildEmitter() : this.buildGun(id);
+      const rig = this.buildGun(id);
       rig.root.visible = false;
       this.scene.add(rig.root);
       this.rigs.set(id, rig);
@@ -125,24 +125,10 @@ export class Viewmodel {
     const muzzle = new THREE.Object3D();
     muzzle.name = 'Muzzle';
     const mats: THREE.MeshStandardMaterial[] = [];
-    const src = this.assets.rawClone(id === 'coil_carbine' ? 'weapon.coil_carbine' : 'weapon.arc_scattergun');
+    const src = this.assets.rawClone(WEAPON_ASSET[id]);
     const L = HELD_LENGTH[id];
     if (src) {
       cloneMaterials(src);
-      // balance: carbine's ceramic is too bright, scattergun's steel too dark
-      const bal = id === 'coil_carbine' ? { c: 0.6, m: 0.35 } : { c: 3.2, m: 0.3 };
-      const done = new Set<THREE.Material>();
-      src.traverse((o) => {
-        const mm = o as THREE.Mesh;
-        if (!mm.isMesh) return;
-        for (const x of Array.isArray(mm.material) ? mm.material : [mm.material]) {
-          const sm = x as THREE.MeshStandardMaterial;
-          if (done.has(x) || !sm.isMeshStandardMaterial) continue;
-          done.add(x);
-          sm.color.multiplyScalar(bal.c);
-          sm.metalness = Math.min(sm.metalness, bal.m);
-        }
-      });
       src.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) {
@@ -212,71 +198,6 @@ export class Viewmodel {
     muzzle.add(glow);
     rig.glow = glow;
     return rig;
-  }
-
-  private buildEmitter(): Rig {
-    const id: WeaponId = 'service_emitter';
-    const root = new THREE.Group();
-    const pose = new THREE.Group();
-    const pivot = this.pivotFor(id);
-    root.position.copy(pivot);
-    root.add(pose);
-    const dark = new THREE.MeshStandardMaterial({ color: 0x5a554e, metalness: 0.7, roughness: 0.4 });
-    const orange = new THREE.MeshStandardMaterial({ color: 0xc4601c, metalness: 0.4, roughness: 0.5 });
-    const cloth = new THREE.MeshStandardMaterial({ color: 0x4a3c30, roughness: 0.95 });
-    const glowMat = new THREE.MeshStandardMaterial({ color: 0x103828, emissive: 0x8affc8, emissiveIntensity: 0.4, metalness: 0.3, roughness: 0.3 });
-    const g = new THREE.Group();
-    // forearm sleeve running back toward camera, lower right
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.2, 12), cloth);
-    arm.rotation.x = Math.PI / 2;
-    arm.position.set(0.03, -0.06, 0.05);
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 16), dark);
-    cuff.rotation.x = Math.PI / 2;
-    cuff.position.set(0.0, -0.06, 0.02);
-    // (cuff removed)
-    const body = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.085, 0.17, 3, 0.018), dark);
-    body.position.set(0.0, 0.0, -0.1);
-    g.add(body);
-    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.038, 0.2, 14), dark);
-    nozzle.rotation.x = Math.PI / 2;
-    nozzle.position.set(0, 0.005, -0.2);
-    g.add(nozzle);
-    const tip = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 8, 16), glowMat);
-    tip.position.set(0, 0.005, -0.3);
-    g.add(tip);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.01, 8, 24), glowMat);
-    ring.position.set(0, 0.005, -0.16);
-    g.add(ring);
-    for (let k = 0; k < 3; k++) {
-      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.034 - k * 0.002, 0.005, 8, 18), glowMat);
-      coil.position.set(0, 0.005, -0.21 - k * 0.03);
-      g.add(coil);
-    }
-    const stripe = new THREE.Mesh(new RoundedBoxGeometry(0.114, 0.016, 0.12, 2, 0.006), orange);
-    stripe.position.set(0, 0.045, -0.09);
-    g.add(stripe);
-    const screen = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.006, 0.05, 2, 0.002), new THREE.MeshStandardMaterial({ color: 0x103828, emissive: 0x40d090, emissiveIntensity: 0.6 }));
-    screen.position.set(0, 0.049, -0.02);
-    g.add(screen);
-    const muzzle = new THREE.Object3D();
-    muzzle.name = 'Muzzle';
-    muzzle.position.set(0, 0.005, -0.31);
-    g.add(muzzle);
-    const orient = new THREE.Group();
-    orient.add(g);
-    pose.add(orient);
-    const toe = TOE[id];
-    orient.rotation.set(toe.pitch, toe.yaw, 0, 'YXZ');
-    root.updateMatrixWorld(true);
-    muzzle.getWorldPosition(this.tmp);
-    const t = MUZZLE_OFFSET[id];
-    orient.position.set(t.x - this.tmp.x, t.y - this.tmp.y, t.z - this.tmp.z);
-    root.updateMatrixWorld(true);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture(), color: 0x8affc8, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
-    glow.scale.setScalar(0.16);
-    glow.renderOrder = 19;
-    muzzle.add(glow);
-    return { id, root, pose, muzzle, pivot, mats: [glowMat], cellBase: new THREE.Vector3(), glow, ring };
   }
 
   // --------------------------------------------------------------- update

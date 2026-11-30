@@ -1,12 +1,17 @@
 import * as THREE from 'three';
-import type { EnemyKind } from '../sim/types';
+import type { EnemyKind, GameEvent } from '../sim/types';
 import type { EnemyRenderState } from './types';
 import { ASSETS } from '../content/assets';
 import type { AssetLibrary } from './assets';
 import { columnGeometry, makeFlameMaterial } from './shaders';
 import { makeGlowTexture, makeRingTexture } from './textures';
 
-type Logical = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death';
+type Logical = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death' | 'tell';
+
+/** Clips the AssetEntry clip map can't express (contract has no 'tell' key). */
+const TELL_CLIPS: Record<string, string> = { 'meshy.enemies.fire_bloater': 'Zombie_Scream' };
+/** Fraction of the attack clip crept through during windup (the attack then continues from there). */
+const WINDUP_FRAC = 0.3;
 
 interface KindCfg {
   asset: string;
@@ -19,12 +24,32 @@ interface KindCfg {
   head: number;
   radius: number;
 }
+const PI = Math.PI;
 export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
-  walker: { asset: 'enemy.walker', height: 1.75, yawOffset: Math.PI, tell: 0xff7a20, head: 1.9, radius: 0.5 },
-  hound: { asset: 'enemy.hound', height: 1.5, yawOffset: Math.PI, tell: 0xff2010, head: 1.0, radius: 0.7 },
-  drone: { asset: 'enemy.drone', height: 1.0, yawOffset: Math.PI, tell: 0xff8a20, head: 0.8, radius: 0.5 },
-  loader: { asset: 'enemy.loader', height: 3.2, yawOffset: Math.PI, tell: 0xffc040, head: 3.5, radius: 1.4 },
+  walker: { asset: 'enemy.walker', height: 1.75, yawOffset: PI, tell: 0xff7a20, head: 1.9, radius: 0.5 },
+  hound: { asset: 'meshy.enemies.slag_hound', height: 1.5, yawOffset: PI, tell: 0xff2010, head: 1.0, radius: 0.7 },
+  // flame drone model: nozzle points -X
+  drone: { asset: 'meshy.enemies.flame_drone', height: 1.0, yawOffset: -PI / 2, tell: 0xff8a20, head: 0.8, radius: 0.5 },
+  loader: { asset: 'enemy.loader', height: 3.2, yawOffset: PI, tell: 0xffc040, head: 3.5, radius: 1.4 },
+  bloater: { asset: 'meshy.enemies.fire_bloater', height: 1.85, yawOffset: PI, tell: 0xff8a20, head: 2.0, radius: 0.7 },
+  slagborn: { asset: 'meshy.enemies.slagborn', height: 2.4, yawOffset: PI, tell: 0xff9030, head: 2.6, radius: 0.8 },
 };
+/** Walker skins, picked deterministically by enemy id (priest is the ~10% elite look). */
+const WALKER_SKINS: { asset: string; height: number }[] = [
+  { asset: 'enemy.walker', height: 1.75 },
+  { asset: 'meshy.enemies.smelter_zealot', height: 1.75 },
+  { asset: 'meshy.enemies.scorched_miner', height: 1.75 },
+];
+const PRIEST = { asset: 'meshy.enemies.smelter_priest', height: 2.0 };
+
+/** Resolve the concrete config (asset skin) for an enemy. */
+export function enemyCfg(kind: EnemyKind, id: number): KindCfg {
+  const base = ENEMY_CFG[kind];
+  if (kind !== 'walker') return base;
+  const h = Math.imul(id + 1, 2654435761) >>> 0;
+  const skin = h % 100 < 10 ? PRIEST : WALKER_SKINS[Math.floor(h / 100) % WALKER_SKINS.length];
+  return { ...base, ...skin, head: skin.height + 0.15 };
+}
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
@@ -59,7 +84,10 @@ class EnemyInst {
   meshes: THREE.Mesh[] = [];
   lastState = '';
   deathStarted = false;
-  constructor(public kind: EnemyKind) {}
+  curAction: THREE.AnimationAction | null = null;
+  breakFlash = 0;
+  fromWindup = false;
+  constructor(public kind: EnemyKind, public cfg: KindCfg) {}
 }
 
 const arcGeoCache = new Map<number, THREE.BufferGeometry>();
@@ -68,7 +96,7 @@ const arcGeoCache = new Map<number, THREE.BufferGeometry>();
 export class EnemiesView {
   readonly group = new THREE.Group();
   private live = new Map<number, EnemyInst>();
-  private free: Record<EnemyKind, EnemyInst[]> = { walker: [], hound: [], drone: [], loader: [] };
+  private free = new Map<string, EnemyInst[]>();
   private glow = makeGlowTexture();
   private ring = makeRingTexture();
   private frustum = new THREE.Frustum();
@@ -88,13 +116,14 @@ export class EnemiesView {
   private release(e: EnemyInst): void {
     e.group.visible = false;
     e.id = -1;
-    this.free[e.kind].push(e);
+    let l = this.free.get(e.cfg.asset);
+    if (!l) this.free.set(e.cfg.asset, (l = []));
+    l.push(e);
   }
 
   // ---------------------------------------------------------------- build
-  private makeInst(kind: EnemyKind): EnemyInst {
-    const cfg = ENEMY_CFG[kind];
-    const e = new EnemyInst(kind);
+  private makeInst(kind: EnemyKind, cfg: KindCfg): EnemyInst {
+    const e = new EnemyInst(kind, cfg);
     const entry = ASSETS[cfg.asset];
     let root: THREE.Object3D;
     if (entry?.kind === 'skinned') {
@@ -104,11 +133,13 @@ export class EnemiesView {
       if (!s.placeholder && s.clips.length) {
         e.mixer = new THREE.AnimationMixer(root);
         const byName = new Map(s.clips.map((c) => [c.name.toLowerCase(), c]));
-        for (const [logical, name] of Object.entries(entry.clips ?? {})) {
+        const clipMap: Record<string, string | undefined> = { ...(entry.clips ?? {}) };
+        if (TELL_CLIPS[cfg.asset]) clipMap.tell = TELL_CLIPS[cfg.asset];
+        for (const [logical, name] of Object.entries(clipMap)) {
           const clip = byName.get((name ?? '').toLowerCase());
           if (clip) {
             const a = e.mixer.clipAction(clip);
-            if (logical === 'attack' || logical === 'hit' || logical === 'death') {
+            if (logical === 'attack' || logical === 'hit' || logical === 'death' || logical === 'tell') {
               a.setLoop(THREE.LoopOnce, 1);
               a.clampWhenFinished = true;
             }
@@ -208,15 +239,20 @@ export class EnemiesView {
     for (const st of list) {
       seen.add(st.id);
       let e = this.live.get(st.id);
-      if (e && e.kind !== st.kind) {
+      if (e && (e.kind !== st.kind || e.cfg.asset !== enemyCfg(st.kind, st.id).asset)) {
         this.release(e);
         this.live.delete(st.id);
         e = undefined;
       }
       if (!e) {
-        e = this.free[st.kind].pop() ?? this.makeInst(st.kind);
+        const cfg = enemyCfg(st.kind, st.id);
+        e = this.free.get(cfg.asset)?.pop() ?? this.makeInst(st.kind, cfg);
         e.id = st.id;
         e.kind = st.kind;
+        e.curAction = null;
+        e.breakFlash = 0;
+        e.fromWindup = false;
+        e.group.scale.setScalar(1);
         e.lastPos.set(st.pos.x, st.pos.y, st.pos.z);
         e.speed = 0;
         e.current = null;
@@ -236,14 +272,23 @@ export class EnemiesView {
     }
   }
 
+  /** Sim events that need per-enemy visual state (armor break flash). */
+  handleEvent(ev: GameEvent): void {
+    if (ev.type === 'enemy_hit' && ev.armorBreak) {
+      const e = this.live.get(ev.id);
+      if (e) e.breakFlash = 1;
+    }
+  }
+
   private play(e: EnemyInst, logical: Logical, fade = 0.15, timeScale = 1, restart = false): THREE.AnimationAction | null {
     const a = e.actions.get(logical) ?? (logical === 'run' ? e.actions.get('walk') : undefined) ?? (logical === 'walk' ? e.actions.get('idle') : undefined);
     if (!a) return null;
-    if (e.current === logical && !restart) {
+    if (e.curAction === a && !restart) {
       a.timeScale = timeScale;
+      e.current = logical;
       return a;
     }
-    const prev = e.current ? (e.actions.get(e.current) ?? null) : null;
+    const prev = e.curAction;
     a.enabled = true;
     a.timeScale = timeScale;
     if (restart || !a.isRunning()) {
@@ -253,11 +298,12 @@ export class EnemiesView {
     if (prev && prev !== a) a.crossFadeFrom(prev, fade, false);
     else a.fadeIn(fade);
     e.current = logical;
+    e.curAction = a;
     return a;
   }
 
   private updateOne(e: EnemyInst, st: EnemyRenderState, dt: number, time: number, camera: THREE.PerspectiveCamera): void {
-    const cfg = ENEMY_CFG[st.kind];
+    const cfg = e.cfg;
     const g = e.group;
     const dx = st.pos.x - camera.position.x, dy = st.pos.y - camera.position.y, dz = st.pos.z - camera.position.z;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -277,32 +323,42 @@ export class EnemiesView {
     e.speed += (Math.min(inst, 14) - e.speed) * Math.min(1, dt * 8);
     e.lastPos.set(st.pos.x, st.pos.y, st.pos.z);
 
+    e.breakFlash = Math.max(0, e.breakFlash - dt * 2.2);
     const dead = st.state === 'dead';
     const prog = st.stateDuration > 0 ? clamp01(st.stateTime / st.stateDuration) : clamp01(st.stateTime / 0.6);
 
     // ----- logical animation
     if (e.mixer && e.actions.size) {
+      const hasTell = e.actions.has('tell');
       if (st.state !== e.lastState) {
         e.lastState = st.state;
+        const wasWindup = e.fromWindup;
+        e.fromWindup = false;
         switch (st.state) {
           case 'spawning':
             this.play(e, 'idle', 0.05);
             break;
           case 'windup': {
-            const a = this.play(e, 'attack', 0.1, 0, true);
-            if (a) a.time = 0;
+            if (hasTell) {
+              const a = e.actions.get('tell')!;
+              this.play(e, 'tell', 0.2, THREE.MathUtils.clamp(a.getClip().duration / Math.max(st.stateDuration, 0.3), 0.3, 3), true);
+            } else {
+              const a = this.play(e, 'attack', 0.1, 0, true);
+              if (a) a.time = 0;
+              e.fromWindup = true;
+            }
             break;
           }
-          case 'attack':
-            this.play(e, 'attack', 0.05, 1, true);
+          case 'attack': {
+            const a = this.play(e, 'attack', 0.05, 1, true);
+            if (a && wasWindup) a.time = a.getClip().duration * WINDUP_FRAC;
             break;
+          }
           case 'stagger':
-            this.play(e, 'hit', 0.05, 1, true);
+            if (!this.play(e, 'hit', 0.05, 1, true)) this.play(e, 'idle', 0.1);
             break;
           case 'dead':
-            if (!this.play(e, 'death', 0.1, 1, true) && !e.actions.has('death')) {
-              /* drone: procedural */
-            }
+            this.play(e, 'death', 0.1, 1, true);
             e.deathStarted = true;
             break;
           default:
@@ -312,15 +368,22 @@ export class EnemiesView {
       if (st.state === 'advance' || st.state === 'flank' || st.state === 'recover' || st.state === 'spawning') {
         const moving = e.speed > 0.35 && st.state !== 'recover' && st.state !== 'spawning';
         if (moving) {
-          const fast = st.kind === 'hound' || e.speed > 3.2;
-          const ts = st.kind === 'walker' ? THREE.MathUtils.clamp(e.speed / 1.5, 0.7, 2) : st.kind === 'hound' ? THREE.MathUtils.clamp(e.speed / 6, 0.7, 1.6) : 1;
-          this.play(e, fast && st.kind !== 'walker' ? 'run' : 'walk', 0.2, ts);
+          const heavy = st.kind === 'bloater' || st.kind === 'slagborn';
+          const run = st.kind === 'hound' || (st.kind === 'walker' && e.speed > 3.2);
+          const ts = heavy
+            ? THREE.MathUtils.clamp(e.speed / 0.8, 0.8, 2.4)
+            : st.kind === 'hound'
+              ? THREE.MathUtils.clamp(e.speed / 6, 0.7, 1.6)
+              : run
+                ? THREE.MathUtils.clamp(e.speed / 5.5, 0.8, 1.6)
+                : THREE.MathUtils.clamp(e.speed / 1.4, 0.7, 2);
+          this.play(e, run ? 'run' : 'walk', 0.2, ts);
         } else this.play(e, 'idle', 0.2, 1);
-      } else if (st.state === 'windup') {
+      } else if (st.state === 'windup' && !hasTell) {
         // slow creep through the first part of the attack clip so the tell is readable
         const a = e.actions.get('attack');
         if (a) {
-          const maxT = a.getClip().duration * 0.3;
+          const maxT = a.getClip().duration * WINDUP_FRAC;
           a.paused = false;
           a.time = Math.min(maxT, prog * maxT);
           a.timeScale = 0;
@@ -414,6 +477,14 @@ export class EnemiesView {
       f.y += c.g * k;
       f.z += c.b * k;
     }
+    if (st.kind === 'bloater' && st.state !== 'dead') {
+      // heat sacs pulse constantly, harder as the detonation tell runs
+      const k = 0.05 + 0.04 * Math.sin(time * 5 + st.id) + (st.state === 'windup' ? 0.3 * prog * (0.6 + 0.4 * Math.sin(time * 18)) : 0);
+      f.x += 1.0 * k;
+      f.y += 0.45 * k;
+      f.z += 0.1 * k;
+    }
+    if (e.breakFlash > 0.02) f.add(this.tmp.set(1.0, 0.8, 0.5).multiplyScalar(e.breakFlash * 1.2));
     if (st.ionized) {
       const p = 0.03 + 0.012 * Math.sin(time * 8 + st.id);
       f.x += 0.1 * p;
@@ -439,18 +510,19 @@ export class EnemiesView {
       e.mark.scale.setScalar((0.42 + 0.06 * Math.sin(time * 9)) * Math.min(3.5, far));
     } else if (e.mark) e.mark.visible = false;
 
-    // walker: flare at the arm/chest
-    if (st.kind === 'walker') {
+    // walker / bloater / slagborn: flare at the chest
+    if (st.kind === 'walker' || st.kind === 'bloater' || st.kind === 'slagborn') {
+      const big = st.kind === 'walker' ? 1 : st.kind === 'bloater' ? 2 : 1.6;
       if (!e.tellSprite) {
-        e.tellSprite = this.spr(0xff8a30, 1);
-        e.tellSprite.position.set(0, 1.3, -0.35);
+        e.tellSprite = this.spr(cfg.tell, 1);
+        e.tellSprite.position.set(0, cfg.height * 0.7, -0.35 * big);
         e.group.add(e.tellSprite);
       }
       const on = winding || (attacking && st.stateTime < 0.2);
       e.tellSprite.visible = on;
       if (on) {
         const k = winding ? prog : 1 - st.stateTime / 0.2;
-        e.tellSprite.scale.setScalar((0.5 + k * 1.4 + Math.sin(time * 40) * 0.05) * far);
+        e.tellSprite.scale.setScalar((0.5 + k * 1.4 + Math.sin(time * 40) * 0.05) * far * big);
         (e.tellSprite.material as THREE.SpriteMaterial).opacity = 0.35 + 0.65 * k;
       }
     }
@@ -479,7 +551,7 @@ export class EnemiesView {
       if (!e.cone) {
         e.coneMat = makeFlameMaterial(0xfff0b0, 0xff4a08);
         e.cone = new THREE.Mesh(this.coneGeo, e.coneMat);
-        e.cone.position.set(0, 0.45, -0.35);
+        e.cone.position.set(0, 0.42, -0.6);
         e.cone.frustumCulled = false;
         e.cone.renderOrder = 4;
         e.group.add(e.cone);

@@ -111,7 +111,7 @@ function pipes(x: number, z: number, yaw = 0, h = 3): void {
   props.push({ asset: 'env.pipe_cluster', pos: V(x, 0, z), yaw, height: h, collider: BOXC(h * 1.3, h, h * 0.7) });
 }
 function vent(id: string, x: number, z: number): void {
-  props.push({ asset: 'prop.vent', pos: V(x, 0, z), height: 0.4, collider: null });
+  props.push({ asset: 'meshy.props.vent_grate', pos: V(x, 0, z), height: 0.6, collider: null });
   void id;
 }
 
@@ -179,7 +179,11 @@ wallZ('wall_conn_a_w', -4, 0, 8, 6, [], 'concrete');
 // Conveyor Loading Yard dressing: central conveyor, catwalk, three big covers
 // ---------------------------------------------------------------------------
 
-box('conveyor_main', 0, 1.2, 65, 4, 2.4, 40, 'conveyor'); // 2.4 m housing: cover, not standable
+// Invisible 2.4 m housing collider (cover, not standable); the visual is six conveyor_section props.
+box('conveyor_main', 0, 1.2, 65, 2.4, 2.4, 40, 'invisible');
+for (let i = 0; i < 6; i++) {
+  props.push({ asset: 'meshy.props.conveyor_section', pos: V(0, 0, 45 + 3.33 + i * 6.67), yaw: Math.PI / 2, height: 2.6, collider: null });
+}
 box('conveyor_motor_n', 0, 1.6, 43.5, 4.5, 3.2, 3, 'metal');
 box('conveyor_motor_s', 0, 1.6, 86.5, 4.5, 3.2, 3, 'metal');
 // Catwalk beside the belt: deck top y=3.2, ramps at both ends (25 degrees).
@@ -326,10 +330,95 @@ box('relay_cover_nw', -18, PLAT_Y + 1.5, -222, 5, 3, 3, 'rust');
 box('relay_cover_ne', 18, PLAT_Y + 1.5, -222, 5, 3, 3, 'rust');
 box('relay_pylon_w', -8, PLAT_Y + 2, -208, 2.2, 4, 2.2, 'metal');
 box('relay_pylon_e', 8, PLAT_Y + 2, -208, 2.2, 4, 2.2, 'metal');
-props.push({ asset: 'prop.signal_tower', pos: V(0, PLAT_Y, -231), height: 9, collider: CYL(9, 1.1) });
+props.push({ asset: 'meshy.props.relay_uplink', pos: V(0, PLAT_Y, -231), height: 9, collider: CYL(9, 1.2) });
+props.push({ asset: 'meshy.props.relay_console', pos: V(2.2, PLAT_Y, -227.5), yaw: 0, height: 1.4, collider: BOXC(1.38, 1.4, 1.15) });
 crate(-29, -185, 0.3, 1.1, PLAT_Y);
 crate(29, -185, -0.3, 1.1, PLAT_Y);
 crate(-30, -228, 0.5, 1.1, PLAT_Y);
+
+// ---------------------------------------------------------------------------
+// Meshy dressing: per-arena cover, lore and gate visuals
+// ---------------------------------------------------------------------------
+
+function dress(asset: string, x: number, z: number, h: number, collider: PropDef['collider'], yaw = 0, y = 0): void {
+  props.push({ asset: `meshy.props.${asset}`, pos: V(x, y, z), yaw, height: h, collider });
+}
+// Gate visuals (colliders stay on the gate boxes so they open with the arena).
+dress('blast_gate', 0, 30, 5.6, null);
+dress('blast_gate', 0, -90, 5.6, null);
+dress('blast_gate', -4.2, -166, 6, null);
+dress('blast_gate', 4.2, -166, 6, null);
+// Yard.
+dress('shipping_container', -31, 38, 2.6, BOXC(4.8, 2.6, 2.6), 0.3);
+dress('shipping_container', 31, 94, 2.6, BOXC(4.8, 2.6, 2.6), -0.2);
+dress('forklift', 14, 88, 2.2, BOXC(2.8, 2.2, 1.2), 0.5);
+dress('pallet_stack', -27, 92, 2, BOXC(0.9, 2, 0.87), 0.2);
+dress('pallet_stack', -25.6, 93.4, 2, BOXC(0.9, 2, 0.87), -0.3);
+dress('pallet_stack', 30, 76, 2, BOXC(0.9, 2, 0.87), 0.4);
+dress('pallet_stack', -33, 52, 2, BOXC(0.9, 2, 0.87), 0);
+dress('ore_hopper', -24, 42, 4, BOXC(2.26, 2, 2.25), 0);
+dress('hazard_barrier', -16, 88, 0.8, BOXC(2.17, 0.8, 0.62), 0.3);
+dress('hazard_barrier', 18, 78, 0.8, BOXC(2.17, 0.8, 0.62), -0.4);
+dress('hazard_barrier', 20, 44, 0.8, BOXC(2.17, 0.8, 0.62), 0.1);
+dress('floodlight_tower', 30, 82, 4.5, BOXC(3.1, 4.5, 1.57), 0.5);
+dress('ore_sacks', -30, 34, 1.2, BOXC(1.43, 1.2, 1.07), 0.2);
+dress('cable_spool', 26, 38, 1.6, BOXC(1.6, 1.6, 0.96), 0.3);
+dress('valve_junction', -31, 80, 2.5, BOXC(1.55, 2.5, 1.51), 0);
+// Story beats: shrine and banners by the yard entrance, fallen operator + radio on the pad.
+dress('smelter_shrine', 15, 96, 2, BOXC(1.85, 2, 1.66), -0.6);
+dress('smelter_banner', 11, 98.5, 4, CYL(4, 0.25));
+dress('smelter_banner', 19, 94, 4, CYL(4, 0.25));
+dress('fallen_operator', -9, 108, 1.2, BOXC(0.85, 1.2, 1.85), 0.4);
+dress('damaged_radio', -7.6, 107, 0.5, null, 0.3);
+// Slag Fields.
+dress('slag_heap', -14, -44, 1.1, CYL(1.1, 1.4));
+dress('slag_heap', 15, -46, 1.1, CYL(1.1, 1.4));
+for (const [x, z] of [[-32, -14], [34, -12], [-26, -66], [27, -70], [-6, -16], [6, -16]] as const) dress('slag_boulder', x, z, 1.5, CYL(1.5, 0.77), x * 0.3);
+dress('mine_cart', -40, -28, 1.2, BOXC(1.6, 1.2, 0.94), 0.5);
+dress('mine_cart', 40, -26, 1.2, BOXC(1.6, 1.2, 0.94), -0.6);
+dress('crane_hook', 3, -48, 2.5, CYL(2.5, 0.9));
+dress('broken_pipe', -24, -80, 2.4, BOXC(8.2, 2.4, 2.8), 0);
+dress('broken_pipe', 22, -80, 2.4, BOXC(8.2, 2.4, 2.8), 0.1);
+dress('slag_ladle', -30, -52, 1.75, BOXC(2.55, 1.75, 1.82), 0.4);
+dress('scaffold', 36, -30, 4, BOXC(2.52, 4, 2), 0);
+dress('hazard_barrier', 6, -12, 0.8, BOXC(2.17, 0.8, 0.62), 0.2);
+dress('hazard_barrier', -10, -34, 0.8, BOXC(2.17, 0.8, 0.62), 0.9);
+dress('valve_junction', 20, -70, 2.5, BOXC(1.55, 2.5, 1.51), 0);
+dress('ore_sacks', -40, -70, 1.2, BOXC(1.43, 1.2, 1.07), 0.3);
+dress('cable_spool', 30, -8, 1.6, BOXC(1.6, 1.6, 0.96), 0.2);
+dress('floodlight_tower', -50, -30, 4.5, BOXC(3.1, 4.5, 1.57), 1.2);
+dress('burnt_effigy_cage', -18, -72, 1.8, null, 0, 3.2); // hangs from the gantry top frame
+dress('smelter_banner', -6, -4, 4, CYL(4, 0.25));
+dress('smelter_banner', 6, -4, 4, CYL(4, 0.25));
+// Relay approach.
+dress('antenna_array', -26, -160, 3, BOXC(1.04, 3, 1.03), 0.2);
+dress('antenna_array', 26, -160, 3, BOXC(1.04, 3, 1.03), -0.2);
+dress('transformer', 14, -160, 2.2, BOXC(1.77, 2.2, 1.33), 0.1);
+dress('transformer', -14, -161, 2.2, BOXC(1.77, 2.2, 1.33), -0.1);
+dress('cable_bundle', -6, -148, 0.75, BOXC(2.0, 0.75, 0.85), 0.5);
+dress('cable_bundle', 8, -152, 0.75, BOXC(2.0, 0.75, 0.85), -0.3);
+dress('server_cabinet', -27, -156, 2, BOXC(1.13, 2, 1), 0.3);
+dress('server_cabinet', 27, -156, 2, BOXC(1.13, 2, 1), -0.3);
+dress('sandbag_wall', -12, -146, 1.2, BOXC(2.5, 1.2, 1.15), 0.3);
+dress('sandbag_wall', 12, -146, 1.2, BOXC(2.5, 1.2, 1.15), -0.3);
+dress('scaffold', -20, -161, 4, BOXC(2.52, 4, 2), 0.3);
+dress('floodlight_tower', 10, -122, 4.5, BOXC(3.1, 4.5, 1.57), 0.4);
+dress('fallen_operator', -25, -152, 1.2, BOXC(0.85, 1.2, 1.85), -0.5);
+dress('damaged_radio', -23.8, -151, 0.5, null, 0.2);
+// Relay platform + extraction.
+dress('lumen_growth', -28, -200, 1.5, BOXC(1.04, 1.5, 1.19), 0.5, PLAT_Y);
+dress('lumen_growth', 28, -212, 1.5, BOXC(1.04, 1.5, 1.19), -0.4, PLAT_Y);
+dress('lumen_growth', 6, -232, 1.5, BOXC(1.04, 1.5, 1.19), 0.9, PLAT_Y);
+dress('dropship', 0, -270, 5, BOXC(9.2, 3.5, 5.6), -Math.PI / 2);
+for (const [x, z] of [[-8, -248], [8, -248], [-8, -262], [8, -262]] as const) dress('landing_beacon', x, z, 1.6, CYL(1.6, 0.3));
+dress('equipment_crates', -11, -252, 1, BOXC(0.94, 1, 0.81), 0.2);
+dress('equipment_crates', 11, -262, 1, BOXC(0.94, 1, 0.81), -0.4);
+dress('equipment_crates', -10, -265, 1, BOXC(0.94, 1, 0.81), 0.7);
+// Far landmarks (no collision).
+landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(-105, 0, -20), height: 55 });
+landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(120, 0, 90), height: 45 });
+landmarks.push({ asset: 'meshy.props.smelter_furnace', pos: V(115, 0, -130), height: 30 });
+landmarks.push({ asset: 'meshy.props.smelter_furnace', pos: V(-115, 0, -240), height: 28 });
 
 // Outer invisible boundary walls (safety net around the playable envelope).
 box('bound_w', BOUNDS.min.x - 0.5, 20, -72, 1, 60, 420, 'invisible');
@@ -440,6 +529,9 @@ const pickups: PickupDef[] = [
   { kind: 'ammo_coil', pos: V(26, PLAT_Y, -192), amount: 70 },
   { kind: 'ammo_arc', pos: V(0, PLAT_Y, -180), amount: 10 },
   { kind: 'health', pos: V(0, PLAT_Y, -178), amount: 30 },
+  { kind: 'health', pos: V(-30, PLAT_Y, -200), amount: 50 },
+  { kind: 'health', pos: V(30, PLAT_Y, -200), amount: 50 },
+  { kind: 'armor', pos: V(0, PLAT_Y, -186), amount: 25 },
   // After the loader.
   { kind: 'health', pos: V(-4, PLAT_Y, -224), amount: 50, afterArena: 'relay' },
   { kind: 'salvage', pos: V(4, PLAT_Y, -224), amount: 40, afterArena: 'relay' },
@@ -478,6 +570,10 @@ const radio: LevelDef['radio'] = [
     ],
   },
   {
+    pos: V(-9, 0, 106),
+    lines: [{ speaker: 'OPERATOR 4', text: 'Team 4 followed the same signal. The valves were already open. Do not trust the quiet.' }],
+  },
+  {
     pos: V(0, 0, 90),
     lines: [{ speaker: 'DISPATCH', text: 'Your carbine will hold. There is a scattergun in the rack by the gate. Take it.' }],
   },
@@ -495,6 +591,10 @@ const radio: LevelDef['radio'] = [
   {
     pos: V(0, 0, -160),
     lines: [{ speaker: 'DISPATCH', text: 'Loader 3 is on that platform. Lumen got into the drive. It is still working.' }],
+  },
+  {
+    pos: V(-25, 0, -152),
+    lines: [{ speaker: 'OPERATOR 4', text: 'Loader 3 still has its keys. The Lumen found them first. Aim for the joint.' }],
   },
   {
     pos: V(0, PLAT_Y, -224),

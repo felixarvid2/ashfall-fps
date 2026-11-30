@@ -189,3 +189,40 @@ export function makeCrackEmissive(img: CanvasImageSource & { width: number; heig
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
+
+/**
+ * Emissive mask from an albedo image: keeps pixels whose hue is in range and bright/saturated enough.
+ * glTF textures are not Y-flipped (flipY=false), so the mask must match.
+ */
+export function makeHueEmissive(
+  img: CanvasImageSource & { width: number; height: number },
+  h: { hue: [number, number]; sat: number; val: number },
+): THREE.CanvasTexture {
+  const size = 256;
+  const [c, g] = canvas(size, size);
+  g.drawImage(img, 0, 0, size, size);
+  const d = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const r = d.data[i] / 255, gg = d.data[i + 1] / 255, b = d.data[i + 2] / 255;
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    const v = mx, sat = mx > 0 ? (mx - mn) / mx : 0;
+    let hue = 0;
+    if (mx !== mn) {
+      if (mx === r) hue = ((gg - b) / (mx - mn)) % 6;
+      else if (mx === gg) hue = (b - r) / (mx - mn) + 2;
+      else hue = (r - gg) / (mx - mn) + 4;
+      hue = (hue * 60 + 360) % 360;
+    }
+    const inHue = hue >= h.hue[0] && hue <= h.hue[1];
+    const k = inHue ? Math.min(1, Math.max(0, (sat - h.sat) / 0.2 + 0.2)) * Math.min(1, Math.max(0, (v - h.val) / 0.15 + 0.2)) : 0;
+    const e = (sat >= h.sat * 0.8 && v >= h.val * 0.8 ? k : 0) * 255;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = e;
+    d.data[i + 3] = 255;
+  }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.flipY = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
