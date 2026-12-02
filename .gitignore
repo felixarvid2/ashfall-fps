@@ -4,3 +4,4 @@ dist
 .DS_Store
 assets-src/meshy/staging/
 assets-src/meshy/.submit.lock/
+dist-artifact

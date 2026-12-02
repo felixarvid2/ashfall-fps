@@ -4,6 +4,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ASSETS } from '../content/assets';
 import { assetUrl } from '../content/assetTypes';
+
+const MODELS_AS_JSON = import.meta.env.VITE_MODEL_FORMAT === 'json';
 import { makeCrackEmissive, makeHueEmissive } from './textures';
 
 /**
@@ -59,7 +61,7 @@ export class AssetLibrary {
   private async loadFile(file: string): Promise<GLTF | null> {
     if (this.gltfs.has(file)) return this.gltfs.get(file) ?? null;
     try {
-      const g = await this.loader.loadAsync(assetUrl(file));
+      const g = MODELS_AS_JSON ? await this.loadPacked(file) : await this.loader.loadAsync(assetUrl(file));
       this.gltfs.set(file, g);
       return g;
     } catch (e) {
@@ -67,6 +69,21 @@ export class AssetLibrary {
       this.gltfs.set(file, null);
       return null;
     }
+  }
+
+  /**
+   * Artifact builds (VITE_MODEL_FORMAT=json) ship each GLB as `<file>.json` = {"glb": base64}
+   * because the artifact host does not serve .glb. Decode and parse the same bytes.
+   */
+  private async loadPacked(file: string): Promise<GLTF> {
+    const res = await fetch(assetUrl(file + '.json'));
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${file}.json`);
+    const { glb } = (await res.json()) as { glb: string };
+    const bin = atob(glb);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = assetUrl(file);
+    return this.loader.parseAsync(bytes.buffer, url.slice(0, url.lastIndexOf('/') + 1));
   }
 
   private async loadTexture(id: string): Promise<void> {

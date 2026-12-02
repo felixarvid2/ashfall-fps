@@ -12,8 +12,25 @@ function showError(err: unknown): void {
   errorBox.textContent = `ASHFALL: SLAGWIRE failed to start\n\n${msg}`;
 }
 
+function webglAvailable(): boolean {
+  try {
+    const probe = document.createElement('canvas');
+    return !!(probe.getContext('webgl2') || probe.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
 const dev = parseDevParams(window.location.search);
-const game = new Game(canvas, uiRoot, dev);
-if (dev.active) (window as unknown as { __ashfall: Game }).__ashfall = game;
-game.boot().catch(showError);
+if (!webglAvailable()) {
+  showError('This game needs WebGL, and it is turned off or unavailable in this browser.\nEnable hardware acceleration, or open it in desktop Chrome or Firefox.');
+} else {
+  try {
+    const game = new Game(canvas, uiRoot, dev);
+    if (dev.active) (window as unknown as { __ashfall: Game }).__ashfall = game;
+    game.boot().catch(showError);
+  } catch (err) {
+    showError(err);
+  }
+}
 window.addEventListener('unhandledrejection', (e) => console.error('[ashfall] unhandled rejection', e.reason));

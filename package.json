@@ -3,13 +3,14 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ASHFALL: SLAGWIRE — a first-person horde-shooter roguelite set in the Refinery District of Kharos IV.",
+  "description": "ASHFALL: SLAGWIRE \u2014 a first-person horde-shooter roguelite set in the Refinery District of Kharos IV.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:artifact": "tsc --noEmit && VITE_MODEL_FORMAT=json vite build --outDir dist-artifact && node scripts/artifact/pack.mjs dist-artifact"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

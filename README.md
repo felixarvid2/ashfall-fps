@@ -38,6 +38,14 @@ npm run preview
 
 Open http://localhost:4173/ (or serve `dist/` with any static server — the build uses relative URLs).
 
+**Playable artifact.** A build is published on claude.ai at https://claude.ai/artifact/3pLZaB8a48VyFYtADQx99s (private until shared). The artifact host does not serve `.glb`, so that build packs each model as base64 JSON:
+
+```bash
+npm run build:artifact
+```
+
+This writes `dist-artifact/`, where every `*.glb` becomes `*.glb.json`. The renderer decodes those files when it is built with `VITE_MODEL_FORMAT=json`.
+
 ## Controls
 
 | Action | Key |
