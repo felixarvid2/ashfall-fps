@@ -244,7 +244,10 @@ export const SLAGBORN: SlagbornProfile = {
   armorMul: 0.5,
 };
 
-export const ENEMIES = { walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN } as const;
+/** Lumen Crawler (Cinder Flats). STUB: hound profile until the sector worker gives it its own role. */
+export const CRAWLER: HoundProfile = { ...HOUND };
+
+export const ENEMIES = { walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN, crawler: CRAWLER } as const;
 
 export type AnyEnemyProfile = (typeof ENEMIES)[EnemyKind];
 

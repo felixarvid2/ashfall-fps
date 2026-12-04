@@ -218,7 +218,7 @@ export interface DamageEvent {
   point: Vec3;
 }
 
-export type EnemyKind = 'walker' | 'hound' | 'drone' | 'loader' | 'bloater' | 'slagborn';
+export type EnemyKind = 'walker' | 'hound' | 'drone' | 'loader' | 'bloater' | 'slagborn' | 'crawler';
 
 export type EnemyState =
   | 'spawning'

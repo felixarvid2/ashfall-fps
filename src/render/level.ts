@@ -24,6 +24,9 @@ const SURF: Record<Exclude<SurfaceMat, 'invisible'>, SurfDef> = {
   rust: { tex: 'tex.steel_plating', tile: 2, color: 0xc09878, rough: 0.8, metal: 0.12 },
   hazard: { tile: 3, color: 0xffffff, rough: 0.85, metal: 0.05 },
   conveyor: { tex: 'tex.steel_grating', tile: 2, color: 0xc8c2bc, rough: 0.6, metal: 0.3 },
+  // STUB textures until the Cinder Flats ash/asphalt textures are registered.
+  ash: { tex: 'tex.scorched', tile: 8, color: 0xb8b0a8, rough: 1, metal: 0 },
+  asphalt: { tex: 'tex.concrete', tile: 4, color: 0x8a8580, rough: 0.95, metal: 0 },
 };
 
 /** Held-on-rack placement of the displayed weapon (rack-local metres). */

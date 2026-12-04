@@ -5,3 +5,4 @@ dist
 assets-src/meshy/staging/
 assets-src/meshy/.submit.lock/
 dist-artifact
+public/assets/_*
