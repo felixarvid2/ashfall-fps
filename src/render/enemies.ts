@@ -34,7 +34,7 @@ export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
   bloater: { asset: 'meshy.enemies.fire_bloater', height: 1.85, yawOffset: PI, tell: 0xff8a20, head: 2.0, radius: 0.7 },
   slagborn: { asset: 'meshy.enemies.slagborn', height: 2.4, yawOffset: PI, tell: 0xff9030, head: 2.6, radius: 0.8 },
   // Lumen Crawler: quadruped, rig ~1.0 m tall x 1.9 m long, forward +Z (like the hound). Green Lumen tell.
-  crawler: { asset: 'meshy.enemies.lumen_crawler', height: 1.0, yawOffset: PI, tell: 0x7dff6a, head: 0.8, radius: 0.7 },
+  crawler: { asset: 'meshy.enemies.lumen_crawler', height: 0.8, yawOffset: PI, tell: 0x7dff6a, head: 0.8, radius: 0.7 },
 };
 /** Walker skins, picked deterministically by enemy id (priest is the ~10% elite look). */
 const WALKER_SKINS: { asset: string; height: number }[] = [

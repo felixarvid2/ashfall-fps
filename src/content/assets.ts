@@ -128,7 +128,7 @@ export const ASSETS: Record<string, AssetEntry> = {
   ...ashfallEnv({ debris_rock: 0.4, moon_rock_a: 0.6, moon_rock_b: 0.6, moon_rock_c: 0.6, old_tyre: 0.9, wheel_rim: 0.7, jerrycan: 0.5 }),
   ...ashfallTex(['ash_plain', 'cracked_asphalt', 'dry_silt', 'rail_track', 'scorched_flagstones']),
   // Meshy "later kit" props promoted from assets-src/meshy/later (heights: assets-src/meshy/manifest-later2.json).
-  ...meshyProps({ burnt_hab_module: 2.0, wrecked_crawler_truck: 1.6, ash_dune_rock: 2.5, broken_pylon: 0.88, road_sign_post: 3.0 }),
+  ...meshyProps({ burnt_hab_module: 2.0, wrecked_crawler_truck: 1.6, ash_dune_rock: 2.5, broken_pylon: 0.88, road_sign_post: 3.0, ash_ridge: 1.0, rock_ridge: 2.2, cliff_face: 5.0, wreck_ribs: 4.0, dead_lumen: 1.5, colonist_cairn: 1.2, guard_rail: 0.75, street_lamp: 5.0, fuel_seam_pipe: 1.0 }),
   // Lumen Crawler: true quadruped, rig ~0.58 w x 1.0 h x 1.86 l, length along +Z (decimated to ~6k tris).
   'meshy.enemies.lumen_crawler': { id: 'meshy.enemies.lumen_crawler', file: 'meshy/enemies/lumen_crawler.glb', kind: 'skinned', heightMeters: 1.0, clips: { idle: 'wolf_idle_fight', walk: 'wolf_walk_forward', run: 'wolf_run_fight_forward', attack: 'wolf_jump_start', death: 'wolf_dead' }, forward: '+z', meshopt: true },
   'audio.music.cinder': { id: 'audio.music.cinder', file: 'audio/music/cinder_flats.ogg', kind: 'audio' },

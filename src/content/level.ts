@@ -726,6 +726,142 @@ props.push({ asset: 'meshy.props.barrel_cluster', pos: V(-10, 0, -263), yaw: -0.
 props.push({ asset: 'meshy.props.barrel_cluster', pos: V(10.5, 0, -262), yaw: 2.1, height: 1, collider: BOXC(2.2, 1, 2.2) });
 props.push({ asset: 'meshy.props.catwalk_stairs', pos: V(37.2, 0, -200), yaw: Math.PI / 2, height: 3, collider: null });
 
+// ---------------------------------------------------------------------------
+// Cinder Flats dressing (Meshy fill kit): ash ridges, rock outcrops, cliff faces, wreck ribs, dead Lumen,
+// cairns, Route 7 barriers / guard rails / lamps, fuel-seam pipes. Placement checks keep spawns, paths, ember
+// pits, the road and existing cover clear.
+// ---------------------------------------------------------------------------
+{
+  const cinderLaneList = cinderLanes.filter((l) => !l.air);
+  const keepPts: Vec3[] = cinderLaneList.flatMap((l) => [...l.spawns, ...l.path]);
+  const pits = hazards.filter((h) => h.kind === 'ember_pit');
+  const distSeg = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+  };
+  const roadDist = (x: number, z: number): number => {
+    let d = Infinity;
+    for (let i = 0; i + 1 < ROAD.length; i++) d = Math.min(d, distSeg(x, z, ROAD[i]![0], ROAD[i]![1], ROAD[i + 1]![0], ROAD[i + 1]![1]));
+    // the bot's exit leg (-100,-132) -> (-104,-145) -> (-90,-145) leaves the decals
+    d = Math.min(d, distSeg(x, z, -100, -132, -104, -145), distSeg(x, z, -104, -145, -90, -145));
+    return d;
+  };
+  /** Circle (x, z, r) against an existing collidable prop's yawed footprint. */
+  const hitsProp = (x: number, z: number, r: number): boolean =>
+    props.some((p) => {
+      const c = p.collider;
+      if (!c || Math.abs(p.pos.x - x) > 30 || Math.abs(p.pos.z - z) > 30) return false;
+      const dx = x - p.pos.x;
+      const dz = z - p.pos.z;
+      const cy = Math.cos(p.yaw ?? 0);
+      const sy = Math.sin(p.yaw ?? 0);
+      const lx = dx * cy - dz * sy;
+      const lz = dx * sy + dz * cy;
+      const hx = c.type === 'box' ? c.size.x / 2 : c.radius;
+      const hz = c.type === 'box' ? c.size.z / 2 : c.radius;
+      return Math.abs(lx) < hx + r && Math.abs(lz) < hz + r;
+    });
+  const nearPit = (x: number, z: number, r: number): boolean => pits.some((h) => Math.hypot(x - h.pos.x, z - h.pos.z) < h.radius + r + 1);
+  const nearKeep = (x: number, z: number, r: number): boolean => keepPts.some((k) => Math.hypot(x - k.x, z - k.z) < r + 4);
+  const onMesa = (x: number, z: number, r: number): boolean =>
+    MESAS.some(([, cx, cz, w, d, h]) => Math.abs(x - cx) < w / 2 + h * RAMP_RUN + r && Math.abs(z - cz) < d / 2 + h * RAMP_RUN + r);
+  const inFlats = (x: number, z: number, m: number): boolean => x > CF.x0 + m && x < CF.x1 - m && z > CF.zN + m && z < CF.zS - m;
+  /** Free ground for a blocking prop of footprint radius r. */
+  const freeSpot = (x: number, z: number, r: number): boolean =>
+    inFlats(x, z, r + 1) && !hitsProp(x, z, r) && !nearPit(x, z, r) && !nearKeep(x, z, r) && !onMesa(x, z, r) && roadDist(x, z) > r + 3.5;
+  const dress2 = (asset: string, x: number, z: number, h: number, collider: PropDef['collider'], yaw: number, y = 0): void => {
+    props.push({ asset, pos: V(x, y, z), yaw, height: h, collider });
+  };
+  const RIDGE_A = 0.757; // model-space angle of the ridge's long axis
+  const ridge = (x: number, z: number, h: number, phi: number): void => {
+    if (!nearPit(x, z, 2) && inFlats(x, z, 1)) dress2('meshy.props.ash_ridge', x, z, h, null, RIDGE_A - phi);
+  };
+  const PI2 = Math.PI / 2;
+  // Ridges hugging the vertical faces of the mesas (x, z, height, axis angle: 0 = along X, PI/2 = along Z).
+  const hug: [number, number, number, number][] = [
+    [-150, 69, 0.8, 0], [-192, 46, 0.9, PI2], [-180, 54, 0.9, 0], [-144.5, 24, 0.6, PI2], [-159.5, 24, 0.6, PI2],
+    [-207, 12, 1.0, PI2], [-198, 2.2, 0.8, 0], [-198, 22, 0.8, 0], [-177, -6, 0.8, PI2], [-168, -14, 0.8, 0],
+    [-203, -49, 0.6, 0], [-203, -27, 0.6, 0], [-142, -27, 0.6, 0], [-206, -78, 0.9, PI2], [-196, -86, 0.8, 0],
+    [-149, -92, 0.6, PI2], [-131, -92, 0.6, PI2], [-172, -116.5, 0.9, 0], [-160, -108, 0.8, PI2], [-205, -144, 0.8, 0],
+    [-205, -124, 0.8, 0], [-123, -140, 0.5, PI2], [-141, -140, 0.5, PI2], [-184, -152, 0.8, PI2], [-156, -152, 0.8, PI2],
+  ];
+  for (const [x, z, h, a] of hug) ridge(x, z, h, a);
+  // Free-standing crests across the open stretches.
+  for (const [x, z, h, a] of [[-172, 66, 0.9, 0.15], [-112, 68, 0.8, 0.1], [-176, -28, 1.0, 1.2], [-150, -52, 0.7, 0.5], [-205, -60, 1.0, PI2], [-196, -100, 1.0, 0.4], [-100, 20, 1.0, 1.4], [-100, -60, 1.0, PI2], [-98, -100, 0.9, PI2], [-120, -100, 0.7, 1.3]] as const) ridge(x, z, h, a);
+
+  // Rock outcrops on the mesa tops (cover, blocking).
+  for (const [id, x, z, yaw] of [['a', -155, 62, 0.2], ['b', -186, 43, 0.4], ['d', -200, 16, 1.2], ['e', -171, -9, 0.7], ['f', -204, -43, 1.5], ['h', -199, -81, 0.3], ['j', -176, -111, 0.9], ['k', -208, -138, 0.1], ['m', -176, -154, 0.5]] as const) {
+    const mh = MESAS.find((m) => m[0] === id)![5];
+    dress2('meshy.props.rock_ridge', x, z, 1.8, BOXC(3.3, 1.5, 2.2), yaw, mh);
+  }
+
+  // Perimeter cliff faces: visual dressing proud of the ash cliff boxes (the boxes keep the collision).
+  const FACE_D = 1.415; // model depth / height
+  const faceHs = [6.5, 7.5, 7, 8];
+  let fi = 0;
+  for (let z = CF.zS - 8; z > CF.zN + 8; z -= 14.5) {
+    const h = faceHs[fi++ % 4]!;
+    dress2('meshy.props.cliff_face', CF.x0 + 1.7 - (FACE_D * h) / 2, z, h, null, PI2);
+  }
+  for (let x = CF.x0 + 22; x < CF.x1 - 8; x += 14.5) {
+    const h = faceHs[fi++ % 4]!;
+    dress2('meshy.props.cliff_face', x, CF.zN + 1.7 - (FACE_D * h) / 2, h, null, 0);
+  }
+  for (let x = CF.x0 + 22; x < CF.x1 - 8; x += 14.5) {
+    const h = faceHs[fi++ % 4]!;
+    dress2('meshy.props.cliff_face', x, CF.zS - 1.7 + (FACE_D * h) / 2, h, null, Math.PI);
+  }
+
+  // Half-buried hauler ribs (blocking cover).
+  for (const [x, z, yaw] of [[-157, 50, 0.5], [-140, -58, 1.0], [-198, -58, 2.2], [-182, -128, 0.3]] as const)
+    if (freeSpot(x, z, 3)) dress2('meshy.props.wreck_ribs', x, z, 4, BOXC(3.4, 1.7, 3.4), yaw, 0);
+  // Dead Lumen husks.
+  for (const [x, z, yaw] of [[-120, 60, 0.4], [-176, 62, 1.9], [-198, 34, 0.8], [-135, 4, 2.6], [-203, -22, 1.1], [-160, -122, 0.2], [-146, -150, 2.0], [-100, -20, 0.7], [-120, -112, 1.4], [-182, 4, 2.4]] as const)
+    if (freeSpot(x, z, 0.8)) dress2('meshy.props.dead_lumen', x, z, 1.5, CYL(1.5, 0.45), yaw);
+  // Colonist cairns, in small groups.
+  for (const [x, z] of [[-108, 40], [-109.6, 41.2], [-192, -96], [-193.4, -94.8], [-150, -141], [-151.4, -142.2], [-208, -60], [-209.4, -58.8], [-168, 18], [-169.4, 19.2]] as const)
+    if (freeSpot(x, z, 0.8)) dress2('meshy.props.colonist_cairn', x, z, 1.2, CYL(1.2, 0.5), x * 1.7);
+
+  // Route 7 furniture: barriers, guard rails and leaning lamps flanking the road decals.
+  const nrm = (i: number): { ax: number; az: number; dx: number; dz: number; len: number } => {
+    const [ax, az] = ROAD[i]!;
+    const [bx, bz] = ROAD[i + 1]!;
+    const len = Math.hypot(bx - ax, bz - az);
+    return { ax, az, dx: (bx - ax) / len, dz: (bz - az) / len, len };
+  };
+  for (let i = 0; i + 1 < ROAD.length; i++) {
+    const { ax, az, dx, dz, len } = nrm(i);
+    const yaw = Math.atan2(-dz, dx);
+    const at = (t: number, off: number): [number, number] => [ax + dx * len * t - dz * off, az + dz * len * t + dx * off];
+    const side = i % 2 === 0 ? 1 : -1;
+    let [x, z] = at(0.55, side * 4.0);
+    if (freeSpot(x, z, 1.3) || (roadDist(x, z) > 3 && !hitsProp(x, z, 1.3) && inFlats(x, z, 3))) dress2('meshy.props.hazard_barrier', x, z, 0.8, BOXC(2.17, 0.8, 0.62), yaw + (i % 3) * 0.12);
+    [x, z] = at(0.3, -side * 4.6);
+    if (roadDist(x, z) > 3.5 && !hitsProp(x, z, 2.2) && !nearKeep(x, z, 1) && inFlats(x, z, 3)) dress2('meshy.props.guard_rail', x, z, 0.75, BOXC(4.0, 0.7, 0.3), yaw + 0.08 * (i % 2 ? 1 : -1));
+    if (i % 2 === 1) {
+      [x, z] = at(0.8, side * 5.2);
+      if (roadDist(x, z) > 4 && !hitsProp(x, z, 1) && !nearKeep(x, z, 1) && inFlats(x, z, 3)) dress2('meshy.props.street_lamp', x, z, 5, CYL(5, 0.25), yaw + PI2 * side);
+    }
+  }
+  // Inside the Route 7 entry corridor (x -90..-35, z 47..57): barriers hugging the walls, lamps near the mouth.
+  for (const [x, z, yaw] of [[-76, 48.6, 0.04], [-64, 55.4, -0.05], [-50, 48.8, 0.06], [-44, 55.2, 0]] as const)
+    dress2('meshy.props.hazard_barrier', x, z, 0.8, BOXC(2.17, 0.8, 0.62), yaw);
+  dress2('meshy.props.guard_rail', -70, 55.6, 0.75, BOXC(4.0, 0.7, 0.3), 0.05);
+  dress2('meshy.props.street_lamp', -84, 48.6, 5, CYL(5, 0.25), 1.0);
+  dress2('meshy.props.street_lamp', -56, 55.7, 5, CYL(5, 0.25), -2.0);
+  // Fuel-seam pipes beside the ember pits.
+  for (const [pid, ang] of [['pit_south', 2.4], ['pit_west', 0.6], ['pit_mid', 3.6], ['pit_road', -0.7], ['pit_north', 1.2]] as const) {
+    const pit = pits.find((p) => p.id === pid)!;
+    const rr = pit.radius + 2.6;
+    const x = pit.pos.x + Math.cos(ang) * rr;
+    const z = pit.pos.z + Math.sin(ang) * rr;
+    if (!hitsProp(x, z, 1.6) && !nearKeep(x, z, 1) && roadDist(x, z) > 4.5 && inFlats(x, z, 3))
+      dress2('meshy.props.fuel_seam_pipe', x, z, 1.0, BOXC(3.8, 0.8, 0.9), Math.atan2(-Math.cos(ang), -Math.sin(ang)) + 0.2);
+  }
+}
+
 const signs: SignDef[] = [
   { pos: V(-6, 3.4, 134.2), yaw: 0, width: 5, height: 1.6, style: 'stencil', lines: ['RECOVERY TEAM 7', 'DEPLOYMENT PAD', 'FOLLOW THE SIGNAL NORTH'] },
   { pos: V(-14.4, 2.2, 97), yaw: Math.PI / 2, width: 3.2, height: 1.4, style: 'stencil', lines: ['SIDEARM LOCKER', 'ARC SCATTERGUN - ISSUE 2', 'TAKE IT. YOU WILL NEED IT.'] },
