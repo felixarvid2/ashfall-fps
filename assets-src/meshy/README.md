@@ -95,9 +95,11 @@ Split by what the credits bought:
 - The floor is 545, so only 4 credits are spendable above it. The 268 credits left in the allotments cannot be spent without lowering the floor.
 - **Not reconciled.** The balance fell by 2165 (2714 to 549), but the ledger records 2126. The 39-credit gap is not explained by the ledger. In four places the balance recorded at one submit is not the previous submit's balance minus its cost. Workers submit in parallel, so the order of balance reads is not reliable, and the gap may include charges that were never logged. Check the Meshy dashboard before budgeting from these numbers.
 
+2026-12-04 Cinder Flats: tag cinder spent 168 credits (cap 400)
+
 ## Later content (not shipped)
 
-These optimized models are in `later/`. None of them is registered in the game.
+These optimized models are in `later/`. The five Cinder Flats kit props and the Lumen Crawler were promoted to public/assets/meshy/ on 2026-12-04 (crawler simplified to 5,967 tris); the rest are still unregistered.
 
 | Asset | Category | Tag | Credits | Note |
 |---|---|---|---|---|
