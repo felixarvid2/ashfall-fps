@@ -3,6 +3,8 @@ import { GameRenderer } from './index';
 import type { EnemyRenderState, RenderFrame, ViewmodelState } from './types';
 import type { LevelDef, BoxDef } from '../content/levelTypes';
 import { REFINERY } from '../content/level';
+import { CINDER_LOOK } from './atmosphere';
+import { ASSETS } from '../content/assets';
 import type { EnemyKind, EnemyState, GameEvent, WeaponId } from '../sim/types';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
@@ -76,6 +78,45 @@ function makeLevel(): LevelDef {
   };
 }
 
+/** ?level=cinder: slag yard at x>-40, ash flats to the west behind a branch gate, zone from CINDER_LOOK. */
+function makeCinderLevel(): LevelDef {
+  const base = makeLevel();
+  const boxes: BoxDef[] = [
+    box(0, -1, 0, 80, 1, 160, 'slag'),
+    box(-150, -1, 0, 220, 1, 260, 'ash'),
+    box(-150, -0.99, 0, 220, 1.02, 8, 'asphalt'),
+    { pos: v(-110, 0.3, 30), size: v(30, 1, 14), mat: 'ash', pitch: 0.06, yaw: 0.4 },
+    { pos: v(-140, 0.8, -30), size: v(40, 1.6, 18), mat: 'ash', yaw: -0.3, pitch: -0.05 },
+    box(-40, 0, 0, 1.2, 6, 10, 'metal', { id: 'gate_west', gateOpensAfter: 'yard', gateLocksOn: ['slag'] }),
+    box(-20, 0, -20, 8, 6, 1.2, 'metal', { id: 'gate_north', gateOpensAfter: 'yard' }),
+  ];
+  return {
+    ...base,
+    name: 'Cinder test',
+    boxes,
+    props: [
+      { asset: 'meshy.props.slag_boulder', pos: v(-70, 0, 8), height: 2 },
+      { asset: 'meshy.props.shipping_container', pos: v(-90, 0, -8), yaw: 0.5 },
+      { asset: 'meshy.props.ash_dune_rock', pos: v(-100, 0, 6), height: 2.5 },
+      { asset: 'meshy.props.wrecked_crawler_truck', pos: v(-84, 0, 14), height: 1.6 },
+      { asset: 'meshy.props.burnt_hab_module', pos: v(-120, 0, -12), height: 2 },
+      { asset: 'meshy.props.road_sign_post', pos: v(-60, 0, 5), height: 3 },
+      { asset: 'ashfall.props.crashed_lander', pos: v(-130, 0, 20), height: 3 },
+      { asset: 'ashfall.props.water_tanker', pos: v(-110, 0, -22), height: 3.4 },
+    ],
+    landmarks: [{ asset: 'prop.the_pillar', pos: v(0, 0, -180) }],
+    hazards: [
+      { id: 'pit1', kind: 'ember_pit', pos: v(-75, 0, -3), radius: 2.4, period: 6, warn: 1.5, active: 2, offset: 0, damagePerSec: 10 },
+      { id: 'pit2', kind: 'ember_pit', pos: v(-82, 0, 3), radius: 2, period: 6, warn: 1.5, active: 2, offset: 0, damagePerSec: 10 },
+      { id: 'vent1', kind: 'vent', pos: v(6, 0, 0), radius: 1.6, period: 6, warn: 1.5, active: 2, offset: 0, damagePerSec: 10 },
+    ],
+    signs: [],
+    zones: [{ id: 'cinder', min: v(-300, -10, -200), max: v(-42, 80, 200), blend: 30, ...CINDER_LOOK }],
+    playerStart: { pos: v(0, 1.7, 8), yaw: 0 },
+    bounds: { min: v(-300, -5, -200), max: v(80, 30, 200) },
+  };
+}
+
 const KINDS: EnemyKind[] = ['walker', 'hound', 'drone', 'walker', 'walker', 'hound', 'loader'];
 
 function fakeEnemies(t: number, n: number): EnemyRenderState[] {
@@ -131,13 +172,14 @@ async function main() {
     await runAssetViewer(canvas, hud, params);
     return;
   }
+  if (params.has('crawler')) ASSETS['meshy.enemies.lumen_crawler'].file = params.get('crawler')!; // dev: view an unoptimised/other crawler file
   const r = new GameRenderer(canvas);
   const errors: string[] = [];
   window.addEventListener('error', (e) => errors.push(String(e.message)));
   await r.load((f, label) => {
     hud.textContent = `loading ${(f * 100).toFixed(0)}% ${label}`;
   });
-  const level = params.get('level') === 'real' ? REFINERY : makeLevel();
+  const level = params.get('level') === 'real' ? REFINERY : params.get('level') === 'cinder' ? makeCinderLevel() : makeLevel();
   r.buildLevel(level);
   r.resize(innerWidth, innerHeight);
   addEventListener('resize', () => r.resize(innerWidth, innerHeight));
@@ -162,6 +204,10 @@ async function main() {
       relayActive: false, relayProgress: 0, relayDone: false, extraction: true,
       cacheAvailable: true, rack: true, gate: false, flash: 0,
     },
+    storm: 0,
+    gates: null as Record<string, boolean> | null,
+    gatesLocked: undefined as string[] | undefined,
+    phases: {} as Record<string, 'idle' | 'warn' | 'active'>,
     pickups: [
       { id: 1, kind: 'ammo_coil', pos: v(-1.5, 0, 4) },
       { id: 2, kind: 'ammo_arc', pos: v(-0.5, 0, 4) },
@@ -197,12 +243,14 @@ async function main() {
         viewmodel: dev.vm,
         enemies: dev.custom ?? (dev.enemyCount > 0 ? fakeEnemies(dev.t, dev.enemyCount) : []),
         pickups: dev.pickups,
-        hazards: level.hazards.map((h) => ({ id: h.id, phase: x.hazardPhase, t: 0 })),
+        hazards: level.hazards.map((h) => ({ id: h.id, phase: dev.phases[h.id] ?? x.hazardPhase, t: 0 })),
         caches: [{ arena: 'yard', pos: level.arenas[0].cache, open: false, available: x.cacheAvailable }],
         rackHasWeapon: x.rack,
         relay: { progress: x.relayProgress, active: x.relayActive, done: x.relayDone },
         extractionActive: x.extraction,
-        gatesOpen: { yard: x.gate },
+        gatesOpen: dev.gates ?? { yard: x.gate },
+        gatesLocked: dev.gatesLocked,
+        storm: dev.storm,
         projectiles: dev.projectiles,
         flash: { amount: x.flash, color: 0xff2010 },
       };

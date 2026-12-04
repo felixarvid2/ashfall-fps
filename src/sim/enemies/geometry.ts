@@ -19,6 +19,10 @@ export interface Obstacle {
   /** Box id when this is a gate. */
   gateId: string | null;
   gateArena: string | null;
+  /** Branch lock list (`gateLocksOn`). */
+  gateLocks: string[] | null;
+  /** Locked by a branch commit: never reopened. */
+  locked: boolean;
   active: boolean;
   stamp: number;
 }
@@ -40,7 +44,7 @@ function mk(circle: boolean, cx: number, cz: number, hx: number, hz: number, yaw
   return {
     circle, cx, cz, hx, hz, c, s,
     minX: cx - ex, maxX: cx + ex, minZ: cz - ez, maxZ: cz + ez,
-    yMin, yMax, gateId: null, gateArena: null, active: true, stamp: 0,
+    yMin, yMax, gateId: null, gateArena: null, gateLocks: null, locked: false, active: true, stamp: 0,
   };
 }
 
@@ -51,9 +55,12 @@ export function boxObstacle(b: BoxDef): Obstacle | null {
   const yMin = b.pos.y - b.size.y / 2;
   if (yMax <= 0.5) return null; // floors and decals
   const o = mk(false, b.pos.x, b.pos.z, b.size.x / 2, b.size.z / 2, b.yaw ?? 0, yMin, yMax);
-  if (b.gateOpensAfter) {
+  if (b.gateOpensAfter || b.gateLocksOn?.length) {
     o.gateId = b.id ?? null;
-    o.gateArena = b.gateOpensAfter;
+    o.gateArena = b.gateOpensAfter ?? null;
+    o.gateLocks = b.gateLocksOn ?? null;
+    // A lock-only gate starts open and shuts when its branch is abandoned.
+    if (!b.gateOpensAfter) o.active = false;
   }
   return o;
 }
@@ -97,12 +104,18 @@ export function buildRamps(level: LevelDef): Ramp[] {
     const fx = -Math.sin(yaw);
     const fz = -Math.cos(yaw);
     const half = b.size.z / 2;
-    const ax = b.pos.x + fx * half * Math.cos(b.pitch);
-    const az = b.pos.z + fz * half * Math.cos(b.pitch);
-    const ay = b.pos.y + Math.sin(b.pitch) * half;
-    const bx = b.pos.x - fx * half * Math.cos(b.pitch);
-    const bz = b.pos.z - fz * half * Math.cos(b.pitch);
-    const by = b.pos.y - Math.sin(b.pitch) * half;
+    // Centre of the TOP surface (thick dune ramps are offset along the surface normal).
+    // (thin 0.3 m refinery ramps keep the original box-centre endpoints; only thick dune ramps are corrected.)
+    const up = b.size.y > 0.6 ? b.size.y / 2 : 0;
+    const cx = b.pos.x - fx * Math.sin(b.pitch) * up;
+    const cz = b.pos.z - fz * Math.sin(b.pitch) * up;
+    const cy = b.pos.y + Math.cos(b.pitch) * up;
+    const ax = cx + fx * half * Math.cos(b.pitch);
+    const az = cz + fz * half * Math.cos(b.pitch);
+    const ay = cy + Math.sin(b.pitch) * half;
+    const bx = cx - fx * half * Math.cos(b.pitch);
+    const bz = cz - fz * half * Math.cos(b.pitch);
+    const by = cy - Math.sin(b.pitch) * half;
     if (ay >= by) out.push({ highX: ax, highY: ay, highZ: az, lowX: bx, lowY: by, lowZ: bz });
     else out.push({ highX: bx, highY: by, highZ: bz, lowX: ax, lowY: ay, lowZ: az });
   }

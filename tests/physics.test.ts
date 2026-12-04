@@ -66,6 +66,32 @@ describe('physics world', () => {
     expect(pw.gates.map((g) => g.key)).toEqual(['g1']);
   });
 
+  it('branch locks (gateLocksOn) close a gate for good, overriding opensAfter', async () => {
+    pw = await PhysicsWorld.create(
+      testLevel([
+        { id: 'lock_only', pos: { x: 0, y: 2, z: -5 }, size: { x: 6, y: 4, z: 0.5 }, mat: 'metal', gateLocksOn: ['slag'] },
+        { id: 'exit', pos: { x: 20, y: 2, z: -5 }, size: { x: 6, y: 4, z: 0.5 }, mat: 'metal', gateOpensAfter: 'yard', gateLocksOn: ['cinder'] },
+      ]),
+    );
+    const w = pw;
+    const ray = (x: number) => w.raycast({ x, y: 1, z: 0 }, { x: 0, y: 0, z: -1 }, 20);
+    expect(pw.gates.map((g) => [g.key, g.startsOpen, g.locksOn])).toEqual([['lock_only', true, ['slag']], ['exit', false, ['cinder']]]);
+    expect(ray(0)).toBeNull(); // a lock-only gate starts open
+    expect(ray(20)).not.toBeNull(); // an opens-after gate starts closed
+    pw.setGateOpen('exit', true);
+    expect(ray(20)).toBeNull();
+    pw.lockGate('exit');
+    pw.lockGate('lock_only');
+    expect(ray(0)).not.toBeNull();
+    expect(ray(20)).not.toBeNull();
+    pw.setGateOpen('exit', true); // the yard "clears" later: still shut
+    pw.setGateOpen('lock_only', true);
+    expect(ray(0)).not.toBeNull();
+    expect(ray(20)).not.toBeNull();
+    expect(pw.isGateLocked('exit')).toBe(true);
+    expect(pw.isGateOpen('exit')).toBe(false);
+  });
+
   it('character walks up a ramp, steps small ledges and stays on the floor', async () => {
     const pitch = Math.atan2(2, 10);
     const len = Math.hypot(10, 2);

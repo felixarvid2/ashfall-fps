@@ -3,16 +3,26 @@ import { ASSETS } from '../src/content/assets';
 import { ENCOUNTERS } from '../src/content/encounters';
 import { REFINERY } from '../src/content/level';
 import type { Vec3 } from '../src/content/../sim/types';
-import { buildObstacles, ObstacleGrid } from '../src/sim/enemies/geometry';
+import { buildObstacles, buildRamps, ObstacleGrid } from '../src/sim/enemies/geometry';
+import { routeFor } from '../src/game/bot';
 import { FakePhysics } from '../src/sim/enemies/fakePhysics';
 
 const L = REFINERY;
 const inside = (p: Vec3, b: { min: Vec3; max: Vec3 }) =>
   p.x >= b.min.x && p.x <= b.max.x && p.y >= b.min.y && p.y <= b.max.y && p.z >= b.min.z && p.z <= b.max.z;
 
-function grid(openGates: string[] = []) {
+/** Obstacle grid with gates opened by cleared arenas; `committed` applies a branch commit (gateLocksOn). */
+function grid(openGates: string[] = [], committed: string | null = null) {
   const obs = buildObstacles(L);
   for (const o of obs) if (o.gateArena && openGates.includes(o.gateArena)) o.active = false;
+  if (committed) {
+    for (const o of obs) {
+      if (o.gateLocks?.includes(committed)) {
+        o.locked = true;
+        o.active = true;
+      }
+    }
+  }
   return new ObstacleGrid(obs, L.bounds.min.x, L.bounds.min.z, L.bounds.max.x, L.bounds.max.z);
 }
 
@@ -41,7 +51,7 @@ const reach = (s: Set<string>, p: Vec3) => s.has(`${Math.round(p.x)},${Math.roun
 
 describe('level data', () => {
   it('has the expected beats and ids', () => {
-    expect(L.arenas.map((a) => a.id)).toEqual(['yard', 'slag', 'approach', 'relay']);
+    expect(L.arenas.map((a) => a.id)).toEqual(['yard', 'slag', 'cinder', 'approach', 'relay']);
     expect(L.relay.arena).toBe('relay');
     for (const a of L.arenas) expect(ENCOUNTERS[a.id]).toBeTruthy();
   });
@@ -183,5 +193,127 @@ describe('level data', () => {
     expect(floor('slag').size.x).toBeGreaterThanOrEqual(110);
     expect(floor('slag').size.z).toBeGreaterThanOrEqual(90);
     expect(floor('slag').size.x * floor('slag').size.z).toBeGreaterThan(floor('yard').size.x * floor('yard').size.z);
+  });
+
+  // -- Cinder Flats branch ---------------------------------------------------------------------
+
+  it('declares the branch group and gate locks consistently', () => {
+    expect(L.branches).toEqual([{ id: 'mid', arenas: ['slag', 'cinder'] }]);
+    const ids = new Set(L.arenas.map((a) => a.id));
+    for (const b of L.boxes) for (const id of b.gateLocksOn ?? []) expect(ids.has(id), `${b.id} locks on ${id}`).toBe(true);
+    const gate = (id: string) => L.boxes.find((b) => b.id === id)!;
+    // Both yard exits open when the yard clears; each locks when the OTHER branch is entered.
+    expect(gate('gate_yard').gateOpensAfter).toBe('yard');
+    expect(gate('gate_yard').gateLocksOn).toEqual(['cinder']);
+    expect(gate('gate_yard_w').gateOpensAfter).toBe('yard');
+    expect(gate('gate_yard_w').gateLocksOn).toEqual(['slag']);
+    // Far-end gates of each branch lock too, so the other branch cannot be entered from the approach side.
+    expect(gate('gate_slag').gateLocksOn).toEqual(['cinder']);
+    expect(gate('gate_cinder_x').gateOpensAfter).toBe('cinder');
+    expect(gate('gate_cinder_x').gateLocksOn).toEqual(['slag']);
+    // Every gate has an explicit id (frame.gatesOpen is keyed by it).
+    for (const b of L.boxes) if (b.gateOpensAfter || b.gateClosesOn || b.gateLocksOn) expect(b.id).toBeTruthy();
+    // Cinder has its own tuning: reward cache, hazards, zone, and ember pits.
+    expect(L.zones?.some((z) => z.id === 'cinder_flats')).toBe(true);
+    expect(L.hazards.filter((h) => h.kind === 'ember_pit').length).toBeGreaterThanOrEqual(3);
+    for (const p of L.pickups) if (p.afterArena) expect(ids.has(p.afterArena)).toBe(true);
+    expect(L.pickups.some((p) => p.afterArena === 'cinder')).toBe(true);
+  });
+
+  it('both routes are connected; the committed branch locks the other one out', () => {
+    const slag = L.arenas.find((a) => a.id === 'slag')!;
+    const cinder = L.arenas.find((a) => a.id === 'cinder')!;
+    const mid = (a: typeof slag) => ({ x: (a.trigger.min.x + a.trigger.max.x) / 2, y: 0, z: (a.trigger.min.z + a.trigger.max.z) / 2 });
+    const approachDoor = { x: -8, y: 0, z: -130 };
+    const flatsCentre = { x: -125, y: 0, z: -44 };
+    const exitMouth = { x: -100, y: 0, z: -145 };
+    const alcove = { x: -35, y: 0, z: -145 };
+    // Slag branch: yard clear -> slag clear -> approach.
+    const slagWalk = flood(grid(['yard', 'slag'], 'slag'), L.playerStart.pos, 0);
+    expect(reach(slagWalk, mid(slag))).toBe(true);
+    expect(reach(slagWalk, approachDoor)).toBe(true);
+    expect(reach(slagWalk, { x: -97, y: 0, z: 52 }), 'Flats unreachable after committing to Slag').toBe(false);
+    expect(reach(slagWalk, flatsCentre)).toBe(false);
+    expect(reach(slagWalk, { x: -60, y: 0, z: -145 }), 'Route 7 exit gate stays shut').toBe(false);
+    expect(reach(slagWalk, alcove), 'the alcove itself belongs to the approach').toBe(true);
+    // Cinder branch: yard clear -> Flats clear -> approach (through the alcove).
+    const cinderWalk = flood(grid(['yard', 'cinder'], 'cinder'), L.playerStart.pos, 0);
+    for (const [name, p] of Object.entries({ entry: { x: -97, y: 0, z: 52 }, trigger: mid(cinder), flatsCentre, exitMouth, alcove, approachDoor })) {
+      expect(reach(cinderWalk, p), `cinder branch reaches ${name}`).toBe(true);
+    }
+    expect(reach(cinderWalk, mid(slag)), 'Slag unreachable after committing to Cinder').toBe(false);
+    expect(reach(cinderWalk, { x: 0, y: 0, z: -85 }), 'Slag far end behind the locked slag gate').toBe(false);
+    // Before the yard clears neither exit is open.
+    const closed = flood(grid(), L.playerStart.pos, 0);
+    expect(reach(closed, { x: -97, y: 0, z: 52 })).toBe(false);
+    // Locks override opensAfter: even with the Flats "cleared" the slag side stays out of reach once committed.
+    const overridden = flood(grid(['yard', 'slag', 'cinder'], 'cinder'), L.playerStart.pos, 0);
+    expect(reach(overridden, mid(slag))).toBe(false);
+  });
+
+  it('the dune ramps are walkable, <= 30 degrees, and meet their plateaus', () => {
+    const phys = new FakePhysics(L);
+    const flatsRamps = L.boxes.filter((b) => b.id?.startsWith('ramp_') && b.mat === 'ash');
+    expect(flatsRamps.length).toBeGreaterThanOrEqual(15);
+    const tops = new Map(L.boxes.filter((b) => b.id?.startsWith('dune_')).map((b) => [b.id!.slice(5), b.pos.y + b.size.y / 2]));
+    expect(tops.size).toBeGreaterThanOrEqual(10);
+    expect(Math.max(...tops.values())).toBeGreaterThanOrEqual(3); // real height: 3 m plateaus
+    for (const r of flatsRamps) {
+      expect(Math.abs(r.pitch!)).toBeLessThanOrEqual((30 * Math.PI) / 180 + 1e-9);
+      const top = tops.get(r.id!.split('_')[1]!)!;
+      expect(top, r.id).toBeGreaterThan(0);
+    }
+    for (const r of buildRamps(L).filter((q) => q.highY >= 1.5 && q.lowX < -100)) {
+      // Walk up the surface from the low foot: height rises smoothly and ends on the plateau top.
+      const n = 40;
+      let prev = phys.groundHeight(r.lowX, r.lowZ, 0.3) ?? 0;
+      for (let i = 1; i <= n; i++) {
+        const x = r.lowX + ((r.highX - r.lowX) * i) / n;
+        const z = r.lowZ + ((r.highZ - r.lowZ) * i) / n;
+        const h = phys.groundHeight(x, z, prev + 0.3);
+        expect(h, `ramp ${i}`).not.toBeNull();
+        expect(h! - prev).toBeLessThan(0.35);
+        expect(h!).toBeGreaterThanOrEqual(prev - 0.05);
+        prev = h!;
+      }
+      expect(prev).toBeCloseTo(r.highY, 0);
+    }
+  });
+
+  it('the bot route through Route 7 and the Flats is clear of solid obstacles', () => {
+    const g = grid(['yard', 'cinder']);
+    const route = routeFor('cinder');
+    const solid = (x: number, z: number) => {
+      const hits: string[] = [];
+      for (const o of g.list) if (!o.gateId && g.overlap(o, x, z, 0.7)) hits.push(`${o.cx.toFixed(0)},${o.cz.toFixed(0)}`);
+      return hits;
+    };
+    let legs = 0;
+    for (let i = 0; i + 1 < route.length; i++) {
+      const a = route[i]!;
+      const b = route[i + 1]!;
+      if (Math.max(a.x, b.x) > -36 || a.z < -146 || b.z < -146) continue; // Route 7 / Flats legs only
+      legs++;
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5);
+      for (let k = 0; k <= n; k++) {
+        const hits = solid(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n);
+        expect(hits, `leg ${i} (${a.x},${a.z})->(${b.x},${b.z})`).toEqual([]);
+      }
+    }
+    expect(legs).toBeGreaterThanOrEqual(10);
+  });
+
+  it('crawler emerge lane, Flats lanes and storm zone are inside the Flats arena', () => {
+    const a = L.arenas.find((q) => q.id === 'cinder')!;
+    expect(a.lanes.some((l) => l.id === 'cinder_emerge')).toBe(true);
+    const z = L.zones!.find((q) => q.id === 'cinder_flats')!;
+    expect(z.min.x).toBeLessThanOrEqual(a.bounds.min.x + 1);
+    expect(z.max.x).toBeGreaterThanOrEqual(a.bounds.max.x - 1);
+    // Arena bounds are disjoint in XZ from every other arena (enemies find their arena by first match).
+    for (const o of L.arenas) {
+      if (o === a) continue;
+      const apart = o.bounds.min.x > a.bounds.max.x || o.bounds.max.x < a.bounds.min.x || o.bounds.min.z > a.bounds.max.z || o.bounds.max.z < a.bounds.min.z;
+      expect(apart, `cinder vs ${o.id}`).toBe(true);
+    }
   });
 });

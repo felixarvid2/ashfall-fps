@@ -64,6 +64,8 @@ export interface EnemyManagerApi {
   projectiles(): ProjectileRenderState[];
   projectileCount(): number;
   setGateOpen(id: string, open: boolean): void;
+  /** Branch lock: gate box `key` stays closed for good (optional so test fakes need not implement it). */
+  lockGate?(key: string): void;
   clear(): void;
 }
 
@@ -88,13 +90,21 @@ export interface RunOptions {
   /** Dev: debug loadout key from DEBUG_LOADOUTS (also skips the deployment draft). */
   loadout?: string | null;
   /** Dev: start at an arena with earlier gates open (skips the deployment draft). */
-  skipTo?: 'yard' | 'slag' | 'relay' | null;
+  skipTo?: 'yard' | 'slag' | 'cinder' | 'approach' | 'relay' | null;
+  /** Dev: which branch alternative `skipTo` assumes was taken (default 'slag'; `skipTo: 'cinder'` implies cinder). */
+  branch?: 'slag' | 'cinder' | null;
 }
 
 // ---------------------------------------------------------------------------
 
 /** Reward index opened by the supply cache of each arena (relay has no cache). */
-export const ARENA_REWARD: Record<string, number> = { yard: 1, slag: 2, approach: 3 };
+export const ARENA_REWARD: Record<string, number> = { yard: 1, slag: 2, cinder: 2, approach: 3 };
+
+/** Dispatch line when the yard clears and two exits open (branch fork). */
+const FORK_LINE = 'Two ways out of the yard. North gate: the Slag Fields, vents and a lot of bodies. West gate: Route 7 and the Cinder Flats, open ash. Both end at the relay approach. Pick one. The other gate locks behind you.';
+
+/** Ash storm timing. Ambient gusts always roll through the Flats; storm waves add a full gust. */
+const STORM = { ambientPeriod: 43, ambientMax: 0.3, rise: 2.5, fall: 4, edge: 12 };
 
 const TUNING = {
   pickupRadius: 1.7,
@@ -193,6 +203,10 @@ export class Run {
   private draftsOpened = 0;
   private rackWeapon: MainWeaponId;
   private playerTarget: PlayerTarget;
+  /** Branch arenas whose triggers are dead because the run committed to a sibling. */
+  private branchLocked = new Set<string>();
+  /** Storm-wave gust: start time and plateau length (-1 = none). */
+  private stormEvent = { t0: -1e9, hold: 0 };
 
   constructor(opts: RunOptions, phys: PhysicsWorld, factories: RunFactories) {
     this.level = opts.level;
@@ -263,7 +277,22 @@ export class Run {
       const order = this.level.arenas.map((a) => a.id);
       const idx = Math.max(0, order.indexOf(skip));
       if (!this.cards.equipped.includes(this.rackWeapon) && this.cards.pact === null) this.takeRackWeapon(true);
-      for (let i = 0; i < idx; i++) this.forceClear(order[i]!);
+      // Branch alternatives: only the chosen member of each group is cleared; the rest lock for good.
+      const groups = this.level.branches ?? [];
+      const groupOf = (id: string) => groups.find((g) => g.arenas.includes(id));
+      const pick = (g: { arenas: string[] }): string => {
+        const own = g.arenas.includes(skip) ? skip : null;
+        return own ?? (opts.branch && g.arenas.includes(opts.branch) ? opts.branch : g.arenas[0]!);
+      };
+      for (let i = 0; i < idx; i++) {
+        const id = order[i]!;
+        const g = groupOf(id);
+        if (g && pick(g) !== id) continue;
+        this.forceClear(id);
+        if (g) this.commitBranch(id);
+      }
+      const tg = groupOf(skip);
+      if (tg) this.commitBranch(skip);
       const arena = this.level.arenas[idx]!;
       const cx = (arena.trigger.min.x + arena.trigger.max.x) / 2;
       const z = arena.trigger.max.z + 8;
@@ -271,6 +300,20 @@ export class Run {
       this.player.pos = { x: cx, y: gy, z };
       this.player.prevPos = { ...this.player.pos };
       this.player.yaw = 0;
+    }
+  }
+
+  /** Commits the run to a branch arena: its siblings' triggers die and gates that lock on it close for good. */
+  private commitBranch(id: string): void {
+    for (const g of this.level.branches ?? []) {
+      if (!g.arenas.includes(id)) continue;
+      for (const sib of g.arenas) if (sib !== id) this.branchLocked.add(sib);
+    }
+    for (const g of this.phys.gates) {
+      if (!g.locksOn?.includes(id)) continue;
+      this.phys.lockGate(g.key);
+      this.enemies.lockGate?.(g.key);
+      this.enemies.setGateOpen(g.key, false);
     }
   }
 
@@ -340,6 +383,10 @@ export class Run {
       case 'wave_start': {
         const w = ENCOUNTERS[e.encounter]?.waves[e.wave - 1];
         if (w?.resupply) for (const r of w.resupply) this.spawnPickup(r.kind, r.pos, r.amount);
+        if (w?.storm) {
+          this.stormEvent = { t0: this.time, hold: w.storm };
+          this.events.push({ type: 'subtitle', speaker: 'DISPATCH', text: 'Ash front inbound. Visibility dropping. Stay low and keep your back to cover.', duration: 4.5 });
+        }
         break;
       }
       case 'encounter_clear':
@@ -466,13 +513,14 @@ export class Run {
   private checkArenaTriggers(): void {
     const p = this.player.pos;
     for (const a of this.level.arenas) {
-      if (this.started.has(a.id)) continue;
+      if (this.started.has(a.id) || this.branchLocked.has(a.id)) continue;
       const t = a.trigger;
       if (p.x >= t.min.x && p.x <= t.max.x && p.y >= t.min.y - 0.5 && p.y <= t.max.y && p.z >= t.min.z && p.z <= t.max.z) {
         this.started.add(a.id);
         this.director.startArena(a.id);
         this.emit({ type: 'objective', text: a.objective });
         for (const g of this.phys.gates) if (g.closesOn === a.id) this.setGate(g.key, false);
+        this.commitBranch(a.id);
       }
     }
   }
@@ -494,8 +542,12 @@ export class Run {
       this.relay.active = true;
       if (announce) this.emit({ type: 'objective', text: 'Hold [E] at the relay console to cut the uplink.' });
     } else if (announce) {
-      const next = cache ? 'Open the supply cache, then push on.' : 'Push on.';
+      const fork = this.phys.gates.filter((g) => g.opensAfter === id && g.locksOn?.length).length >= 2;
+      const next = fork
+        ? 'Open the supply cache, then pick a gate: north to the Slag Fields or west to Route 7 and the Cinder Flats.'
+        : cache ? 'Open the supply cache, then push on.' : 'Push on.';
       this.emit({ type: 'objective', text: `Sector clear. ${next}` });
+      if (fork) this.emit({ type: 'subtitle', speaker: 'DISPATCH', text: FORK_LINE, duration: 9 });
     }
   }
 
@@ -776,6 +828,33 @@ export class Run {
 
   get arenasCleared(): number {
     return this.director.status.cleared.length;
+  }
+
+  /** Encounters in a full run: one arena per branch group (4 on either branch). */
+  get encountersTotal(): number {
+    let n = this.level.arenas.length;
+    for (const g of this.level.branches ?? []) n -= Math.max(0, g.arenas.length - 1);
+    return n;
+  }
+
+  /**
+   * Ash-storm intensity 0..1 for the renderer (fog, light, wind): ambient gusts plus storm-wave gusts, faded in by
+   * how deep the camera is inside the Cinder Flats zone. A pure function of run time and wave starts (deterministic).
+   */
+  get storm(): number {
+    const zone = this.level.zones?.find((z) => z.id === 'cinder_flats');
+    if (!zone) return 0;
+    const p = this.player.pos;
+    const out = Math.max(zone.min.x - p.x, p.x - zone.max.x, zone.min.z - p.z, p.z - zone.max.z, 0);
+    const inside = Math.max(0, 1 - out / STORM.edge);
+    if (inside <= 0) return 0;
+    const t = this.time;
+    const sm = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+    const ambient = STORM.ambientMax * sm(Math.sin((t / STORM.ambientPeriod) * Math.PI * 2));
+    const se = this.stormEvent;
+    const dt = t - se.t0;
+    const burst = dt < 0 ? 0 : dt < STORM.rise ? sm(dt / STORM.rise) : dt < STORM.rise + se.hold ? 1 : sm(1 - (dt - STORM.rise - se.hold) / STORM.fall);
+    return Math.max(0, Math.min(1, Math.max(ambient, burst) * inside));
   }
 
   ownedCards(): OwnedCardView[] {

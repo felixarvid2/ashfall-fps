@@ -1,5 +1,5 @@
 import { ENCOUNTERS, STRESS_MIX, type EncounterTemplate, type SpawnGroup, type WaveTemplate } from '../content/encounters';
-import { ENEMIES } from '../content/enemies';
+import { CRAWLER, ENEMIES } from '../content/enemies';
 import type { ArenaDef, LaneDef, LevelDef } from '../content/levelTypes';
 import type { Rng } from '../core/rng';
 import type { EnemyManager } from './enemies';
@@ -25,6 +25,9 @@ interface Burst {
   warnLead: number;
   label: string;
   spawnedIdx: number;
+  /** Burrowing crawlers: emerge points around the player, picked when the burst starts. */
+  centers: Vec3[] | null;
+  emergeTries: number;
 }
 
 export interface DirectorStatus {
@@ -41,6 +44,10 @@ const MIN_SPAWN_DIST = 12;
 /** Inside this range a spawn point in direct view of the player is also unusable. */
 const VIEW_RANGE = 16;
 const BURST_SPACING = 0.35;
+/** Crawler bursts warn this long before the plume tell (the plume itself is CRAWLER.spawnTime). */
+const CRAWLER_WARN = 0.8;
+/** Emerge attempts before a crawler burst falls back to its lane spawns. */
+const EMERGE_TRIES = 30;
 
 export class Director {
   private level: LevelDef;
@@ -235,10 +242,12 @@ export class Director {
 
   private makeBurst(kind: EnemyKind, n: number, laneId: string, warnAt: number, warn: number, charge: number, cap: number, arena: ArenaDef): Burst {
     const lane = arena.lanes.find((l) => l.id === laneId) ?? null;
+    if (kind === 'crawler') warn = Math.min(warn, CRAWLER_WARN);
     return {
       kind, remaining: n, laneId, lane, spawn: null,
       warnAt, dueAt: warnAt + warn, nextAt: 0, warned: false, started: false, retries: 0,
       chargeChance: charge, hpMul: 1, liveCap: cap, warnLead: warn, label: lane?.label ?? laneId, spawnedIdx: 0,
+      centers: null, emergeTries: 0,
     };
   }
 
@@ -302,11 +311,71 @@ export class Director {
     }
   }
 
+  /** Crawler cue: no lane to point at, the ground around the player is about to move. */
+  private warnAmbush(b: Burst): void {
+    this.emit({ type: 'wave_warn', label: 'THE ASH MOVES', lane: b.laneId, pos: { x: this.player.x, y: this.player.y, z: this.player.z } });
+    b.warned = true;
+  }
+
+  /**
+   * Picks up to three emerge points on a ring around the player (inside the arena, on the player's level),
+   * spread evenly so the pack surrounds rather than queues. Returns false while no spot has been found yet.
+   */
+  private pickEmergeCenters(b: Burst): boolean {
+    const arena = this.active?.arena;
+    if (!arena) return false;
+    const n = Math.max(1, Math.min(3, Math.ceil(b.remaining / 3)));
+    const a0 = this.rng.range(0, Math.PI * 2);
+    const out: Vec3[] = [];
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 6; k++) {
+        const ang = a0 + (i / n) * Math.PI * 2 + this.rng.range(-0.5, 0.5);
+        const r = this.rng.range(CRAWLER.emergeRing[0], CRAWLER.emergeRing[1]);
+        const x = this.player.x + Math.cos(ang) * r;
+        const z = this.player.z + Math.sin(ang) * r;
+        const y = this.enemies.emergeSpot(x, z, this.player.y, arena.id);
+        if (y !== null) {
+          out.push({ x, y, z });
+          break;
+        }
+      }
+    }
+    if (!out.length) return false;
+    b.centers = out;
+    return true;
+  }
+
   private warn(b: Burst): void {
+    if (b.kind === 'crawler') {
+      this.warnAmbush(b);
+      return;
+    }
     this.resolve(b);
     if (!b.spawn) return;
     this.emit({ type: 'wave_warn', label: b.label, lane: b.laneId, pos: { x: b.spawn.x, y: b.spawn.y, z: b.spawn.z } });
     b.warned = true;
+  }
+
+  /** Spawns one buried crawler of the burst (each emits its own ash-plume tell); see EnemyManager.updateCrawler. */
+  private pumpCrawlers(b: Burst, t: number): void {
+    if (!b.started) {
+      if (!b.centers && !this.pickEmergeCenters(b)) {
+        if (++b.emergeTries < EMERGE_TRIES) return; // retry next step (the player may be on awkward ground)
+        this.resolve(b); // last resort: the arena's own crawler lane
+        if (b.spawn) b.centers = [{ ...b.spawn }];
+        else return;
+      }
+      b.started = true;
+    }
+    if (!b.centers || !b.lane) return;
+    const k = b.spawnedIdx++;
+    const c = b.centers[k % b.centers.length]!;
+    const ring = Math.floor(k / b.centers.length);
+    const ang = k * 2.4;
+    const r = 0.9 * Math.sqrt(ring + (k % b.centers.length) * 0.4);
+    this.enemies.spawn('crawler', { x: c.x + Math.cos(ang) * r, y: c.y, z: c.z + Math.sin(ang) * r }, b.lane.id, b.hpMul !== 1 ? { hpMul: b.hpMul } : undefined);
+    b.remaining--;
+    b.nextAt = t + BURST_SPACING;
   }
 
   private pumpBursts(): void {
@@ -316,6 +385,10 @@ export class Director {
       if (!b.warned && t >= b.warnAt) this.warn(b);
       if (!b.warned || t < b.dueAt || t < b.nextAt) continue;
       if (this.enemies.liveCount() >= b.liveCap) continue;
+      if (b.kind === 'crawler') {
+        this.pumpCrawlers(b, t);
+        continue;
+      }
       if (!b.started) {
         // Re-validate: the player may have walked next to the planned point.
         if (b.spawn && !this.spawnOk(b.spawn) && b.retries < 3) {

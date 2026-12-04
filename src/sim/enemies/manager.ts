@@ -1,4 +1,4 @@
-import { BLOATER, CORPSE_FADE_START, CORPSE_TIME, DRONE, ENEMIES, HOUND, LOADER, OUT_OF_BOUNDS_TIME, SLAGBORN, WALKER } from '../../content/enemies';
+import { BLOATER, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, DRONE, ENEMIES, HOUND, LOADER, OUT_OF_BOUNDS_TIME, SLAGBORN, WALKER } from '../../content/enemies';
 import type { ArenaDef, LaneDef, LevelDef } from '../../content/levelTypes';
 import type { PhysicsQueries } from '../../physics/types';
 import type { EnemyRenderState, ProjectileRenderState } from '../../render/types';
@@ -232,13 +232,46 @@ export class EnemyManager {
       }
     }
     if (!e.arena) e.arena = this.arenaAt(pos.x, pos.z);
+    if (kind === 'crawler') {
+      // Burrowing ambush: buried at the emerge point for `spawnTime` (the ash-plume tell), then surfaces.
+      e.phase = this.rng.range(0, TAU);
+      e.path = null;
+      if (this.obstacles.resolve(e.x, e.z, e.radius, e.y, e.height)) {
+        e.x = e.px = this.obstacles.outX;
+        e.z = e.pz = this.obstacles.outZ;
+      }
+      const g = this.phys.groundHeight(e.x, e.z, e.y + 2);
+      if (g !== null) e.y = e.py = e.gy = g;
+      e.yaw = e.pyaw = this.rng.range(-Math.PI, Math.PI);
+    }
     // face along the first path leg / toward arena
     if (e.path && e.path.length) e.yaw = e.pyaw = Math.atan2(-(e.path[0]!.x - pos.x), -(e.path[0]!.z - pos.z));
     this.active.push(e);
     this.byId.set(e.id, e);
     this.live++;
-    this.emit({ type: 'enemy_spawn', id: e.id, kind, pos: { x: pos.x, y: pos.y, z: pos.z } });
+    this.emit({ type: 'enemy_spawn', id: e.id, kind, pos: { x: e.x, y: e.y, z: e.z } });
+    if (kind === 'crawler') this.tell(e, 'emerge', CRAWLER.spawnTime);
     return e.id;
+  }
+
+  /**
+   * Emerge-point check for burrowing crawlers: ground height at (x, z) when the spot is inside
+   * `arenaId`'s bounds, off every obstacle and within 3.2 m of `nearY`; otherwise null.
+   */
+  emergeSpot(x: number, z: number, nearY: number, arenaId: string): number | null {
+    const a = this.level.arenas.find((q) => q.id === arenaId);
+    if (!a) return null;
+    const b = a.bounds;
+    if (x < b.min.x + 2 || x > b.max.x - 2 || z < b.min.z + 2 || z > b.max.z - 2) return null;
+    if (this.obstacles.blocked(x, z, 0.9, nearY, 1.0)) return null;
+    const g = this.phys.groundHeight(x, z, nearY + 1.5);
+    if (g === null || Math.abs(g - nearY) > 1.5) return null;
+    return g;
+  }
+
+  /** Buried crawlers cannot be shot, arced or knocked about until they surface. */
+  private buried(e: Enemy): boolean {
+    return e.kind === 'crawler' && e.state === 'spawning';
   }
 
   liveCount(): number {
@@ -258,7 +291,7 @@ export class EnemyManager {
   inRadius(center: Vec3, r: number): EnemyInfo[] {
     const out: { e: Enemy; d: number }[] = [];
     for (const e of this.active) {
-      if (e.dead) continue;
+      if (e.dead || this.buried(e)) continue;
       const cy = e.y + e.height * 0.5;
       const dx = e.x - center.x;
       const dy = cy - center.y;
@@ -283,7 +316,7 @@ export class EnemyManager {
 
   applyDamage(id: number, amount: number, point: Vec3, origin: DamageOrigin): { killed: boolean; armorBreak: boolean } | null {
     const e = this.byId.get(id);
-    if (!e || e.dead) return null;
+    if (!e || e.dead || this.buried(e)) return null;
     let dmg = amount;
     let armorBreak = false;
     if (e.kind === 'loader' && e.exposed) {
@@ -351,7 +384,7 @@ export class EnemyManager {
   raycast(origin: Vec3, dir: Vec3, maxDist: number, maxHits: number): RayEnemyHit[] {
     const hits: RayEnemyHit[] = [];
     for (const e of this.active) {
-      if (e.dead) continue;
+      if (e.dead || this.buried(e)) continue;
       // bounding sphere reject
       const cy = e.y + e.height * 0.5;
       const rx = e.x - origin.x;
@@ -375,7 +408,21 @@ export class EnemyManager {
   }
 
   setGateOpen(id: string, open: boolean): void {
-    for (const o of this.obstacles.list) if (o.gateId === id || o.gateArena === id) o.active = !open;
+    for (const o of this.obstacles.list) {
+      if (o.gateId !== id && o.gateArena !== id) continue;
+      if (o.locked) continue; // branch locks are permanent and override every opener
+      o.active = !open;
+    }
+    this.flow.markDirty();
+  }
+
+  /** Branch lock (`gateLocksOn`): the gate box `key` closes now and never reopens. */
+  lockGate(key: string): void {
+    for (const o of this.obstacles.list) {
+      if (o.gateId !== key) continue;
+      o.locked = true;
+      o.active = true;
+    }
     this.flow.markDirty();
   }
 
@@ -759,6 +806,9 @@ export class EnemyManager {
       case 'slagborn':
         this.updateSlagborn(e, dt, pl);
         break;
+      case 'crawler':
+        this.updateCrawler(e, dt, pl);
+        break;
     }
   }
 
@@ -1100,6 +1150,80 @@ export class EnemyManager {
     }
   }
 
+  // ---- Crawler ------------------------------------------------------------
+
+  private updateCrawler(e: Enemy, dt: number, pl: PlayerTarget): void {
+    const P = CRAWLER;
+    const dx = pl.pos.x - e.x;
+    const dz = pl.pos.z - e.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    const dy = Math.abs(pl.pos.y - e.y);
+    switch (e.state) {
+      case 'spawning': // buried: the ash plume is the tell
+        this.move(e, 0, 0, 0, dt, 10);
+        this.faceToward(e, dx, dz, 3, dt);
+        if (e.stateT >= e.stateDur) {
+          this.setState(e, 'advance', 0);
+          e.attack = null;
+          this.release(e, 'emerge');
+        }
+        break;
+      case 'advance': {
+        if (pl.alive && d < P.biteRange && dy < 1.8 && this.time >= e.cd) {
+          this.setState(e, 'windup', P.windup);
+          this.tell(e, 'bite', P.windup);
+          break;
+        }
+        // Straight at the player on a weaving line; the weave dies out in bite range.
+        if (this.time >= e.decideT || d < 4) {
+          e.decideT = this.time + 0.12 + (e.id % 4) * 0.01;
+          this.pickTarget(e, pl);
+          this.flowOk = this.tx === pl.pos.x && this.tz === pl.pos.z;
+          this.steer(e, this.tx - e.x, this.tz - e.z);
+          this.flowOk = false;
+        }
+        const fade = Math.min(1, Math.max(0, (d - 1.5) / P.weaveFade));
+        const ang = Math.sin(this.time * P.weaveHz * TAU + e.phase) * P.weaveAmp * fade;
+        const c = Math.cos(ang);
+        const sn = Math.sin(ang);
+        const wx = e.dirx * c - e.dirz * sn;
+        const wz = e.dirx * sn + e.dirz * c;
+        this.move(e, wx, wz, P.runSpeed, dt, 14);
+        this.faceToward(e, wx, wz, 14, dt);
+        break;
+      }
+      case 'windup':
+        this.move(e, 0, 0, 0, dt, 20);
+        this.faceToward(e, dx, dz, 16, dt);
+        if (e.stateT >= e.stateDur) {
+          this.setState(e, 'attack', P.swing);
+          this.release(e, 'bite');
+          if (pl.alive && d <= P.reach && dy < 1.9) pl.hurt(P.damage, { x: e.x, y: e.y + 0.3, z: e.z });
+        }
+        break;
+      case 'attack':
+        this.move(e, 0, 0, 0, dt, 20);
+        if (e.stateT >= e.stateDur) {
+          this.setState(e, 'recover', P.recover);
+          e.attack = null;
+        }
+        break;
+      case 'recover':
+        this.move(e, 0, 0, 0, dt, 12);
+        if (e.stateT >= e.stateDur) {
+          this.setState(e, 'advance', 0);
+          e.cd = this.time + 0.1;
+        }
+        break;
+      case 'stagger':
+        this.move(e, 0, 0, 0, dt, 12);
+        if (e.stateT >= e.stateDur) this.setState(e, 'advance', 0);
+        break;
+      default:
+        break;
+    }
+  }
+
   // ---- Drone --------------------------------------------------------------
 
   private updateDrone(e: Enemy, dt: number, pl: PlayerTarget): void {
@@ -1391,7 +1515,7 @@ export class EnemyManager {
     const gW = this.gW;
     for (let i = 0; i < this.active.length; i++) {
       const e = this.active[i]!;
-      if (e.dead || e.state === 'attack' && e.kind === 'hound') continue;
+      if (e.dead || this.buried(e) || e.state === 'attack' && e.kind === 'hound') continue;
       const cx = Math.floor((e.x - this.gOx) / GRID_CELL);
       const cz = Math.floor((e.z - this.gOz) / GRID_CELL);
       for (let oz = -1; oz <= 1; oz++) {
@@ -1404,7 +1528,7 @@ export class EnemyManager {
           while (j >= 0) {
             if (j > e.slot) {
               const o = this.pool[j]!;
-              if (o.air === e.air && !(o.state === 'attack' && o.kind === 'hound')) {
+              if (o.air === e.air && !this.buried(o) && !(o.state === 'attack' && o.kind === 'hound')) {
                 const dx = o.x - e.x;
                 const dz = o.z - e.z;
                 const min = (e.radius + o.radius) * 0.95;

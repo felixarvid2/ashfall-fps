@@ -19,9 +19,14 @@ interface Waypoint {
   act?: 'rack' | 'cache' | 'relay';
   /** Arena whose clearing must complete before moving on (e.g. fight at a cache). */
   after?: string;
+  /** Keep travelling to this waypoint while its arena is fighting (cross open ground instead of holding). */
+  roam?: boolean;
 }
 
-const ROUTE: Waypoint[] = [
+export type Branch = 'slag' | 'cinder';
+
+/** Deployment pad and yard, up to the yard supply cache. */
+const ROUTE_YARD: Waypoint[] = [
   { x: 0, z: 108 },
   { x: -4, z: 101 },
   { x: -12, z: 98, act: 'rack' },
@@ -30,6 +35,10 @@ const ROUTE: Waypoint[] = [
   { x: -10, z: 50, after: 'yard' },
   { x: -8, z: 35 },
   { x: 11, z: 36, act: 'cache' },
+];
+
+/** Branch A: north gate, connector A, Slag Fields, connector B (ends at the approach door). */
+const ROUTE_SLAG: Waypoint[] = [
   { x: 0, z: 33 },
   { x: 0, z: 20 },
   { x: 0, z: 6 },
@@ -38,6 +47,35 @@ const ROUTE: Waypoint[] = [
   { x: 0, z: -83, act: 'cache' },
   { x: 0, z: -100 },
   { x: 0, z: -118 },
+];
+
+/** Branch B: yard west gate, Route 7, the Cinder Flats along the road, exit corridor, relay-approach alcove. */
+const ROUTE_CINDER: Waypoint[] = [
+  { x: -6, z: 34 },
+  { x: -15, z: 40 },
+  { x: -20, z: 48 },
+  { x: -27, z: 54 },
+  { x: -36, z: 53 }, // west gate
+  { x: -60, z: 52 },
+  { x: -88, z: 52 },
+  { x: -97, z: 52, roam: true }, // cinder trigger
+  { x: -112, z: 50, roam: true },
+  { x: -128, z: 38, roam: true },
+  { x: -124, z: 12, roam: true },
+  { x: -110, z: -14, roam: true },
+  { x: -124, z: -44, roam: true, after: 'cinder' },
+  { x: -118, z: -76 },
+  { x: -108, z: -104 },
+  { x: -100, z: -132 },
+  { x: -104, z: -145, act: 'cache' },
+  { x: -90, z: -145 },
+  { x: -60, z: -145 },
+  { x: -36, z: -145 },
+  { x: -24, z: -145 },
+];
+
+/** Relay approach, relay platform, extraction (shared by both branches). */
+const ROUTE_TAIL: Waypoint[] = [
   { x: -8, z: -130 }, // approach trigger
   { x: -8, z: -150, after: 'approach' },
   { x: 0, z: -156, act: 'cache' },
@@ -51,10 +89,15 @@ const ROUTE: Waypoint[] = [
   { x: 0, z: -258 },
 ];
 
+export function routeFor(branch: Branch): Waypoint[] {
+  return [...ROUTE_YARD, ...(branch === 'cinder' ? ROUTE_CINDER : ROUTE_SLAG), ...ROUTE_TAIL];
+}
+
 const dist2 = (ax: number, az: number, bx: number, bz: number): number => Math.hypot(ax - bx, az - bz);
 
 export class Bot {
   private wp = 0;
+  private readonly route: Waypoint[];
   private stuckT = 0;
   private lastPos: Vec3 = { x: 0, y: 0, z: 0 };
   private unstick = 0;
@@ -74,8 +117,9 @@ export class Bot {
   yaw = 0;
   pitch = 0;
 
-  constructor(public policy: PactPolicy = 'none', startYaw = 0) {
+  constructor(public policy: PactPolicy = 'none', startYaw = 0, readonly branch: Branch = 'slag') {
     this.yaw = startYaw;
+    this.route = routeFor(branch);
   }
 
   /** Align the route index with where the run starts (for skipTo). */
@@ -83,12 +127,11 @@ export class Bot {
     let best = 0;
     let bd = Infinity;
     const p = run.player.pos;
-    ROUTE.forEach((w, i) => {
+    this.route.forEach((w, i) => {
       const d = dist2(p.x, p.z, w.x, w.z);
-      // Prefer waypoints ahead (lower z) of the player.
-      if (w.z <= p.z + 6 && d < bd) {
+      if (d <= bd) {
         bd = d;
-        best = i;
+        best = i; // ties go to the later waypoint
       }
     });
     this.wp = best;
@@ -221,12 +264,12 @@ export class Bot {
     } else {
       // Reload while idle.
       if (w.current !== 'service_emitter' && w.magazine() < w.capacityOf(w.current) * 0.6 && w.reserve() > 0) out.reload = true;
-      if (!fighting) this.travel(run, out);
+      if (!fighting || this.route[Math.min(this.wp, this.route.length - 1)]!.roam) this.travel(run, out);
       else {
         // Hold at the arena's route waypoint while enemies are still arriving;
         // hunt the nearest enemy when nothing has been visible for a while.
         this.noLos += 1 / 60;
-        const hold = ROUTE[Math.min(this.wp, ROUTE.length - 1)]!;
+        const hold = this.route[Math.min(this.wp, this.route.length - 1)]!;
         if (this.noLos > 6 && target) this.steerTo(run, out, target.x, target.z, 0.9);
         else if (dist2(p.x, p.z, hold.x, hold.z) > 4) this.steerTo(run, out, hold.x, hold.z, 0.7);
         else {
@@ -276,7 +319,7 @@ export class Bot {
       this.steerTo(run, out, pk.x, pk.z, 1);
       return;
     }
-    const wpt = ROUTE[Math.min(this.wp, ROUTE.length - 1)]!;
+    const wpt = this.route[Math.min(this.wp, this.route.length - 1)]!;
     const d = dist2(p.x, p.z, wpt.x, wpt.z);
     this.pitch *= 0.9;
     out.pitch = this.pitch;
@@ -305,7 +348,7 @@ export class Bot {
         } else done = run.relay.done;
       }
       if (wpt.after && !run.director.isCleared(wpt.after)) done = false;
-      if (done) this.wp = Math.min(this.wp + 1, ROUTE.length - 1);
+      if (done) this.wp = Math.min(this.wp + 1, this.route.length - 1);
       if (!done) {
         out.moveX = out.moveX ?? 0;
         out.moveZ = out.moveZ ?? 0;

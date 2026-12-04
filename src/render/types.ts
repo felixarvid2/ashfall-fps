@@ -73,6 +73,10 @@ export interface RenderFrame {
   relay: { progress: number; active: boolean; done: boolean };
   extractionActive: boolean;
   gatesOpen: Record<string, boolean>;
+  /** Optional: box ids of gates that are permanently locked (gateLocksOn fired). Absent = renderer infers (open -> closed again). */
+  gatesLocked?: string[];
+  /** Optional ash-storm gust intensity 0..1 (thickens fog, drives horizontal ash). Absent = 0. */
+  storm?: number;
   projectiles: ProjectileRenderState[];
   /** Screen flash 0..1 (damage) and color. */
   flash: { amount: number; color: number };

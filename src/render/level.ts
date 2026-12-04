@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { BoxDef, LevelDef, PropDef, SurfaceMat } from '../content/levelTypes';
+import type { BoxDef, HazardDef, LevelDef, PropDef, SurfaceMat } from '../content/levelTypes';
 import type { RenderFrame } from './types';
 import type { AssetLibrary } from './assets';
 import type { Fx } from './fx';
-import { columnGeometry, makeBeamMaterial, makeFlameMaterial } from './shaders';
+import { columnGeometry, makeBeamMaterial, makeEmberPitMaterial, makeFlameMaterial } from './shaders';
 import { makeGlowTexture, makeHazardTexture, makeSignTexture } from './textures';
 
 interface SurfDef {
@@ -14,6 +14,8 @@ interface SurfDef {
   rough: number;
   metal: number;
   emissive?: boolean;
+  /** Texture id used while `tex` is not loaded (files not shipped yet). */
+  fallback?: string;
 }
 const SURF: Record<Exclude<SurfaceMat, 'invisible'>, SurfDef> = {
   slag: { tex: 'tex.slag', tile: 6, color: 0xd8c8c0, rough: 0.95, metal: 0 },
@@ -24,9 +26,9 @@ const SURF: Record<Exclude<SurfaceMat, 'invisible'>, SurfDef> = {
   rust: { tex: 'tex.steel_plating', tile: 2, color: 0xc09878, rough: 0.8, metal: 0.12 },
   hazard: { tile: 3, color: 0xffffff, rough: 0.85, metal: 0.05 },
   conveyor: { tex: 'tex.steel_grating', tile: 2, color: 0xc8c2bc, rough: 0.6, metal: 0.3 },
-  // STUB textures until the Cinder Flats ash/asphalt textures are registered.
-  ash: { tex: 'tex.scorched', tile: 8, color: 0xb8b0a8, rough: 1, metal: 0 },
-  asphalt: { tex: 'tex.concrete', tile: 4, color: 0x8a8580, rough: 0.95, metal: 0 },
+  // Cinder Flats (Ashfall ground textures; fall back to the refinery's until the files ship)
+  ash: { tex: 'ashfall.tex.ash_plain', fallback: 'tex.scorched', tile: 10, color: 0xb4b6bc, rough: 1, metal: 0 },
+  asphalt: { tex: 'ashfall.tex.cracked_asphalt', fallback: 'tex.concrete', tile: 5, color: 0xa8a6a8, rough: 0.92, metal: 0 },
 };
 
 /** Held-on-rack placement of the displayed weapon (rack-local metres). */
@@ -68,6 +70,11 @@ function boxGeometry(b: BoxDef, tile: number): THREE.BufferGeometry {
 
 interface VentObj {
   id: string;
+  kind: 'vent' | 'ember_pit';
+  /** ember_pit only: seam shader + low flame sheet + heat glow. */
+  seamMat?: THREE.ShaderMaterial;
+  glow?: THREE.Sprite;
+  emberAcc?: number;
   group: THREE.Group;
   disc: THREE.Mesh;
   discMat: THREE.MeshBasicMaterial;
@@ -85,6 +92,13 @@ interface GateObj {
   prop?: THREE.Object3D;
   keys: string[];
   opensAfter: boolean;
+  /** Box id (or gate<index>) as published in frame.gatesOpen. */
+  key: string;
+  /** Branch gate (gateLocksOn): renders lamps and a LOCKED state. */
+  locks: boolean;
+  everOpen: boolean;
+  lamps: THREE.Sprite[];
+  lockMat: THREE.MeshStandardMaterial | null;
 }
 
 /** Everything built from a LevelDef. */
@@ -144,8 +158,9 @@ export class LevelView {
       std.map = makeHazardTexture();
       this.disposables.push(std.map);
     } else if (d.tex) {
-      std.map = this.assets.tex(d.tex);
+      std.map = this.assets.tex(d.tex) ?? (d.fallback ? this.assets.tex(d.fallback) : null);
     }
+    if (m === 'ash') this.dunify(std);
     if (d.emissive && this.assets.crackEmissive) {
       std.emissiveMap = this.assets.crackEmissive;
       std.emissive = new THREE.Color(0xffffff);
@@ -158,6 +173,38 @@ export class LevelView {
     }
     this.mats.set(key, std);
     return std;
+  }
+
+  /**
+   * Ash ground: breaks up texture tiling (second sample at another scale, blended by world noise) and adds
+   * soft dune-scale light/dark banding + a slight warm/cool tint drift, all from world position (no extra textures).
+   */
+  private dunify(mat: THREE.MeshStandardMaterial): void {
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'varying vec3 vAshW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vAshW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader =
+        `varying vec3 vAshW;
+float ah(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(ah(i),ah(i+vec2(1,0)),f.x), mix(ah(i+vec2(0,1)),ah(i+vec2(1,1)),f.x), f.y); }
+` +
+        sh.fragmentShader.replace(
+          '#include <map_fragment>',
+          `#ifdef USE_MAP
+  vec4 s1 = texture2D( map, vMapUv );
+  vec4 s2 = texture2D( map, vMapUv * -0.41 + vec2(0.37, 0.71) );
+  float tb = smoothstep(0.35, 0.65, an(vAshW.xz * 0.05));
+  diffuseColor *= mix(s1, s2, tb);
+#endif
+  float d1 = an(vAshW.xz * 0.018 + 3.1);
+  float d2 = an(vAshW.xz * 0.065);
+  float band = 0.8 + 0.4 * (d1 * 0.65 + d2 * 0.35);
+  diffuseColor.rgb *= band;
+  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.5);
+  diffuseColor.rgb *= mix(vec3(0.94, 0.98, 1.04), vec3(1.07, 1.0, 0.9), smoothstep(0.3, 0.75, d1));`,
+        );
+    };
+    mat.customProgramCacheKey = () => 'ashdune';
   }
 
   /** A level-placed prop whose asset matches `re` within `r` metres of `at`, if any. */
@@ -184,17 +231,22 @@ export class LevelView {
   // ------------------------------------------------------------- boxes
   private buildBoxes(level: LevelDef): void {
     const byMat = new Map<string, THREE.BufferGeometry[]>();
-    for (const b of level.boxes) {
+    for (let bi = 0; bi < level.boxes.length; bi++) {
+      const b = level.boxes[bi];
       if (b.mat === 'invisible') continue;
       const def = SURF[b.mat];
       const geo = boxGeometry(b, def.tile);
-      if (b.gateOpensAfter || b.gateClosesOn) {
+      const locks = !!b.gateLocksOn?.length;
+      if (b.gateOpensAfter || b.gateClosesOn || locks) {
         const mesh = new THREE.Mesh(geo, this.material(b.mat));
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.userData.sharedGeo = false;
         this.group.add(mesh);
-        const keys = [b.id, b.gateOpensAfter, b.gateClosesOn].filter((k): k is string => !!k);
-        this.gates.push({ mesh, pos: b.pos, keys, opensAfter: !!b.gateOpensAfter });
+        const key = b.id ?? `gate${bi}`;
+        const keys = [key, b.gateOpensAfter, b.gateClosesOn].filter((k): k is string => !!k);
+        const gate: GateObj = { mesh, pos: b.pos, keys, key, opensAfter: !!b.gateOpensAfter, locks, everOpen: false, lamps: [], lockMat: null };
+        if (locks) this.buildGateLamps(gate, b);
+        this.gates.push(gate);
         // hazard trim on gates so they read as barriers
         continue;
       }
@@ -279,6 +331,28 @@ export class LevelView {
     }
   }
 
+  /** Branch-gate lamps: one on each end of the slab top (amber = closed, red strobe = locked) + a red-tinted slab material. */
+  private buildGateLamps(g: GateObj, b: BoxDef): void {
+    const mat = (g.mesh.material as THREE.MeshStandardMaterial).clone();
+    mat.emissive = new THREE.Color(0xff1408);
+    mat.emissiveIntensity = 0;
+    g.mesh.material = mat;
+    g.lockMat = mat;
+    this.disposables.push(mat);
+    const yaw = b.yaw ?? 0;
+    const half = Math.max(b.size.x, b.size.z) * 0.5;
+    const ax = b.size.x >= b.size.z ? new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)) : new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    for (const sgn of [-1, 1]) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffa020, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6, fog: false }));
+      sp.scale.setScalar(1.8);
+      sp.position.set(b.pos.x + ax.x * (half - 0.7) * sgn, b.pos.y + b.size.y / 2 + 0.55, b.pos.z + ax.z * (half - 0.7) * sgn);
+      sp.visible = false;
+      this.group.add(sp);
+      g.lamps.push(sp);
+      this.disposables.push(sp.material);
+    }
+  }
+
   /** Pair each blast-gate prop with the nearest gate slab; the prop then follows that gate's open state. */
   private matchBlastGates(): void {
     for (const b of this.blastGates) {
@@ -341,6 +415,10 @@ export class LevelView {
     for (const h of level.hazards) {
       const group = new THREE.Group();
       group.position.set(h.pos.x, h.pos.y, h.pos.z);
+      if (h.kind === 'ember_pit') {
+        this.buildEmberPit(h, group);
+        continue;
+      }
       if (!this.placedNear(level, /vent/, h.pos, 2.5)) {
         const prop = this.assets.makeStatic('meshy.props.vent_grate', 0.6, { lod: true });
         prop.scale.setScalar(Math.max(1, h.radius * 0.5));
@@ -361,8 +439,81 @@ export class LevelView {
       group.add(flame);
       this.shaderMats.push(flameMat);
       this.group.add(group);
-      this.vents.push({ id: h.id, group, disc, discMat, flame, flameMat, pos: new THREE.Vector3(h.pos.x, h.pos.y + 0.4, h.pos.z), radius: h.radius, inten: 0 });
+      this.vents.push({ id: h.id, kind: 'vent', group, disc, discMat, flame, flameMat, pos: new THREE.Vector3(h.pos.x, h.pos.y + 0.4, h.pos.z), radius: h.radius, inten: 0 });
     }
+  }
+
+  /** Burning fuel seam in the ash: scorched disc with glowing cracks (always visible), low flame sheet when active. */
+  private buildEmberPit(h: HazardDef, group: THREE.Group): void {
+    const seamMat = makeEmberPitMaterial();
+    const seam = new THREE.Mesh(new THREE.CircleGeometry(h.radius * 1.15, 40).rotateX(-Math.PI / 2), seamMat);
+    seam.position.y = 0.05;
+    seam.rotation.y = (h.pos.x * 12.9898 + h.pos.z * 78.233) % 6.28; // vary the crack pattern per pit
+    seam.renderOrder = 2;
+    group.add(seam);
+    const flameMat = makeFlameMaterial(0xffe9a0, 0xff3a06);
+    flameMat.uniforms.uIntensity.value = 0;
+    // wide, low sheet (vents are tall narrow jets)
+    const flame = new THREE.Mesh(columnGeometry(h.radius * 0.95, h.radius * 0.55, 28, 6), flameMat);
+    flame.scale.y = 0.01;
+    flame.position.y = 0.08;
+    flame.renderOrder = 3;
+    flame.frustumCulled = false;
+    group.add(flame);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff6a1a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.2, fog: false }));
+    glow.scale.setScalar(h.radius * 3.2);
+    glow.position.y = 0.5;
+    group.add(glow);
+    this.shaderMats.push(flameMat, seamMat);
+    this.disposables.push(glow.material);
+    this.group.add(group);
+    this.vents.push({ id: h.id, kind: 'ember_pit', group, disc: seam, discMat: seam.material as unknown as THREE.MeshBasicMaterial, flame, flameMat, seamMat, glow, emberAcc: 0, pos: new THREE.Vector3(h.pos.x, h.pos.y + 0.3, h.pos.z), radius: h.radius, inten: 0 });
+  }
+
+  private updateEmberPit(v: VentObj, phase: 'idle' | 'warn' | 'active', dt: number, time: number, camPos: THREE.Vector3): void {
+    const f = 0.5 + 0.5 * Math.sin(time * 14);
+    const seam = phase === 'active' ? 1.5 : phase === 'warn' ? 0.8 + 0.5 * f : 0.28 + 0.06 * Math.sin(time * 1.7 + v.pos.x);
+    const targetInt = phase === 'active' ? 0.95 : phase === 'warn' ? 0.12 + 0.1 * f : 0;
+    v.inten += (targetInt - v.inten) * Math.min(1, dt * (targetInt > v.inten ? 12 : 5));
+    v.seamMat!.uniforms.uIntensity.value = seam;
+    v.flameMat.uniforms.uIntensity.value = v.inten;
+    const hgt = phase === 'active' ? 2.1 : phase === 'warn' ? 0.35 : 0.02;
+    v.flame.scale.y += (hgt - v.flame.scale.y) * Math.min(1, dt * 10);
+    v.flame.visible = v.flame.scale.y > 0.06;
+    const gm = v.glow!.material;
+    gm.opacity = phase === 'active' ? 0.55 : phase === 'warn' ? 0.25 + 0.2 * f : 0.1;
+    v.glow!.position.y = phase === 'active' ? 1.0 : 0.4;
+    // embers: a trickle when dormant (seam smoulders), a rising swarm on warn, a storm of sparks when active
+    const rate = phase === 'active' ? 55 : phase === 'warn' ? 26 : 3;
+    v.emberAcc = (v.emberAcc ?? 0) + rate * dt;
+    const near = camPos.distanceToSquared(v.pos) < 70 * 70;
+    while (v.emberAcc >= 1) {
+      v.emberAcc -= 1;
+      if (!near) continue;
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * v.radius * 0.85;
+      this.fx.sparks.emit(v.pos.x + Math.cos(a) * r, v.pos.y, v.pos.z + Math.sin(a) * r, (Math.random() - 0.5) * 1.4, (phase === 'active' ? 2.5 : 1.2) + Math.random() * 3, (Math.random() - 0.5) * 1.4, 0.9 + Math.random() * 1.2, 1, 0.4 + Math.random() * 0.2, 0.08, 0.9, 0.06, 0.015, 0.4);
+    }
+    if (phase === 'warn' && near && Math.random() < dt * 8) {
+      // heat haze: faint grey rising wisps
+      this.fx.smoke.emit(v.pos.x + (Math.random() - 0.5) * v.radius, v.pos.y + 0.2, v.pos.z + (Math.random() - 0.5) * v.radius, 0, 1.2 + Math.random(), 0, 1.4, 0.3, 0.2, 0.15, 0.22, 0.3, 0.9);
+    }
+    if (phase === 'active') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.0, v.pos.z).clone(), 0xff6a20, 1.3, camPos);
+    else if (phase === 'warn') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.4 + 0.3 * f, camPos);
+  }
+
+  private updateGateLamps(g: GateObj, isOpen: boolean, frame: RenderFrame, time: number, camPos: THREE.Vector3): void {
+    if (isOpen) g.everOpen = true;
+    const locked = !isOpen && (frame.gatesLocked ? frame.gatesLocked.includes(g.key) : g.everOpen);
+    const show = !isOpen;
+    const strobe = locked ? (Math.sin(time * 9) > -0.2 ? 1 : 0.15) : 0.45 + 0.2 * Math.sin(time * 2);
+    for (const sp of g.lamps) {
+      sp.visible = show;
+      sp.material.color.setHex(locked ? 0xff1810 : 0xffa020);
+      sp.material.opacity = strobe;
+      sp.scale.setScalar(locked ? 2.4 : 1.6);
+    }
+    if (g.lockMat) g.lockMat.emissiveIntensity = locked ? 0.08 + 0.1 * Math.max(0, Math.sin(time * 4)) : 0;
+    if (locked && g.lamps[0]) this.fx.requestLight(g.lamps[0].position, 0xff2010, 0.7 * strobe, camPos);
   }
 
   // ------------------------------------------------------------ caches
@@ -523,10 +674,15 @@ export class LevelView {
       const isOpen = open ?? !g.opensAfter;
       g.prop?.parent && (g.prop.visible = !isOpen);
       g.mesh.visible = !isOpen && !g.prop;
+      if (g.locks) this.updateGateLamps(g, isOpen, frame, time, camPos);
     }
 
     for (const v of this.vents) {
       const h = frame.hazards.find((x) => x.id === v.id);
+      if (v.kind === 'ember_pit') {
+        this.updateEmberPit(v, h?.phase ?? 'idle', dt, time, camPos);
+        continue;
+      }
       const phase = h?.phase ?? 'idle';
       let targetInt = 0;
       let disc = 0.08;

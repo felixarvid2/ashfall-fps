@@ -10,6 +10,11 @@ import type { Vec3 } from '../sim/types';
  *   -> ramp up (gate 'approach') -> Relay platform (deck y=3, z -172..-236)
  *   -> ramp down -> extraction pad (0, 0, -258).
  *
+ * Branch (docs/cinder-flats-plan.md): after the yard clears TWO exits open. North gate -> Slag Fields (above).
+ * West gate (x -35, z 52) -> Route 7 corridor -> the Cinder Flats (x -215..-90, z 76..-168, open ash dunes) ->
+ * Route 7 exit corridor (z -145) -> gate_cinder_x (x -42) -> relay approach (via its west alcove). Entering
+ * one branch's arena trigger locks the other branch's gates for good (`gateLocksOn`).
+ *
  * Conventions: box `pos` is the center, ramps are pitched boxes whose id starts
  * with "ramp" (positive pitch raises the local -Z end, yaw is applied outside
  * pitch). Collider proxy `offset` is relative to the prop `pos`, which sits on
@@ -69,7 +74,7 @@ function wallZ(id: string, x: number, z0: number, z1: number, h: number, gaps: G
 }
 
 /** Pitched box whose TOP surface runs from (x0,y0,z0) to (x1,y1,z1). */
-function ramp(id: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, width: number, mat: SurfaceMat): void {
+function ramp(id: string, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, width: number, mat: SurfaceMat, thick = 0.3): void {
   const dx = x1 - x0;
   const dz = z1 - z0;
   const run = Math.hypot(dx, dz);
@@ -78,7 +83,6 @@ function ramp(id: string, x0: number, y0: number, z0: number, x1: number, y1: nu
   const dirz = dz / run;
   const theta = Math.atan2(rise, run);
   const len = Math.hypot(run, rise);
-  const thick = 0.3;
   const nx = -dirx * Math.sin(theta);
   const ny = Math.cos(theta);
   const nz = -dirz * Math.sin(theta);
@@ -119,7 +123,9 @@ function vent(id: string, x: number, z: number): void {
 // Bounds and ground slabs
 // ---------------------------------------------------------------------------
 
-const BOUNDS = { min: V(-75, -30, -285), max: V(75, 120, 140) };
+// min.x = -75 - 24 * 7: a multiple of every enemy-grid cell size (2, 3, 8 m) away from the original -75, so the
+// Slag/yard enemy simulation keeps its original grid alignment (bit-identical behaviour on the Slag branch).
+const BOUNDS = { min: V(-243, -30, -285), max: V(75, 120, 140) };
 
 // Deployment pad, yard, gate corridor, connector A.
 floorRect('pad', -14, 100, 14, 135, 'concrete');
@@ -157,9 +163,11 @@ wallZ('wall_pad_e', 14, 100, 135, 6, [], 'concrete');
 // Yard south wall (gap to pad), north wall (main gate opening + closed exit gate).
 wallX('wall_yard_s', 100, -35, 35, 6, [[-8, 8]], 'concrete');
 wallX('wall_yard_n', 30, -35, 35, 6, [[-22, -8], [-4, 4]], 'concrete');
-box('gate_yard', 0, 3, 30, 8, 6, 1.2, 'metal', { gateOpensAfter: 'yard' });
+box('gate_yard', 0, 3, 30, 8, 6, 1.2, 'metal', { gateOpensAfter: 'yard', gateLocksOn: ['cinder'] });
+// Fork: the second yard exit (west wall) onto Route 7 and the Cinder Flats.
+box('gate_yard_w', -35, 3, 52, 1, 6, 10, 'metal', { gateOpensAfter: 'yard', gateLocksOn: ['slag'] });
 // Yard west wall (outer lane opening) and east wall (lateral opening).
-wallZ('wall_yard_w', -35, 30, 100, 6, [[62, 74]], 'concrete');
+wallZ('wall_yard_w', -35, 30, 100, 6, [[47, 57], [62, 74]], 'concrete');
 wallZ('wall_yard_e', 35, 30, 100, 6, [[48, 58]], 'concrete');
 // Lateral pockets.
 wallX('wall_ypw_n', 61, -52, -35, 6, [], 'rust');
@@ -220,7 +228,7 @@ crate(-20, 94, 0.2);
 
 wallX('wall_slag_s', 0, -55, 55, 6, [[-4, 4], [-52, -44], [44, 52]], 'concrete');
 wallX('wall_slag_n', -90, -55, 55, 6, [[-4, 4], [-50, -40], [40, 50]], 'concrete');
-box('gate_slag', 0, 3, -90, 8, 6, 1.2, 'metal', { gateOpensAfter: 'slag' });
+box('gate_slag', 0, 3, -90, 8, 6, 1.2, 'metal', { gateOpensAfter: 'slag', gateLocksOn: ['cinder'] });
 wallZ('wall_slag_w', -55, -90, 0, 6, [[-51, -35]], 'concrete');
 wallZ('wall_slag_e', 55, -90, 0, 6, [[-51, -35]], 'concrete');
 // Side pockets.
@@ -285,7 +293,7 @@ wallZ('wall_appr_w', -28, -166, -120, 6, [[-151, -139]], 'concrete');
 wallZ('wall_appr_e', 28, -166, -120, 6, [[-151, -139]], 'concrete');
 wallX('wall_apw_n', -151, -42, -28, 6, [], 'rust');
 wallX('wall_apw_s', -139, -42, -28, 6, [], 'rust');
-wallZ('wall_apw_w', -42, -151, -139, 6, [], 'rust');
+// (the alcove's west wall is the Route 7 exit gate, gate_cinder_x, below)
 wallX('wall_ape_n', -151, 28, 42, 6, [], 'rust');
 wallX('wall_ape_s', -139, 28, 42, 6, [], 'rust');
 wallZ('wall_ape_e', 42, -151, -139, 6, [], 'rust');
@@ -415,16 +423,151 @@ dress('equipment_crates', -11, -252, 1, BOXC(0.94, 1, 0.81), 0.2);
 dress('equipment_crates', 11, -262, 1, BOXC(0.94, 1, 0.81), -0.4);
 dress('equipment_crates', -10, -265, 1, BOXC(0.94, 1, 0.81), 0.7);
 // Far landmarks (no collision).
-landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(-105, 0, -20), height: 55 });
+landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(-100, 0, 108), height: 55 }); // moved out of the Cinder Flats
+landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(-236, 0, -70), height: 62 }); // Flats backdrop
 landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(120, 0, 90), height: 45 });
 landmarks.push({ asset: 'meshy.props.smelter_furnace', pos: V(115, 0, -130), height: 30 });
 landmarks.push({ asset: 'meshy.props.smelter_furnace', pos: V(-115, 0, -240), height: 28 });
 
-// Outer invisible boundary walls (safety net around the playable envelope).
-box('bound_w', BOUNDS.min.x - 0.5, 20, -72, 1, 60, 420, 'invisible');
-box('bound_e', BOUNDS.max.x + 0.5, 20, -72, 1, 60, 420, 'invisible');
-box('bound_s', 0, 20, BOUNDS.max.z + 0.5, 150, 60, 1, 'invisible');
-box('bound_n', 0, 20, BOUNDS.min.z - 0.5, 150, 60, 1, 'invisible');
+// ---------------------------------------------------------------------------
+// Cinder Flats (branch alternative to the Slag Fields)
+// ---------------------------------------------------------------------------
+// Frame: x -215..-90 (east wall = refinery outer wall at x -90), z 76 (south) .. -168 (north). Route 7 enters the
+// Flats from the yard's west gate at z 52 and leaves through the exit corridor at z -145. Wide ash dunes: solid
+// mesas with thick walkable ramps (<= 25 deg), single-tier plateaus, long sightlines, wrecks for cover.
+
+const CF = { x0: -215, x1: -90, zS: 76, zN: -168 };
+
+floorRect('cinder', CF.x0, CF.zN, CF.x1, CF.zS, 'ash');
+floorRect('r7_in', CF.x1, 47, -35, 57, 'asphalt');
+floorRect('r7_out', CF.x1, -151, -42, -139, 'asphalt');
+// Route 7 corridors (refinery perimeter walls).
+wallX('wall_r7_n', 47, CF.x1, -35, 6, [], 'concrete');
+wallX('wall_r7_s', 57, CF.x1, -35, 6, [], 'concrete');
+wallX('wall_r7x_n', -151, CF.x1, -42, 6, [], 'concrete');
+wallX('wall_r7x_s', -139, CF.x1, -42, 6, [], 'concrete');
+// Refinery outer wall = the Flats' east edge, with the two Route 7 mouths.
+wallZ('wall_cinder_e', CF.x1, CF.zN, CF.zS, 8, [[47, 57], [-151, -139]], 'concrete');
+// Flats perimeter: tall ash cliffs (no way out, nothing to see past them).
+box('cliff_cinder_w', CF.x0 - 3, 6, (CF.zN + CF.zS) / 2, 6, 12, CF.zS - CF.zN + 12, 'ash');
+box('cliff_cinder_n', (CF.x0 + CF.x1) / 2, 6, CF.zN - 3, CF.x1 - CF.x0 + 12, 12, 6, 'ash');
+box('cliff_cinder_s', (CF.x0 + CF.x1) / 2, 6, CF.zS + 3, CF.x1 - CF.x0 + 12, 12, 6, 'ash');
+// Route 7 exit gate: the relay-approach west alcove opens onto the exit corridor once the Flats are cleared.
+box('gate_cinder_x', -42, 3, -145, 1.2, 6, 12, 'metal', { gateOpensAfter: 'cinder', gateLocksOn: ['slag'] });
+// Cracked-asphalt road decals (5 cm proud): Route 7 snaking through the Flats.
+const ROAD: [number, number][] = [[-90, 52], [-112, 50], [-128, 38], [-124, 12], [-110, -14], [-124, -44], [-118, -76], [-108, -104], [-100, -132], [-94, -145]];
+for (let i = 0; i + 1 < ROAD.length; i++) {
+  const [ax, az] = ROAD[i]!;
+  const [bx, bz] = ROAD[i + 1]!;
+  const len = Math.hypot(bx - ax, bz - az);
+  box(`road_r7_${i}`, (ax + bx) / 2, 0.02, (az + bz) / 2, 5, 0.04, len + 1, 'asphalt', { yaw: Math.atan2(-(bx - ax), -(bz - az)), blocksShots: false });
+}
+
+/** Dune: a solid body with a flat top at `h`, thick walkable ramps (no hollow underside) on the listed sides. */
+const RAMP_RUN = 2.2; // run per metre of rise (24 degrees)
+function mesa(id: string, cx: number, cz: number, w: number, d: number, h: number, sides: string): void {
+  box(`dune_${id}`, cx, h / 2, cz, w, h, d, 'ash');
+  const run = h * RAMP_RUN;
+  const thick = h * Math.cos(Math.atan2(h, run)) + 0.15;
+  if (sides.includes('n')) ramp(`ramp_${id}_n`, cx, 0, cz - d / 2 - run, cx, h, cz - d / 2, w, 'ash', thick);
+  if (sides.includes('s')) ramp(`ramp_${id}_s`, cx, 0, cz + d / 2 + run, cx, h, cz + d / 2, w, 'ash', thick);
+  if (sides.includes('e')) ramp(`ramp_${id}_e`, cx + w / 2 + run, 0, cz, cx + w / 2, h, cz, d, 'ash', thick);
+  if (sides.includes('w')) ramp(`ramp_${id}_w`, cx - w / 2 - run, 0, cz, cx - w / 2, h, cz, d, 'ash', thick);
+}
+// id, cx, cz, w, d, h, ramp sides (n = toward -z, s = +z, e = +x, w = -x)
+const MESAS: [string, number, number, number, number, number, string][] = [
+  ['a', -150, 63, 18, 8, 2.0, 'n'],
+  ['b', -180, 46, 20, 12, 3.0, 'ne'],
+  ['c', -152, 24, 12, 10, 1.6, 'ns'],
+  ['d', -198, 12, 14, 16, 2.4, 'e'],
+  ['e', -168, -6, 14, 12, 2.8, 'es'],
+  ['f', -203, -38, 12, 18, 3.0, 'e'],
+  ['g', -142, -34, 10, 10, 2.0, 'nw'],
+  ['h', -196, -78, 16, 12, 2.6, 'es'],
+  ['i', -140, -92, 14, 10, 2.2, 'ns'],
+  ['j', -172, -108, 20, 12, 3.0, 'sw'],
+  ['k', -205, -134, 16, 16, 2.2, 'e'],
+  ['l', -132, -140, 14, 8, 1.8, 'ns'],
+  ['m', -170, -152, 24, 10, 2.8, 's'],
+];
+for (const m of MESAS) mesa(...m);
+
+// Hero landmark: the Meridian freighter hull (collidable cover) mid-Flats; wrecks around it and along the road.
+const wreck = (asset: string, x: number, z: number, h: number, collider: PropDef['collider'], yaw = 0): void => {
+  props.push({ asset, pos: V(x, 0, z), yaw, height: h, collider });
+};
+wreck('ashfall.props.meridian_freighter', -176, -58, 16, BOXC(27, 12, 12.5), 0.3);
+// Crashed landers / pods / tankers (Ashfall, copied unmodified).
+wreck('ashfall.props.crashed_lander', -118, 38, 3, BOXC(5.4, 2.6, 1.8), 0.5);
+wreck('ashfall.props.crashed_lander', -210, 24, 3, BOXC(5.4, 2.6, 1.8), 2.0);
+wreck('ashfall.props.crashed_lander', -160, -96, 3, BOXC(5.4, 2.6, 1.8), 1.0);
+wreck('ashfall.props.crashed_lander', -112, -64, 3, BOXC(5.4, 2.6, 1.8), -0.6);
+wreck('ashfall.props.crashed_lander', -190, -122, 3, BOXC(5.4, 2.6, 1.8), 0.2);
+wreck('ashfall.props.escape_pod', -134, 60, 2.4, BOXC(4.0, 2.2, 2.8), 0.9);
+wreck('ashfall.props.escape_pod', -150, -126, 2.4, BOXC(4.0, 2.2, 2.8), -0.4);
+wreck('ashfall.props.water_tanker', -124, -22, 3.4, BOXC(5.2, 3.2, 2.4), 0.2);
+wreck('ashfall.props.water_tanker', -148, 6, 3.4, BOXC(5.2, 3.2, 2.4), 1.2);
+wreck('ashfall.props.water_tanker', -102, -92, 3.4, BOXC(5.2, 3.2, 2.4), -0.3);
+wreck('ashfall.props.fuel_station', -208, 56, 6, BOXC(7, 5, 4), 0);
+wreck('ashfall.props.generator', -114, 54, 1.8, BOXC(2.3, 1.8, 1.1), 0.1);
+wreck('ashfall.props.generator', -96, -128, 1.8, BOXC(2.3, 1.8, 1.1), 3.0);
+wreck('ashfall.props.motorbike', -121, 46, 1.1, BOXC(1.9, 1.0, 0.6), 0.7);
+wreck('ashfall.props.motorbike', -113, -52, 1.1, BOXC(1.9, 1.0, 0.6), 2.2);
+wreck('ashfall.props.explosive_barrel', -128, 14, 1.1, CYL(1.1, 0.6));
+wreck('ashfall.props.explosive_barrel', -129.2, 13, 1.1, CYL(1.1, 0.6));
+wreck('ashfall.props.explosive_barrel', -136, -46, 1.1, CYL(1.1, 0.6));
+// Meshy later-kit wrecks and rocks (promoted into public/assets/meshy/props).
+wreck('meshy.props.wrecked_crawler_truck', -112, 22, 1.6, BOXC(3.0, 1.5, 1.4), 0.4);
+wreck('meshy.props.wrecked_crawler_truck', -150, -14, 1.6, BOXC(3.0, 1.5, 1.4), 1.9);
+wreck('meshy.props.wrecked_crawler_truck', -140, -112, 1.6, BOXC(3.0, 1.5, 1.4), -0.8);
+wreck('meshy.props.wrecked_crawler_truck', -185, -90, 1.6, BOXC(3.0, 1.5, 1.4), 0.1);
+wreck('meshy.props.wrecked_crawler_truck', -120, -126, 1.6, BOXC(3.0, 1.5, 1.4), 1.2);
+wreck('meshy.props.burnt_hab_module', -164, 30, 2, BOXC(2.4, 2, 3.0), 0.3);
+wreck('meshy.props.burnt_hab_module', -122, -86, 2, BOXC(2.4, 2, 3.0), 1.6);
+wreck('meshy.props.burnt_hab_module', -186, -150, 2, BOXC(2.4, 2, 3.0), -0.2);
+wreck('meshy.props.burnt_hab_module', -204, 50, 2, BOXC(2.4, 2, 3.0), 2.4);
+for (const [x, z, y] of [[-100, 30, 0], [-132, -6, 0], [-156, -72, 0], [-110, -116, 0], [-186, 28, 0], [-200, -96, 0], [-150, 44, 0], [-128, -150, 0]] as const) {
+  wreck('meshy.props.ash_dune_rock', x, z + y, 2.5, CYL(2.5, 2.0), x * 0.7);
+}
+for (const [x, z, yaw] of [[-106, 44, 0.3], [-134, 26, 1.1], [-100, -34, -0.4], [-100, -78, 0.7], [-162, -22, 1.6], [-138, -106, 0.2]] as const) {
+  wreck('meshy.props.broken_pylon', x, z, 0.88, BOXC(3.6, 0.8, 1.4), yaw);
+}
+for (const [x, z, yaw] of [[-96, 41, 0.0], [-98, -138, Math.PI], [-126, 44, 0.8], [-120, -3, -0.5], [-104, -62, 0.4]] as const) {
+  wreck('meshy.props.road_sign_post', x, z, 3, CYL(3, 0.25), yaw);
+}
+// Ground clutter (no collision): deterministic scatter off the road.
+{
+  let seed = 90210;
+  const rnd = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+    return (seed >>> 0) / 4294967296;
+  };
+  const clutter = ['ashfall.env.moon_rock_a', 'ashfall.env.moon_rock_b', 'ashfall.env.moon_rock_c', 'ashfall.env.debris_rock', 'ashfall.env.old_tyre', 'ashfall.env.wheel_rim', 'ashfall.env.jerrycan'];
+  const heights = [0.6, 0.6, 0.6, 0.4, 0.9, 0.7, 0.5];
+  for (let i = 0; i < 44; i++) {
+    const x = CF.x0 + 6 + rnd() * (CF.x1 - CF.x0 - 14);
+    const z = CF.zN + 8 + rnd() * (CF.zS - CF.zN - 16);
+    const k = Math.floor(rnd() * clutter.length);
+    const onMesa = MESAS.some(([, cx, cz, w, d, h]) => Math.abs(x - cx) < w / 2 + h * RAMP_RUN + 1 && Math.abs(z - cz) < d / 2 + h * RAMP_RUN + 1);
+    if (onMesa) continue;
+    props.push({ asset: clutter[k]!, pos: V(x, 0, z), yaw: rnd() * 6.28, height: heights[k]!, collider: null });
+  }
+}
+// Road gate dressing + the freighter's rear approach.
+dress('blast_gate', -35, 52, 5.6, null, Math.PI / 2);
+dress('blast_gate', -42, -145, 5.6, null, Math.PI / 2);
+
+// Outer invisible boundary walls (safety net around the playable envelope), derived from BOUNDS.
+{
+  const bx = (BOUNDS.min.x + BOUNDS.max.x) / 2;
+  const bz = (BOUNDS.min.z + BOUNDS.max.z) / 2;
+  const lx = BOUNDS.max.x - BOUNDS.min.x + 2;
+  const lz = BOUNDS.max.z - BOUNDS.min.z + 2;
+  box('bound_w', BOUNDS.min.x - 0.5, 20, bz, 1, 60, lz, 'invisible');
+  box('bound_e', BOUNDS.max.x + 0.5, 20, bz, 1, 60, lz, 'invisible');
+  box('bound_s', bx, 20, BOUNDS.max.z + 0.5, lx, 60, 1, 'invisible');
+  box('bound_n', bx, 20, BOUNDS.min.z - 0.5, lx, 60, 1, 'invisible');
+}
 
 // ---------------------------------------------------------------------------
 // Landmarks (no collision)
@@ -434,12 +577,12 @@ landmarks.push({ asset: 'prop.the_pillar', pos: V(0, 0, -310), height: 70 });
 landmarks.push({ asset: 'prop.giant_crane', pos: V(0, 0, -48), height: 35 });
 for (const [x, z, h] of [
   [-62, 100, 16], [66, 112, 18], [-66, 20, 17], [70, -12, 16], [-80, -70, 18], [82, -100, 16],
-  [-78, -150, 17], [80, -170, 16], [-62, -215, 18], [64, -225, 16], [-40, -300, 19], [44, -296, 18],
+  [-78, -166, 17], [80, -170, 16], [-62, -215, 18], [64, -225, 16], [-40, -300, 19], [44, -296, 18],
 ] as const) {
   landmarks.push({ asset: 'env.smokestack', pos: V(x, 0, z), height: h, yaw: x * 0.1 });
 }
 for (const [x, z] of [
-  [-130, 60], [135, 40], [-140, -60], [145, -90], [-120, -190], [125, -200], [-100, -300], [110, -310], [0, -360],
+  [-262, 50], [135, 40], [-268, -70], [145, -90], [-252, -200], [125, -200], [-100, -300], [110, -310], [0, -360],
 ] as const) {
   landmarks.push({ asset: 'prop.refinery_silhouette', pos: V(x, 0, z), height: 45, yaw: z * 0.01 });
 }
@@ -465,6 +608,15 @@ const slagLanes: LaneDef[] = [
   lane('slag_rear_w', 'REAR - WEST', [V(-48, 0, 10), V(-48, 0, 6)], [V(-48, 0, -4), V(-40, 0, -14), V(-26, 0, -24)]),
   lane('slag_rear_e', 'REAR - EAST', [V(48, 0, 10), V(48, 0, 6)], [V(48, 0, -4), V(40, 0, -14), V(26, 0, -24)]),
   lane('slag_air', 'AIR - NORTH', [V(-40, 18, -100), V(40, 18, -100), V(0, 20, -100)], [V(0, 12, -40)], true),
+];
+const cinderLanes: LaneDef[] = [
+  lane('cinder_s', 'SOUTH DUNES', [V(-135, 0, 72), V(-165, 0, 72), V(-190, 0, 70)], [V(-150, 0, 48), V(-140, 0, 18), V(-130, 0, -8)]),
+  lane('cinder_sw', 'SOUTH-WEST FLATS', [V(-209, 0, 62), V(-209, 0, 40), V(-212, 0, 30)], [V(-190, 0, 36), V(-170, 0, 12), V(-146, 0, -8)]),
+  lane('cinder_w', 'WEST FLATS', [V(-211, 0, -12), V(-211, 0, -62), V(-211, 0, -100)], [V(-188, 0, -30), V(-160, 0, -36), V(-134, 0, -42)]),
+  lane('cinder_nw', 'NORTH-WEST FLATS', [V(-212, 0, -112), V(-190, 0, -163), V(-212, 0, -160)], [V(-188, 0, -112), V(-160, 0, -84), V(-134, 0, -64)]),
+  lane('cinder_n', 'NORTH DUNES', [V(-150, 0, -163), V(-120, 0, -163), V(-100, 0, -160)], [V(-135, 0, -128), V(-128, 0, -100), V(-122, 0, -72)]),
+  lane('cinder_emerge', 'THE ASH', [V(-125, 0, -48), V(-150, 0, -40), V(-132, 0, -76), V(-120, 0, -20)], []),
+  lane('cinder_air', 'AIR - OPEN ASH', [V(-160, 18, 70), V(-200, 18, -20), V(-150, 18, -160)], [V(-140, 12, -40)], true),
 ];
 const approachLanes: LaneDef[] = [
   lane('appr_west', 'WEST FLANK', [V(-40, 0, -147), V(-40, 0, -143)], [V(-32, 0, -145), V(-22, 0, -140), V(-8, 0, -134)]),
@@ -515,6 +667,21 @@ const pickups: PickupDef[] = [
   { kind: 'ammo_coil', pos: V(-2, 0, -96), amount: 90, afterArena: 'slag' },
   { kind: 'ammo_arc', pos: V(-2, 0, -108), amount: 16, afterArena: 'slag' },
   { kind: 'armor', pos: V(0, 0, -112), amount: 25, afterArena: 'slag' },
+  // Cinder Flats, inside the fight: along Route 7 and tucked behind wrecks.
+  { kind: 'ammo_coil', pos: V(-117, 0, 42), amount: 70 },
+  { kind: 'ammo_coil', pos: V(-132, 0, 8), amount: 70 },
+  { kind: 'ammo_coil', pos: V(-132, 0, -58), amount: 70 },
+  { kind: 'ammo_coil', pos: V(-114, 0, -108), amount: 70 },
+  { kind: 'ammo_arc', pos: V(-118, 0, -10), amount: 10 },
+  { kind: 'ammo_arc', pos: V(-128, 0, -82), amount: 10 },
+  { kind: 'health', pos: V(-136, 0, 22), amount: 30 },
+  { kind: 'health', pos: V(-116, 0, -90), amount: 30 },
+  // After the Cinder Flats (the cache stands at the Route 7 exit).
+  { kind: 'health', pos: V(-100, 0, -142), amount: 50, afterArena: 'cinder' },
+  { kind: 'ammo_coil', pos: V(-96, 0, -148), amount: 90, afterArena: 'cinder' },
+  { kind: 'ammo_coil', pos: V(-106, 0, -148), amount: 90, afterArena: 'cinder' },
+  { kind: 'ammo_arc', pos: V(-110, 0, -142), amount: 16, afterArena: 'cinder' },
+  { kind: 'armor', pos: V(-92, 0, -142), amount: 25, afterArena: 'cinder' },
   // Relay approach, inside the fight.
   { kind: 'ammo_coil', pos: V(-25, 0, -132), amount: 60 },
   { kind: 'ammo_coil', pos: V(25, 0, -132), amount: 60 },
@@ -541,6 +708,12 @@ const hazards: HazardDef[] = [
   { id: 'vent_shortcut', kind: 'vent', pos: V(0, 0, -62), radius: 4, period: 7, warn: 1.5, active: 1.2, offset: 0, damagePerSec: 28 },
   { id: 'vent_entry', kind: 'vent', pos: V(-8, 0, -26), radius: 3, period: 8, warn: 1.5, active: 1.0, offset: 3, damagePerSec: 24 },
   { id: 'vent_outside', kind: 'vent', pos: V(40, 0, -62), radius: 3.5, period: 7.5, warn: 1.5, active: 1.2, offset: 4, damagePerSec: 28 },
+  // Cinder Flats: burning fuel seams (same warn -> active cycle as the vents, ember look).
+  { id: 'pit_south', kind: 'ember_pit', pos: V(-142, 0, 42), radius: 3.5, period: 9, warn: 1.5, active: 1.6, offset: 0, damagePerSec: 24 },
+  { id: 'pit_west', kind: 'ember_pit', pos: V(-186, 0, -16), radius: 4, period: 8.5, warn: 1.5, active: 1.6, offset: 3, damagePerSec: 24 },
+  { id: 'pit_mid', kind: 'ember_pit', pos: V(-146, 0, -72), radius: 4, period: 9.5, warn: 1.5, active: 1.6, offset: 5, damagePerSec: 26 },
+  { id: 'pit_road', kind: 'ember_pit', pos: V(-132, 0, -30), radius: 3, period: 8, warn: 1.5, active: 1.4, offset: 2, damagePerSec: 24 },
+  { id: 'pit_north', kind: 'ember_pit', pos: V(-152, 0, -128), radius: 3.5, period: 9, warn: 1.5, active: 1.6, offset: 6, damagePerSec: 24 },
 ];
 vent('vent_shortcut', 0, -62);
 vent('vent_entry', -8, -26);
@@ -557,7 +730,11 @@ const signs: SignDef[] = [
   { pos: V(-6, 3.4, 134.2), yaw: 0, width: 5, height: 1.6, style: 'stencil', lines: ['RECOVERY TEAM 7', 'DEPLOYMENT PAD', 'FOLLOW THE SIGNAL NORTH'] },
   { pos: V(-14.4, 2.2, 97), yaw: Math.PI / 2, width: 3.2, height: 1.4, style: 'stencil', lines: ['SIDEARM LOCKER', 'ARC SCATTERGUN - ISSUE 2', 'TAKE IT. YOU WILL NEED IT.'] },
   { pos: V(-14, 3.6, 30.7), yaw: 0, width: 5.5, height: 1.6, style: 'warning', lines: ['MAIN GATE - LINE 5', 'DO NOT OPEN VALVE 6', 'WHATEVER COMES OUT IS NOT COOLANT'] },
-  { pos: V(0, 4.5, 30.7), yaw: 0, width: 5, height: 1.4, style: 'stencil', lines: ['YARD EXIT - LOCKED', 'CLEAR THE LINE'] },
+  { pos: V(0, 4.5, 30.7), yaw: 0, width: 5, height: 1.4, style: 'stencil', lines: ['NORTH GATE - SLAG FIELDS', 'LINE 5. VENTS CYCLE.', 'WEST GATE LOCKS BEHIND YOU'] },
+  { pos: V(-34.3, 4.5, 52), yaw: Math.PI / 2, width: 5, height: 1.4, style: 'stencil', lines: ['WEST GATE - ROUTE 7', 'CINDER FLATS. OPEN ASH.', 'NORTH GATE LOCKS BEHIND YOU'] },
+  { pos: V(-62, 3.2, 47.6), yaw: 0, width: 4, height: 1.3, style: 'scrawl', lines: ['ROUTE 7', 'THE GROUND MOVES OUT THERE.', 'DO NOT STAND STILL.'] },
+  { pos: V(-94, 4.4, 46.6), yaw: 0, width: 4.5, height: 1.4, style: 'warning', lines: ['CINDER FLATS', 'NO WALLS. NO COVER. NO RESCUE.'] },
+  { pos: V(-60, 3.2, -150.4), yaw: 0, width: 4, height: 1.3, style: 'stencil', lines: ['ROUTE 7 - REFINERY GATE 9', 'RELAY APPROACH AHEAD'] },
   { pos: V(-6.5, 1.5, 6), yaw: Math.PI / 2, width: 3, height: 1.2, style: 'scrawl', lines: ['LINE 5 RUNNING BACKWARDS', 'SINCE TUESDAY. NOBODY KNOWS WHY.'] },
   { pos: V(0, 3.6, -0.7), yaw: 0, width: 5, height: 1.6, style: 'warning', lines: ['SLAG FIELDS', 'VENTS CYCLE - WATCH THE GLOW'] },
   { pos: V(-9, 2.6, -64), yaw: Math.PI / 2, width: 3, height: 1.2, style: 'warning', lines: ['VENT 3', 'STAND CLEAR WHEN GLOWING'] },
@@ -586,7 +763,19 @@ const radio: LevelDef['radio'] = [
   },
   {
     pos: V(0, 0, 14),
-    lines: [{ speaker: 'DISPATCH', text: 'Yard is quiet. Too quiet. Slag Fields next. Keep moving between the vents.' }],
+    lines: [{ speaker: 'DISPATCH', text: 'Slag Fields ahead. Keep moving between the vents.' }],
+  },
+  {
+    pos: V(-62, 0, 52),
+    lines: [{ speaker: 'DISPATCH', text: 'Route 7 runs out through the walls. Open ash all the way. Watch for plumes: something is under it.' }],
+  },
+  {
+    pos: V(-122, 0, -18),
+    lines: [{ speaker: 'OPERATOR 4', text: 'Team 4 came this way. The dunes moved. Do not stand still on the ash.' }],
+  },
+  {
+    pos: V(-100, 0, -143),
+    lines: [{ speaker: 'DISPATCH', text: 'Route 7 rejoins the refinery at the next gate. The relay approach is behind it.' }],
   },
   {
     pos: V(0, 0, -104),
@@ -623,7 +812,7 @@ export const REFINERY: LevelDef = {
       bounds: { min: V(-54, -30, 6), max: V(54, 60, 101) },
       lanes: yardLanes,
       cache: V(12, 0, 37),
-      objective: 'Clear the yard. Open the exit gate.',
+      objective: 'Clear the yard. Open the exit gates.',
     },
     {
       id: 'slag',
@@ -633,6 +822,15 @@ export const REFINERY: LevelDef = {
       lanes: slagLanes,
       cache: V(0, 0, -84),
       objective: 'Cross the Slag Fields. Break the swarm.',
+    },
+    {
+      id: 'cinder',
+      name: 'Cinder Flats',
+      trigger: { min: V(-104, 0, 44), max: V(-91, 10, 60) },
+      bounds: { min: V(-217, -30, -168), max: V(-88, 60, 78) },
+      lanes: cinderLanes,
+      cache: V(-104, 0, -145),
+      objective: 'Cross the Cinder Flats. Keep moving: the ash is not empty.',
     },
     {
       id: 'approach',
@@ -662,4 +860,24 @@ export const REFINERY: LevelDef = {
   signs,
   killY: -20,
   bounds: BOUNDS,
+  zones: [
+    {
+      // Colder, paler ash haze outside the refinery walls (Ashfall cinderFlats.ts palette, lifted to read against the smoke).
+      id: 'cinder_flats',
+      min: V(-218, -30, -170),
+      max: V(-88, 60, 80),
+      blend: 25,
+      fogColor: 0x4d4e54,
+      fogDensity: 0.0125,
+      ambientColor: 0x7d8799,
+      ambientIntensity: 2.2,
+      sunColor: 0xa9b8d2,
+      sunIntensity: 2.0,
+      skyTop: 0x10131c,
+      skyHorizon: 0x6a6a70,
+      particleColor: 0xb8bfcc,
+      particleDensity: 1.5,
+    },
+  ],
+  branches: [{ id: 'mid', arenas: ['slag', 'cinder'] }],
 };

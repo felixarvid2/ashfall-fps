@@ -24,7 +24,9 @@ export interface DevParams {
   active: boolean;
   seed: string | null;
   loadout: string | null;
-  skipTo: 'yard' | 'slag' | 'relay' | null;
+  skipTo: 'yard' | 'slag' | 'cinder' | 'approach' | 'relay' | null;
+  /** Dev: branch alternative assumed by `skipTo` and followed by the dev bot (`?branch=cinder`). */
+  branch: 'slag' | 'cinder' | null;
   autostart: boolean;
   /** Treat pointer lock as granted (automation). */
   nolock: boolean;
@@ -36,20 +38,22 @@ export interface DevParams {
   assist: boolean;
 }
 
-/** `?seed=XXXX&loadout=coil-cascade|arc-backwash&skipTo=yard|slag|relay[&autostart=1]` */
+/** `?seed=XXXX&loadout=coil-cascade|arc-backwash&skipTo=yard|slag|cinder|approach|relay[&branch=slag|cinder][&autostart=1]` */
 export function parseDevParams(search: string): DevParams {
   const q = new URLSearchParams(search);
   const seed = normalizeSeed(q.get('seed') ?? '');
   const lo = q.get('loadout');
   const loadout = lo && DEBUG_LOADOUTS[lo] ? lo : null;
   const st = q.get('skipTo');
-  const skipTo = st === 'yard' || st === 'slag' || st === 'relay' ? st : null;
+  const skipTo = st === 'yard' || st === 'slag' || st === 'cinder' || st === 'approach' || st === 'relay' ? st : null;
+  const br = q.get('branch');
+  const branch = br === 'slag' || br === 'cinder' ? br : null;
   const autostart = q.get('autostart') === '1';
   const nolock = q.get('nolock') === '1';
   const stress = Math.max(0, Math.min(400, Number(q.get('stress') ?? 0) || 0));
   const b = q.get('bot');
   const bot = b === 'none' || b === 'coil' || b === 'arc' ? b : null;
-  return { active: !!(seed || loadout || skipTo || autostart || nolock || stress || bot), seed, loadout, skipTo, autostart, nolock, stress, bot, turbo: Math.max(0, Math.min(240, Number(q.get('turbo') ?? 0) || 0)), assist: q.get('assist') === '1' };
+  return { active: !!(seed || loadout || skipTo || autostart || nolock || stress || bot), seed, loadout, skipTo, branch, autostart, nolock, stress, bot, turbo: Math.max(0, Math.min(240, Number(q.get('turbo') ?? 0) || 0)), assist: q.get('assist') === '1' };
 }
 
 type Mode = 'loading' | 'menu' | 'playing' | 'draft' | 'paused' | 'resume' | 'resuming' | 'results';
@@ -59,6 +63,7 @@ const ENEMY_AUDIO_TELL: Record<string, SfxId> = {
   hound: 'hound_charge',
   drone: 'drone_tell',
   loader: 'loader_tell',
+  crawler: 'hound_charge', // emerge plume tell (no dedicated sfx yet)
 };
 
 export class Game {
@@ -229,7 +234,7 @@ export class Game {
       }
       this.renderer.resetRun();
       const phys = PhysicsWorld.createSync(this.level);
-      this.run = new Run({ level: this.level, seed, starter, loadout: this.dev.loadout, skipTo: this.dev.skipTo }, phys, DEFAULT_FACTORIES);
+      this.run = new Run({ level: this.level, seed, starter, loadout: this.dev.loadout, skipTo: this.dev.skipTo, branch: this.dev.branch }, phys, DEFAULT_FACTORIES);
     } catch (err) {
       console.error('[ashfall] failed to create run', err);
       this.mode = 'menu';
@@ -248,7 +253,7 @@ export class Game {
     this.ui.hideOverlays();
     this.ui.setHudVisible(true);
     this.audio.startAmbience();
-    this.devBot = this.dev.bot ? new Bot(this.dev.bot, this.input.yaw) : null;
+    this.devBot = this.dev.bot ? new Bot(this.dev.bot, this.input.yaw, this.dev.branch ?? (this.dev.skipTo === 'cinder' ? 'cinder' : 'slag')) : null;
     if (this.devBot) this.devBot.assistOn = this.dev.assist;
     if (this.devBot && this.dev.skipTo) this.devBot.syncTo(run);
     run.start({ skipDeployment: devActive });
@@ -373,7 +378,7 @@ export class Game {
       seed: run.seed,
       timeSec: run.time,
       encountersCleared: run.arenasCleared,
-      encountersTotal: this.level.arenas.length,
+      encountersTotal: run.encountersTotal,
       weapons,
       pact: run.cards.pact ? `${WEAPONS[run.cards.pact].name} pact` : null,
       cards: run.ownedCards().map((c) => ({ name: c.name, rank: c.rank, inactive: c.inactive })),

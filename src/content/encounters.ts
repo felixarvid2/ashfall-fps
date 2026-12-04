@@ -46,7 +46,8 @@ export interface WaveTemplate {
   /** Seconds between wave_warn and contact. */
   warn: number;
   /** Supply crates dropped (visible, on lanes) when the wave starts. */
-  resupply?: { kind: 'ammo_coil' | 'ammo_arc' | 'health'; pos: { x: number; y: number; z: number }; amount: number }[];
+  resupply?: { kind: 'ammo_coil' | 'ammo_arc' | 'health'; pos: { x: number; y: number; z: number }; amount: number }[];  /** Cinder Flats: starts an ash-storm gust (full intensity held this many seconds) when the wave begins. */
+  storm?: number;
 }
 
 export interface EncounterTemplate {
@@ -182,6 +183,97 @@ const SLAG: EncounterTemplate = {
   ],
 };
 
+const CINDER_GROUND = ['cinder_s', 'cinder_sw', 'cinder_w', 'cinder_nw', 'cinder_n'];
+const CINDER_WEST = ['cinder_sw', 'cinder_w', 'cinder_nw'];
+const ASH = ['cinder_emerge'];
+
+/**
+ * Cinder Flats: open ground, long sightlines. Walkers advance in plain view from the far edges, drones punish
+ * the open ash, and the signature Lumen Crawlers burrow up around the player (ash-plume tell, then fast bites).
+ * Peak live count ~50 (wave 6, THE ASH RISES): the branch's own climax instead of the Slag swarm.
+ */
+const CINDER: EncounterTemplate = {
+  arena: 'cinder',
+  salvage: 70,
+  waves: [
+    wave(
+      'FIRST PLUMES',
+      [
+        { kind: 'walker', count: [6, 7], lanes: ['cinder_s'], burst: 3, gap: 5 },
+        { kind: 'crawler', count: 5, lanes: ASH, burst: 5, gap: 1, delay: 4 },
+      ],
+      { liveCap: 14, budget: 14, advanceAt: 2, cooldown: 5, warn: 3 },
+    ),
+    wave(
+      'OPEN GROUND',
+      [
+        { kind: 'walker', count: [10, 12], lanes: CINDER_WEST, burst: 4, gap: 5, pick: 'cycle', charge: 0.2 },
+        { kind: 'drone', count: 2, lanes: ['cinder_air'], burst: 1, gap: 6, delay: 3 },
+        { kind: 'crawler', count: 5, lanes: ASH, burst: 5, gap: 1, delay: 14 },
+      ],
+      { liveCap: 22, budget: 32, advanceAt: 3, cooldown: 4, maxTime: 50 },
+    ),
+    wave(
+      'BURROW PACK',
+      [
+        { kind: 'crawler', count: [16, 18], lanes: ASH, burst: 6, gap: 6, delay: 1 },
+        { kind: 'walker', count: [6, 8], lanes: ['cinder_n', 'cinder_nw'], burst: 4, gap: 5, delay: 2, pick: 'cycle' },
+      ],
+      { liveCap: 26, budget: 28, advanceAt: 3, cooldown: 3, maxTime: 50 },
+    ),
+    wave(
+      'ASH FRONT',
+      [
+        { kind: 'crawler', count: [18, 20], lanes: ASH, burst: 6, gap: 5.5, delay: 3 },
+        { kind: 'walker', count: [10, 12], lanes: CINDER_GROUND, burst: 5, gap: 5, pick: 'cycle', charge: 0.6, delay: 1 },
+        { kind: 'bloater', count: 1, lanes: ['cinder_n', 'cinder_w'], burst: 1, gap: 1, delay: 8 },
+      ],
+      { liveCap: 34, budget: 46, advanceAt: 4, cooldown: 3, storm: 14 },
+    ),
+    wave(
+      'DUNE WALKER',
+      [
+        { kind: 'slagborn', count: 1, lanes: ['cinder_w', 'cinder_nw'], burst: 1, gap: 1 },
+        { kind: 'walker', count: [8, 10], lanes: CINDER_GROUND, burst: 5, gap: 5, pick: 'cycle', delay: 2 },
+        { kind: 'crawler', count: 12, lanes: ASH, burst: 6, gap: 9, delay: 7 },
+        { kind: 'drone', count: 3, lanes: ['cinder_air'], burst: 1, gap: 6, delay: 5 },
+        { kind: 'bloater', count: 1, lanes: ['cinder_s'], burst: 1, gap: 1, delay: 10 },
+      ],
+      { liveCap: 34, budget: 52, advanceAt: 5, cooldown: 3, maxTime: 50 },
+    ),
+    wave(
+      'THE ASH RISES',
+      [
+        { kind: 'crawler', count: [30, 32], lanes: ASH, burst: 6, gap: 5.5, delay: 4 },
+        { kind: 'walker', count: [32, 34], lanes: CINDER_GROUND, burst: 10, gap: 4, pick: 'cycle', charge: 0.35, hpMul: 0.8 },
+        { kind: 'drone', count: 4, lanes: ['cinder_air'], burst: 2, gap: 8, delay: 6 },
+        { kind: 'bloater', count: 2, lanes: ['cinder_w', 'cinder_n'], burst: 1, gap: 7, delay: 8, pick: 'cycle' },
+      ],
+      {
+        liveCap: 52, budget: 118, advanceAt: 8, cooldown: 2, maxTime: 90, storm: 18,
+        resupply: [
+          { kind: 'ammo_coil', pos: { x: -118, y: 0, z: -44 }, amount: 90 },
+          { kind: 'ammo_coil', pos: { x: -128, y: 0, z: -50 }, amount: 90 },
+          { kind: 'ammo_coil', pos: { x: -120, y: 0, z: -58 }, amount: 90 },
+          { kind: 'ammo_arc', pos: { x: -124, y: 0, z: -38 }, amount: 12 },
+          { kind: 'ammo_arc', pos: { x: -114, y: 0, z: -52 }, amount: 12 },
+          { kind: 'health', pos: { x: -122, y: 0, z: -30 }, amount: 50 },
+          { kind: 'health', pos: { x: -112, y: 0, z: -40 }, amount: 50 },
+          { kind: 'health', pos: { x: -126, y: 0, z: -64 }, amount: 50 },
+        ],
+      },
+    ),
+    wave(
+      'LAST PLUMES',
+      [
+        { kind: 'crawler', count: 12, lanes: ASH, burst: 6, gap: 6 },
+        { kind: 'walker', count: 6, lanes: ['cinder_s', 'cinder_n'], burst: 3, gap: 4, pick: 'cycle', charge: 0.5, delay: 2 },
+      ],
+      { liveCap: 18, budget: 18, advanceAt: 0, cooldown: 2 },
+    ),
+  ],
+};
+
 const APPROACH: EncounterTemplate = {
   arena: 'approach',
   salvage: 45,
@@ -234,6 +326,7 @@ const RELAY: EncounterTemplate = {
 export const ENCOUNTERS: Record<string, EncounterTemplate> = {
   yard: YARD,
   slag: SLAG,
+  cinder: CINDER,
   approach: APPROACH,
   relay: RELAY,
 };

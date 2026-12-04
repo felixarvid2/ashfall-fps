@@ -31,6 +31,8 @@ export interface GateInfo {
   startsOpen: boolean;
   opensAfter?: string;
   closesOn?: string;
+  /** Branch lock: closes permanently when any of these arenas' triggers fire. */
+  locksOn?: string[];
 }
 
 let rapierReady: Promise<void> | null = null;
@@ -66,6 +68,7 @@ export class PhysicsWorld implements PhysicsQueries {
   private playerCollider: RAPIER.Collider;
   private gateColliders = new Map<string, RAPIER.Collider[]>();
   private gateOpen = new Map<string, boolean>();
+  private gateLocked = new Set<string>();
   readonly gates: GateInfo[] = [];
   private disposed = false;
   private ray: RAPIER.Ray;
@@ -119,14 +122,16 @@ export class PhysicsWorld implements PhysicsQueries {
       .setCollisionGroups(groups(membership, ALL))
       .setFriction(0);
     const collider = this.world.createCollider(desc);
-    if (box.gateOpensAfter || box.gateClosesOn) {
+    const locks = box.gateLocksOn?.length ? box.gateLocksOn : undefined;
+    if (box.gateOpensAfter || box.gateClosesOn || locks) {
       const key = box.id ?? `gate${index}`;
       const list = this.gateColliders.get(key) ?? [];
       list.push(collider);
       this.gateColliders.set(key, list);
-      const startsOpen = !!box.gateClosesOn && !box.gateOpensAfter;
+      // A "closes on" or lock-only gate starts open; an "opens after" gate starts closed.
+      const startsOpen = (!!box.gateClosesOn || !!locks) && !box.gateOpensAfter;
       if (!this.gates.some((g) => g.key === key)) {
-        this.gates.push({ key, box, startsOpen, opensAfter: box.gateOpensAfter, closesOn: box.gateClosesOn });
+        this.gates.push({ key, box, startsOpen, opensAfter: box.gateOpensAfter, closesOn: box.gateClosesOn, locksOn: locks });
       }
       this.gateOpen.set(key, startsOpen);
       collider.setEnabled(!startsOpen);
@@ -165,9 +170,26 @@ export class PhysicsWorld implements PhysicsQueries {
   setGateOpen(key: string, open: boolean): void {
     const list = this.gateColliders.get(key);
     if (!list || this.gateOpen.get(key) === open) return;
+    if (open && this.gateLocked.has(key)) return; // branch locks are permanent
     this.gateOpen.set(key, open);
     for (const c of list) c.setEnabled(!open);
     this.refresh();
+  }
+
+  /** Branch lock (`gateLocksOn`): closes the gate now and keeps it closed for the rest of the run. */
+  lockGate(key: string): void {
+    if (!this.gateColliders.has(key)) return;
+    this.gateLocked.add(key);
+    this.setGateOpen(key, false);
+  }
+
+  /** Keys of gates locked by a branch commit (for the renderer). */
+  lockedGates(): string[] {
+    return [...this.gateLocked];
+  }
+
+  isGateLocked(key: string): boolean {
+    return this.gateLocked.has(key);
   }
 
   isGateOpen(key: string): boolean {

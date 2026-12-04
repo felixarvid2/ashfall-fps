@@ -244,8 +244,56 @@ export const SLAGBORN: SlagbornProfile = {
   armorMul: 0.5,
 };
 
-/** Lumen Crawler (Cinder Flats). STUB: hound profile until the sector worker gives it its own role. */
-export const CRAWLER: HoundProfile = { ...HOUND };
+/**
+ * Lumen Crawler (Cinder Flats): a burrowing ambush pack. It spawns BURIED at an emerge point near the
+ * player (`spawnTime` = the ash-plume tell, untargetable meanwhile), pops out, then scuttles straight at the
+ * player on a weaving line (no circling like the hound) and bites fast and low. Fragile, packs of 5 to 8.
+ */
+export interface CrawlerProfile extends BaseProfile {
+  kind: 'crawler';
+  runSpeed: number;
+  /** Heading wobble while closing in: radians amplitude and Hz. */
+  weaveAmp: number;
+  weaveHz: number;
+  /** The weave fades out inside this distance so the bite lands. */
+  weaveFade: number;
+  /** Starts a bite when closer than this. */
+  biteRange: number;
+  windup: number;
+  swing: number;
+  /** Damage reach measured at release (centre to centre). */
+  reach: number;
+  damage: number;
+  recover: number;
+  /** Emerge-point ring around the player (m). */
+  emergeRing: [number, number];
+}
+
+export const CRAWLER: CrawlerProfile = {
+  kind: 'crawler',
+  name: 'Lumen Crawler',
+  hp: 30,
+  // Capsule sized for the Meshy rig scaled to ~0.8 m tall / 1.5 m long (the rig itself is 1.0 x 1.86 m, head toward +Z).
+  radius: 0.45,
+  height: 0.8,
+  heavy: false,
+  pushResist: 0.9,
+  cost: 1,
+  threat: 1,
+  /** Buried for this long (the visible ash-plume tell) before it surfaces. */
+  spawnTime: 1.0,
+  runSpeed: 6.6,
+  weaveAmp: 0.5,
+  weaveHz: 1.3,
+  weaveFade: 4,
+  biteRange: 1.5,
+  windup: 0.2,
+  swing: 0.1,
+  reach: 1.9,
+  damage: 5,
+  recover: 0.55,
+  emergeRing: [7, 15],
+};
 
 export const ENEMIES = { walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN, crawler: CRAWLER } as const;
 

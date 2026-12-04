@@ -33,8 +33,8 @@ export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
   loader: { asset: 'enemy.loader', height: 3.2, yawOffset: PI, tell: 0xffc040, head: 3.5, radius: 1.4 },
   bloater: { asset: 'meshy.enemies.fire_bloater', height: 1.85, yawOffset: PI, tell: 0xff8a20, head: 2.0, radius: 0.7 },
   slagborn: { asset: 'meshy.enemies.slagborn', height: 2.4, yawOffset: PI, tell: 0xff9030, head: 2.6, radius: 0.8 },
-  // STUB: renders as the hound until the Lumen Crawler model is shipped.
-  crawler: { asset: 'meshy.enemies.slag_hound', height: 1.0, yawOffset: PI, tell: 0x7dff6a, head: 0.8, radius: 0.7 },
+  // Lumen Crawler: quadruped, rig ~1.0 m tall x 1.9 m long, forward +Z (like the hound). Green Lumen tell.
+  crawler: { asset: 'meshy.enemies.lumen_crawler', height: 1.0, yawOffset: PI, tell: 0x7dff6a, head: 0.8, radius: 0.7 },
 };
 /** Walker skins, picked deterministically by enemy id (priest is the ~10% elite look). */
 const WALKER_SKINS: { asset: string; height: number }[] = [
@@ -371,11 +371,11 @@ export class EnemiesView {
         const moving = e.speed > 0.35 && st.state !== 'recover' && st.state !== 'spawning';
         if (moving) {
           const heavy = st.kind === 'bloater' || st.kind === 'slagborn';
-          const run = st.kind === 'hound' || (st.kind === 'walker' && e.speed > 3.2);
+          const run = st.kind === 'hound' || st.kind === 'crawler' || (st.kind === 'walker' && e.speed > 3.2);
           const ts = heavy
             ? THREE.MathUtils.clamp(e.speed / 0.8, 0.8, 2.4)
-            : st.kind === 'hound'
-              ? THREE.MathUtils.clamp(e.speed / 6, 0.7, 1.6)
+            : st.kind === 'hound' || st.kind === 'crawler'
+              ? THREE.MathUtils.clamp(e.speed / (st.kind === 'crawler' ? 5 : 6), 0.7, 1.7)
               : run
                 ? THREE.MathUtils.clamp(e.speed / 5.5, 0.8, 1.6)
                 : THREE.MathUtils.clamp(e.speed / 1.4, 0.7, 2);
@@ -441,7 +441,16 @@ export class EnemiesView {
     } else if (e.placeholder) {
       m.position.y = Math.abs(Math.sin(time * 6 + st.id)) * 0.05 * clamp01(e.speed);
     }
-    if (st.state === 'spawning') {
+    e.model.visible = true;
+    if (st.state === 'spawning' && st.kind === 'crawler') {
+      // burrow emergence: hidden during a long (telegraphed) spawn, then rises out of the ash over ~0.3 s
+      const dur = st.stateDuration;
+      const p = dur > 0.7 ? clamp01((st.stateTime - (dur - 0.3)) / 0.3) : prog;
+      e.model.visible = p > 0.02;
+      sink = (1 - p) * (1 - p) * 1.25;
+      m.rotation.z = (1 - p) * Math.sin(time * 40 + st.id) * 0.12;
+      m.scale.setScalar(0.85 + 0.15 * p);
+    } else if (st.state === 'spawning') {
       const p = prog;
       sink = (1 - p) * 0.9;
       m.scale.setScalar(0.7 + 0.3 * p);
@@ -528,14 +537,15 @@ export class EnemiesView {
         (e.tellSprite.material as THREE.SpriteMaterial).opacity = 0.35 + 0.65 * k;
       }
     }
-    // hound: red eye streak
-    if (st.kind === 'hound') {
+    // hound: red eye streak (crawler: green Lumen glare, lower and further forward)
+    if (st.kind === 'hound' || st.kind === 'crawler') {
+      const cr = st.kind === 'crawler';
       if (!e.streak) {
-        e.streak = this.spr(0xff1a10, 1);
-        e.streak.position.set(0, 0.85, -0.55);
+        e.streak = this.spr(cr ? 0x7dff6a : 0xff1a10, 1);
+        e.streak.position.set(0, cr ? 0.7 : 0.85, cr ? -1.05 : -0.55);
         e.group.add(e.streak);
-        e.tellSprite = this.spr(0xff3020, 0.6);
-        e.tellSprite.position.set(0, 0.85, -0.55);
+        e.tellSprite = this.spr(cr ? 0xb8ffa0 : 0xff3020, 0.6);
+        e.tellSprite.position.set(0, cr ? 0.7 : 0.85, cr ? -1.05 : -0.55);
         e.group.add(e.tellSprite);
       }
       const on = winding || (attacking && st.stateTime < 0.25);

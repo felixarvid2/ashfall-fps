@@ -64,6 +64,8 @@ export function buildRenderFrame(run: Run, alpha: number, view: ViewState, setti
     relay: { ...run.relay },
     extractionActive: run.extractionActive,
     gatesOpen: run.phys.gateStates(),
+    gatesLocked: run.phys.lockedGates(),
+    storm: run.storm,
     projectiles: run.enemies.projectiles(),
     flash: { amount: hurt * settings.flashIntensity, color: 0xff2a14 },
   };

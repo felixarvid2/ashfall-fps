@@ -6,6 +6,7 @@ import type { RenderFrame } from './types';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { AssetLibrary } from './assets';
 import { Atmosphere } from './atmosphere';
+import { EmergeView } from './emerge';
 import { EnemiesView } from './enemies';
 import { Fx } from './fx';
 import { LevelView } from './level';
@@ -44,6 +45,7 @@ export class GameRenderer {
   private level: LevelView;
   private enemies: EnemiesView;
   private fx: Fx;
+  private emerge: EmergeView;
   private viewmodel: Viewmodel | null = null;
   private settings: Settings = { ...DEFAULT_SETTINGS };
   private width = 1280;
@@ -79,7 +81,8 @@ export class GameRenderer {
     this.fx = new Fx(this.assets);
     this.level = new LevelView(this.assets, this.fx);
     this.enemies = new EnemiesView(this.assets);
-    this.scene.add(this.level.group, this.enemies.group, this.fx.group);
+    this.emerge = new EmergeView(this.fx);
+    this.scene.add(this.level.group, this.enemies.group, this.fx.group, this.emerge.group);
     this.fx.setMuzzleProvider((w) => {
       if (!this.viewmodel) return this.camera.position.clone();
       this.viewmodel.muzzleCameraSpace(w, this.tmpV);
@@ -113,12 +116,14 @@ export class GameRenderer {
 
   buildLevel(level: LevelDef): void {
     this.level.build(level);
+    this.atmosphere.setZones(level.zones);
     this.fx.reset();
   }
 
   resetRun(): void {
     this.fx.reset();
     this.enemies.reset();
+    this.emerge.reset();
   }
 
   applySettings(s: Settings): void {
@@ -145,6 +150,7 @@ export class GameRenderer {
     for (const e of events) {
       this.fx.handleEvent(e);
       this.enemies.handleEvent(e);
+      this.emerge.handleEvent(e);
     }
   }
 
@@ -185,10 +191,11 @@ export class GameRenderer {
     const pixelScale = r.getDrawingBufferSize(this.tmpV2).y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
 
     // --- world systems
-    this.atmosphere.update(dt, t, cam.position, pixelScale);
+    this.atmosphere.update(dt, t, cam.position, pixelScale, frame.storm ?? 0);
     this.enemies.update(frame.enemies, dt, t, cam);
     this.fx.update(frame, dt, cam, pixelScale, this.settings);
     this.level.update(frame, dt, cam.position);
+    this.emerge.update(dt, t, cam.position, pixelScale);
     this.fx.assignLights();
 
     // --- viewmodel

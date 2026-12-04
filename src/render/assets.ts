@@ -29,6 +29,7 @@ export const EMISSIVE_HINTS: Record<string, EmissiveHint> = {
   'meshy.props.relay_uplink': GREEN,
   'meshy.props.transformer': GREEN,
   'meshy.enemies.scorched_miner': GREEN,
+  'meshy.enemies.lumen_crawler': GREEN,
   'meshy.props.smelter_furnace': ORANGE,
   'meshy.props.vent_grate': ORANGE,
   'meshy.props.slag_heap': ORANGE,
