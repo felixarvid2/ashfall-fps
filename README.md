@@ -143,7 +143,7 @@ All four milestones are implemented: movement, weapons and import, horde encount
 
 The following was run and checked on 2026-11-30:
 
-- `npm ci`, `npm run typecheck`, `npm test` (15 files, 148 tests) and `npm run build` all pass.
+- `npm ci`, `npm run typecheck`, `npm test` (18 files, 198 tests) and `npm run build` all pass.
 - The tests cover:
   - stat formulas and clamps, rank caps, distinct offers, exhausted pools
   - pact rules and inactive cards, reroll, skip and double-pick guards
@@ -155,16 +155,16 @@ The following was run and checked on 2026-11-30:
   - Fire Bloater detonation, which hurts neighbours once, has a fuse on death and uses a hazard origin
   - Slagborn armour break, push immunity and slam
   - full headless autoplay runs
-- Autoplay bot runs on seed `AUTOPLAY-1` (simulated time):
+- Autoplay bot runs on seed `AUTOPLAY-1` (simulated time, no pact, no assist):
 
-  | Path | With assist | Without assist |
-  |---|---|---|
-  | No pact | Extracts, 8.1 min | Extracts, 8.1 min |
-  | Coil Pact | Extracts, 7.1 min | Extracts, 7.1 min |
-  | Arc Pact | Extracts, 10.5 min | Dies at 4.5 min |
+  | Branch | Result | At the reward-2 cache | Peak live |
+  |---|---|---|---|
+  | Slag Fields | Extracts, 7.8 min | 5.5 min, 100 hp | 60 |
+  | Cinder Flats | Extracts, 10.1 min | 7.3 min, 100 hp | 51 |
 
-  The Slag Fields swarm peaks at 59–74 live enemies, 150 spawned.
-- **Full run in the browser.** The production build ran under `vite preview` in headless Chromium with SwiftShader, using `?bot=none&assist=1&turbo=240`. It went deployment draft → Yard → Slag Fields swarm with Bloaters and Slagborn → approach → Cargo Loader → relay shutdown → extraction → results. Results showed EXTRACTED, 8:21, 4/4 encounters and 252 kills, and the Arc Scattergun unlocked. There were zero console errors. Every request went to the local server; Rapier WASM and the Meshopt decoder are bundled.
+  The Cinder Flats peak is kept below the Slag swarm's live cap of 76 on purpose. The unassisted Arc Pact bot still dies on both branches. Rewards 2 and 3 offer the same cards on both branches for the same seed and picks; a test asserts this.
+- **Full run in the browser, Cinder branch.** A full bot run through the Cinder branch in the production build reached EXTRACTED in 9:34, with 4/4 encounters and zero console errors. The artifact bundle (`dist-artifact`) loads in the Flats with no model-load failures; that view, with no enemies, comes to 272 draw calls and 614k triangles.
+- **Full run in the browser, original slice.** The production build ran under `vite preview` in headless Chromium with SwiftShader, using `?bot=none&assist=1&turbo=240`. It went deployment draft → Yard → Slag Fields swarm with Bloaters and Slagborn → approach → Cargo Loader → relay shutdown → extraction → results. Results showed EXTRACTED, 8:21, 4/4 encounters and 252 kills, and the Arc Scattergun unlocked. There were zero console errors. Every request went to the local server; Rapier WASM and the Meshopt decoder are bundled.
 - **Crowd budget.** The walker skins are about 6k triangles and the hound about 8k; they were simplified from 15–21k with no visible loss at eye height. Bloater, Slagborn and Drone are 11–16k.
 
 The following has not been verified here:
@@ -181,4 +181,10 @@ The following has not been verified here:
 3. **Meshy meshes are fused.** Coils, jaws and fans cannot move separately, and emissive detail is baked into the albedo.
 4. **Skinned LODs.** Rigged enemies have a single LOD. If profiling shows a cost, add far-distance rigs.
 5. **`skipTo` objective text.** With `skipTo`, the first frame still shows the deployment objective. This only affects the dev flag.
-6. **Later content, art ready in `assets-src/meshy/later/`.** Furnace Lobber, Rivet Lance, Lumen Splicer and Induction Array; a rigged Lumen Crawler; Cinder Flats and Hydroponic Vaults kits. Also still to do: feats, sidegrades and difficulty modifiers.
+6. **Later content, art ready in `assets-src/meshy/later/`.** Furnace Lobber, Rivet Lance, Lumen Splicer and Induction Array; the Hydroponic Vaults kit. Also still to do: feats, sidegrades and difficulty modifiers.
+7. **Cinder Flats polish.**
+   - The Flats are prop-heavy, at about 614k static triangles in view. Tighten LOD distances or merge clutter if real-GPU profiling shows a cost.
+   - The `fuel_seam_pipe` model lost its burnt stain.
+   - The ash on `rock_ridge` and `wreck_ribs` is beige, against grey ground.
+   - The cliff faces cover 6–8 m of the 12 m cliff walls.
+   - There is no crawler-specific sound yet; it reuses the hound's charge.

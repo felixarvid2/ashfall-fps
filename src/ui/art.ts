@@ -39,9 +39,13 @@ export const SECTOR_INFO: Record<SectorKey, { name: string; img: string }> = {
  */
 export function sectorForObjective(text: string): SectorKey | null {
   const t = text.toLowerCase();
-  if (/relay|uplink/.test(t)) return 'relay';
-  if (/cinder|route 7/.test(t)) return 'cinder';
-  if (/slag/.test(t)) return 'slag';
-  if (/yard|loading/.test(t)) return 'yard';
-  return null;
+  const hits: SectorKey[] = [];
+  if (/relay|uplink/.test(t)) hits.push('relay');
+  if (/cinder|route 7/.test(t)) hits.push('cinder');
+  if (/slag/.test(t)) hits.push('slag');
+  if (/yard|loading/.test(t)) hits.push('yard');
+  // A line that names several sectors (e.g. the fork prompt "north to the Slag Fields or west to
+  // the Cinder Flats") is a choice, not a location: it must not switch the sector card.
+  if (hits.length !== 1) return null;
+  return hits[0]!;
 }

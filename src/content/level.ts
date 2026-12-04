@@ -814,6 +814,12 @@ props.push({ asset: 'meshy.props.catwalk_stairs', pos: V(37.2, 0, -200), yaw: Ma
     dress2('meshy.props.cliff_face', x, CF.zS - 1.7 + (FACE_D * h) / 2, h, null, Math.PI);
   }
 
+  // Keep the player out of the cliff faces' proud ledges: thin invisible strips flush with the cliff boxes.
+  const LEDGE = 1.7;
+  box('cliff_ledge_w', CF.x0 + LEDGE / 2, 3, (CF.zS + CF.zN) / 2, LEDGE, 6, CF.zS - CF.zN, 'invisible', { blocksShots: false });
+  box('cliff_ledge_n', (CF.x0 + CF.x1) / 2, 3, CF.zN + LEDGE / 2, CF.x1 - CF.x0, 6, LEDGE, 'invisible', { blocksShots: false });
+  box('cliff_ledge_s', (CF.x0 + CF.x1) / 2, 3, CF.zS - LEDGE / 2, CF.x1 - CF.x0, 6, LEDGE, 'invisible', { blocksShots: false });
+
   // Half-buried hauler ribs (blocking cover).
   for (const [x, z, yaw] of [[-157, 50, 0.5], [-140, -58, 1.0], [-198, -58, 2.2], [-182, -128, 0.3]] as const)
     if (freeSpot(x, z, 3)) dress2('meshy.props.wreck_ribs', x, z, 4, BOXC(3.4, 1.7, 3.4), yaw, 0);
