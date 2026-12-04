@@ -898,7 +898,7 @@ const radio: LevelDef['radio'] = [
     lines: [{ speaker: 'DISPATCH', text: 'Your carbine will hold. There is a scattergun in the rack by the gate. Take it.' }],
   },
   {
-    pos: V(0, 0, 14),
+    pos: V(0, 0, 3),
     lines: [{ speaker: 'DISPATCH', text: 'Slag Fields ahead. Keep moving between the vents.' }],
   },
   {
