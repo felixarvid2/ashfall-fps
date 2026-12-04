@@ -71,6 +71,14 @@ The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience volu
    - **Fire Bloaters** wind up and explode. The blast also kills the enemies around them, so shoot one inside a pack.
    - A **Slagborn** holds a lane behind armour that breaks after 150 damage. It slams when you get close.
    - A draft follows.
+3b. **The fork: Cinder Flats (alternative to step 3).**
+   - When the yard clears, two gates open:
+     - north to the Slag Fields;
+     - west onto Route 7, out through the refinery wall into the **Cinder Flats**.
+   - Crossing into one branch locks the other for the rest of the run.
+   - The Flats are an ash wasteland with dunes and mesas, wrecks, a crashed freighter, ember pits and ash-storm gusts that drop visibility.
+   - Its signature enemy is the **Lumen Crawler**, a burrowing ambush pack. Each crawler announces itself with an ash plume about a second before it surfaces near you.
+   - Both branches rejoin at the relay approach and give the same draft. A run is 4 encounters either way.
 4. **Relay approach.** A short fight, then a final supply and draft.
 5. **Relay platform.** The Cargo Loader boss has two attacks: a claw sweep and an overhead slam. After each attack its glowing joint is exposed, and it calls in walkers at 66% and 33% health. Hold E at the relay to cut the uplink, then reach extraction.
 6. **Results.** Shows seed, time, encounters cleared, weapons, pact, active cards and kills. You can restart with the same seed or a fresh one.
@@ -102,7 +110,8 @@ These are combined as query parameters, e.g. `/?seed=TEST-1&loadout=coil-cascade
 |---|---|
 | `seed=XXXX` | Fixed run seed |
 | `loadout=coil-cascade` or `arc-backwash` | Debug starting cards: Ion Primer → Coil Covenant → Cascade Bus → Rupture Relay, or Quick-Swap Coupler → Arc Covenant → Ion Fan → Backwash |
-| `skipTo=yard` / `slag` / `relay` | Start at that sector |
+| `skipTo=yard` / `slag` / `cinder` / `approach` / `relay` | Start at that sector |
+| `branch=slag` / `cinder` | Branch the autoplay bot takes |
 | `autostart=1` | Skip the menu |
 | `nolock=1` | Treat pointer lock as granted (automation) |
 | `stress=120` | 120-enemy stress encounter |

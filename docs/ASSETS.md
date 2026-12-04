@@ -1,10 +1,10 @@
 # Shipped asset provenance
 
-Source repo: `felixarvid2/Ashfall` at commit `7c2b0a6612c1009771d298dac04f8aad21a66b3a` (read-only clone). Most files under `public/assets/` were copied from its `public/assets/` byte-for-byte; the copies were spot-checked with `cmp` and are identical. Ashfall's models, textures and audio are unmodified outputs of Ashfall's optimizer (Meshopt-compressed GLB, WebP textures, LOD files built from LOD0 with no embedded images). The exceptions are the Meshy models and textures generated for SLAGWIRE, listed in "Meshy-generated assets (2026-11-30)". The two earlier text-to-3D weapon models in `weapons/` are superseded and no longer referenced. "Role" is the in-game use in SLAGWIRE where the code shows one; otherwise it is the Ashfall role, marked as such.
+Source repo: `felixarvid2/Ashfall` at commit `7c2b0a6612c1009771d298dac04f8aad21a66b3a` (read-only clone). Most files under `public/assets/` were copied from its `public/assets/` byte-for-byte; the copies were spot-checked with `cmp` and are identical. Ashfall's models, textures and audio are unmodified outputs of Ashfall's optimizer (Meshopt-compressed GLB, WebP textures, LOD files built from LOD0 with no embedded images). The exceptions are the Meshy models and textures generated for SLAGWIRE, listed in "Meshy-generated assets (2026-11-30)" and "Cinder Flats (2026-12-04)". The two earlier text-to-3D weapon models in `weapons/` are superseded and no longer referenced. "Role" is the in-game use in SLAGWIRE where the code shows one; otherwise it is the Ashfall role, marked as such.
 
 ## Meshy-generated assets (2026-11-30)
 
-Wave 1 of the Meshy set for SLAGWIRE. Generated on 2026-11-30 through the spend gateway in `scripts/meshy/meshy.mjs`. Paths below are relative to `public/assets/`. Each row is one shipped file group: the base file plus its `_lod1` / `_lod2` files where they exist. The pipeline, ledger and rules are in `assets-src/meshy/README.md`. This section covers all 90 shipped groups and their 190 files under `meshy/`.
+Wave 1 of the Meshy set for SLAGWIRE. Generated on 2026-11-30 through the spend gateway in `scripts/meshy/meshy.mjs`. Paths below are relative to `public/assets/`. Each row is one shipped file group: the base file plus its `_lod1` / `_lod2` files where they exist. The pipeline, ledger and rules are in `assets-src/meshy/README.md`. This section covers the 90 wave-1 shipped groups and their 190 files under `meshy/`. The 2026-12-04 additions are in "Cinder Flats (2026-12-04)" below.
 
 Column notes:
 
@@ -52,6 +52,7 @@ Licence: Meshy outputs are owned according to Meshy's terms for the plan the acc
 | `meshy/enemies/slagborn.glb` | Slagborn (later heavy, holds a lane) | concept: nano-banana-2 text-to-image → mesh: meshy-7.1 remesh 15000 (a-pose) → rig: biped, 2.4 m → animation: 5 actions | concept `01a22b82-e1d2-751d-af60-fd0d71c4536d`; mesh `01a22b83-9b30-7249-a512-c50958b1dab9`; rig-check `01a22b86-0ebe-74c0-b7cf-26a7314c0a58`; rig `01a22b86-94e3-738f-960a-7db3f14d7cd4`; anim `01a22b87-7e1d-701a-83a3-adcc3fc1f913` | 57 | embedded WebP textures, max edge 1024 px (verified); meshopt; no LODs (skinned); skinned: 1 skin(s), 5 clips, no re-pivot |
 | `meshy/enemies/smelter_priest.glb` | Smelter Priest (elite walker) | concept: nano-banana-2 text-to-image → mesh: meshy-7.1 remesh 15000 (a-pose) → rig: biped, 2 m → animation: 6 actions | concept `01a22b87-a57d-7245-abe2-d003750e41e8`; mesh `01a22b88-1199-76d1-b98f-3606bdb4cfe7`; rig-check `01a22b8a-0f78-7099-94a8-c5e7c94f3bc3`; rig `01a22b8a-373d-7609-82bc-462e942e3b9c`; anim `01a22b8a-c20d-727b-82ac-f6823786604b` | 60 | embedded WebP textures, max edge 1024 px (verified); meshopt; no LODs (skinned); skinned: 1 skin(s), 6 clips, no re-pivot Simplified to ~6k tris (hound ~8k) for crowd budget (2026-11-30). |
 | `meshy/enemies/smelter_zealot.glb` | Smelter Zealot biped enemy (pilot; `meshy.enemies.smelter_zealot`) | concept: nano-banana-2 text-to-image → mesh: meshy-7.1 remesh 20000 (a-pose) → rig: biped, 1.75 m → animation: 6 actions | concept `01a22b73-81b2-7488-bc25-b0c4def4b62a`; mesh `01a22b75-1e5c-72df-bf70-b6b6efea7726`; rig-check `01a22b78-c599-71a1-b4cc-38e8e0fa8715`; rig `01a22b78-f492-73fb-8add-38db89e649a7`; anim `01a22b79-b9ae-7798-bb4d-74e315578453` | 60 | embedded WebP textures, max edge 1024 px (verified); meshopt; no LODs (skinned); skinned: 1 skin(s), 6 clips, no re-pivot Simplified to ~6k tris (hound ~8k) for crowd budget (2026-11-30). |
+| `meshy/enemies/lumen_crawler.glb` (no LODs) | Lumen Crawler burrowing ambush enemy (Cinder Flats). Quadruped, built from `lumen_crawler_v2` | concept: nano-banana text-to-image → mesh: meshy-7.1 remesh 15000 → rig-check → rig: quadruped → animation: 5 actions (walk, run, idle, jump, death) | concept `01a22b8f-affc-73c3-90d2-b7bdad20f174`; mesh `01a22b90-149e-751c-a763-446572d92d74`; rig-check `01a22b92-8d1f-74f0-9351-6c288ca87730`; rig `01a22b93-813f-7234-a4c0-9e0c87c5c5c4`; anim `01a22b94-0583-7708-9def-7e5373d09229` | 59 (5 on unused rig attempt `01a22b92-aa9d-755b-bb54-491003df4d37`, first call with the wrong parameter, and then redone) | skinned: 1 skin, 5 clips, no LODs; simplified to about 6k tris with `scripts/meshy/optimize.mjs` (build record; source manifest 15,482 tris; not re-counted for this table) |
 
 
 ### Pickups
@@ -150,8 +151,8 @@ Licence: Meshy outputs are owned according to Meshy's terms for the plan the acc
 
 These files exist in the repo and are not under `public/assets/`, so the build does not ship them. Each one is listed in `assets-src/meshy/manifest-*.json` under `later`.
 
-- **Enemies:** `lumen_crawler` (static only, not rigged; not shipped), `lumen_crawler_v2` (rigged quadruped, 59 credits).
-- **Props:** `ash_dune_rock`, `broken_pylon`, `burnt_hab_module`, `grow_rack`, `infested_planter`, `irrigation_tank`, `lamp_array`, `road_sign_post`, `vault_door`, `wrecked_crawler_truck`. Each is 18 credits except `grow_rack` (21).
+- **Enemies:** `lumen_crawler` (static only, not rigged; not shipped). `lumen_crawler_v2` is shipped now as `meshy/enemies/lumen_crawler.glb` (see "Cinder Flats (2026-12-04)").
+- **Props:** `grow_rack`, `infested_planter`, `irrigation_tank`, `lamp_array`, `vault_door`. Each is 18 credits except `grow_rack` (21). `ash_dune_rock`, `broken_pylon`, `burnt_hab_module`, `road_sign_post` and `wrecked_crawler_truck` are shipped now (see "Cinder Flats (2026-12-04)").
 - **Weapons:** `furnace_lobber`, `induction_array`, `lumen_splicer`, `rivet_lance`. Each is 36 credits.
 - **Pilot alternate:** `weapon_rack_71` (meshy-7.1 mesh of the weapon rack concept, 30 credits). Not shipped; `weapon_rack_t25` is the shipped version.
 - **Art alternate:** `keyart_a` (menu key art A, 6 credits). Not shipped; `keyart_b` is `ui/keyart.webp`.
@@ -196,7 +197,7 @@ Credit cost for these two tasks is not recorded in `PROVENANCE.md`, and neither 
 
 ## Textures
 
-All eight are seamless ground textures from Ashfall `public/assets/textures/ground/` @ 7c2b0a6. The commit's `docs/decisions.md` (2026-10-03) says they were "generated outside Meshy". No generator, prompt or licence is recorded for them in the repo. Ashfall's `scripts/art/catalog.ts` does not list them, and its `docs/credits.md` does not credit them.
+All thirteen are seamless ground textures from Ashfall `public/assets/textures/ground/` @ 7c2b0a6. The commit's `docs/decisions.md` (2026-10-03) says they were "generated outside Meshy". No generator, prompt or licence is recorded for them in the repo. Ashfall's `scripts/art/catalog.ts` does not list them, and its `docs/credits.md` does not credit them.
 
 | Shipped path | Source path / commit or generation task | Creator / generator | Licence | Modifications | Attribution required | Role |
 |---|---|---|---|---|---|---|
@@ -208,14 +209,20 @@ All eight are seamless ground textures from Ashfall `public/assets/textures/grou
 | `textures/ground/military_concrete.webp` | Ashfall `textures/ground/military_concrete.webp` | Not recorded (outside Meshy) | Not recorded (verify) | None | Not recorded (verify) | Ashfall: Cinder Flats patches. SLAGWIRE: `tex.concrete` |
 | `textures/ground/lumen_infested.webp` | Ashfall `textures/ground/lumen_infested.webp` | Not recorded (outside Meshy) | Not recorded (verify) | None | Not recorded (verify) | Ashfall: Lumen-infested ground patches (Cinder Flats). SLAGWIRE: `tex.lumen` |
 | `textures/ground/scorched_ground.webp` | Ashfall `textures/ground/scorched_ground.webp` | Not recorded (outside Meshy) | Not recorded (verify) | None | Not recorded (verify) | Ashfall: scorched earth patches (Cinder Flats). SLAGWIRE: `tex.scorched` |
+| `textures/ground/ash_plain.webp` | Ashfall `textures/ground/ash_plain.webp` (added 2026-12-04) | Not recorded | Not recorded (verify) | None | Not recorded (verify) | Cinder Flats ash base layer. SLAGWIRE: `ashfall.tex.ash_plain` (`src/render/level.ts`, ground `ash`) |
+| `textures/ground/cracked_asphalt.webp` | Ashfall `textures/ground/cracked_asphalt.webp` (added 2026-12-04) | Not recorded | Not recorded (verify) | None | Not recorded (verify) | Cinder Flats cracked colony road. SLAGWIRE: `ashfall.tex.cracked_asphalt` (`src/render/level.ts`, ground `asphalt`) |
+| `textures/ground/dry_silt.webp` | Ashfall `textures/ground/dry_silt.webp` (added 2026-12-04) | Not recorded | Not recorded (verify) | None | Not recorded (verify) | Ashfall: dry silt (dam basin). SLAGWIRE: registered in `src/content/assets.ts`; no other reference found |
+| `textures/ground/rail_track.webp` | Ashfall `textures/ground/rail_track.webp` (added 2026-12-04) | Not recorded | Not recorded (verify) | None | Not recorded (verify) | SLAGWIRE: registered in `src/content/assets.ts`; no other reference found |
+| `textures/ground/scorched_flagstones.webp` | Ashfall `textures/ground/scorched_flagstones.webp` (added 2026-12-04) | Not recorded | Not recorded (verify) | None | Not recorded (verify) | Ashfall: flagstones (Cathedral). SLAGWIRE: registered in `src/content/assets.ts`; no other reference found |
 
-Ashfall ships 25 ground textures. SLAGWIRE ships these eight, and the other Ashfall textures are not shipped.
+Ashfall ships 25 ground textures. SLAGWIRE ships these thirteen (eight from wave 0, five added 2026-12-04), and the other Ashfall textures are not shipped.
 
 ## Audio
 
 | Shipped path | Source path / commit or generation task | Creator / generator | Licence | Modifications | Attribution required | Role |
 |---|---|---|---|---|---|---|
 | `audio/music/refinery_district.ogg` | Ashfall `scripts/audio/build.ts`, `music.refinery_district` = Abstraction "Week 20.1 - Magnetic Tape SCUFFED" | Abstraction (Ben Burnes), Music Loop Bundle | CC0 | Ashfall build: stereo loop, normalised to -16 LUFS, -1.5 dBTP; length untouched | Not required (credit to "Abstraction" appreciated) | Refinery District music (`audio.music.refinery`) |
+| `audio/music/cinder_flats.ogg` | Ashfall `scripts/audio/build.ts`, `music.cinder_flats` = Abstraction "Week 20 - Dust Bowl PARCHED" (Ashfall `docs/credits.md`: Music Loop Bundle) | Abstraction (Ben Burnes), Music Loop Bundle | CC0 | Ashfall build entry sets gain 0.8; no other edits recorded | Not required (credit to "Abstraction" appreciated) | Cinder Flats music (`audio.music.cinder`) |
 
 Ashfall also ships `audio/sfx.mp3`. It is not copied to SLAGWIRE.
 
@@ -230,11 +237,11 @@ The two OFL licence files are shipped alongside the fonts: `public/assets/fonts/
 
 ## Licence notes
 
-**CC0 items.** These need no attribution, but Ashfall credits them anyway. Quaternius `quad_shell.glb` and `eye_drone.glb` (Sci-Fi Essentials Kit, CC0 1.0 per Ashfall `docs/credits.md`). Poly Haven `ammo_box` (CC0). Kenney `amb/industrial` (CC0). Abstraction `refinery_district.ogg` (CC0; credit appreciated, not required). Ashfall keeps the pack licence files in its gitignored `assets-src/third-party/`; they are not in this repo.
+**CC0 items.** These need no attribution, but Ashfall credits them anyway. Quaternius `quad_shell.glb` and `eye_drone.glb` (Sci-Fi Essentials Kit, CC0 1.0 per Ashfall `docs/credits.md`). Poly Haven `ammo_box`, `old_tyre`, `wheel_rim`, `jerrycan` and `moon_rock_a/b/c` (CC0). Kenney `amb/industrial` (CC0). Abstraction `refinery_district.ogg` (CC0; credit appreciated, not required). Ashfall keeps the pack licence files in its gitignored `assets-src/third-party/`; they are not in this repo.
 
-**Meshy-generated items.** These are the 12 environment and prop models, `cargo_loader`, `infected_colonist`, and the two superseded weapons, all from Ashfall or the first SLAGWIRE weapon pass. The wave-1 Meshy set is in its own section above, and the same terms apply to it. Ownership of Meshy outputs depends on the plan the account was on when the tasks ran, under Meshy's terms. Neither the Ashfall nor the SLAGWIRE repo records which plan that was. Meshy's own explanation of commercial use is at https://help.meshy.ai/en/articles/9992001-can-i-use-meshy-assets-commercially-license-copyright-explained. That page was not re-read for this document. `assets-src/weapons/PROVENANCE.md` says to "confirm plan/terms before shipping". That confirmation is still open.
+**Meshy-generated items.** These are the 21 environment and prop models (12 earlier, plus 9 added 2026-12-04: `debris_rock` and eight props), `cargo_loader`, `infected_colonist`, and the two superseded weapons, all from Ashfall or the first SLAGWIRE weapon pass. The wave-1 Meshy set is in its own section above, and the same terms apply to it. Ownership of Meshy outputs depends on the plan the account was on when the tasks ran, under Meshy's terms. Neither the Ashfall nor the SLAGWIRE repo records which plan that was. Meshy's own explanation of commercial use is at https://help.meshy.ai/en/articles/9992001-can-i-use-meshy-assets-commercially-license-copyright-explained. That page was not re-read for this document. `assets-src/weapons/PROVENANCE.md` says to "confirm plan/terms before shipping". That confirmation is still open.
 
-**Ground textures with no recorded licence (verify).** All eight files in `textures/ground/`. Ashfall's `docs/decisions.md` (2026-10-03) says they were generated outside Meshy. The generator, prompt, licence and any credit are not recorded. Either confirm the source and terms before release, or replace them.
+**Ground textures with no recorded licence (verify).** All thirteen files in `textures/ground/`. Ashfall's `docs/decisions.md` (2026-10-03) says they were generated outside Meshy. The generator, prompt, licence and any credit are not recorded. Either confirm the source and terms before release, or replace them.
 
 **OFL fonts.** Rajdhani (Indian Type Foundry) and Share Tech Mono (Carrois Type Design) are under SIL OFL 1.1. The licence files are shipped as `public/assets/fonts/OFL-Rajdhani.txt` and `public/assets/fonts/OFL-ShareTechMono.txt`. Keep these with the font files.
 
@@ -244,5 +251,5 @@ The two OFL licence files are shipped alongside the fonts: `public/assets/fonts/
 - **Pickups.** Four Meshy pickup models ship: `meshy/pickups/coil_cell`, `arc_charge`, `health_kit` and `salvage`. No other pickup model or sprite is shipped.
 - **Sign boards.** No sign-board files are shipped. They are code-generated.
 - **FX.** No particle or effect sprite is shipped in this set. Effects are code-generated.
-- **Sound effects.** All weapon, enemy, player, UI and pickup sounds are synthesized at runtime with the Web Audio API (`src/audio/`). Only the industrial ambience and the refinery music track are sample files.
-- **Ambience and refinery music.** Both are sample-based, as described above.
+- **Sound effects.** All weapon, enemy, player, UI and pickup sounds are synthesized at runtime with the Web Audio API (`src/audio/`). Only the industrial ambience and the refinery and Cinder Flats music tracks are sample files.
+- **Ambience and music.** The ambience, refinery and Cinder Flats music are sample-based, as described above.
