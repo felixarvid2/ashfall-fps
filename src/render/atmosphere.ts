@@ -1,0 +1,248 @@
+import * as THREE from 'three';
+import type { AtmosphereZone } from '../content/levelTypes';
+import { ParticleSystem } from './particles';
+import { makeGlowTexture } from './textures';
+import { makeSkyMaterial } from './shaders';
+
+/** Everything an atmosphere zone can change. Colours are linear THREE.Colors; intensities are absolute for this renderer. */
+interface Look {
+  fog: THREE.Color;
+  fogD: number;
+  amb: THREE.Color;
+  ambI: number;
+  sun: THREE.Color;
+  sunI: number;
+  top: THREE.Color;
+  hor: THREE.Color;
+  pCol: THREE.Color;
+  pDen: number;
+}
+const newLook = (): Look => ({ fog: new THREE.Color(), fogD: 0, amb: new THREE.Color(), ambI: 0, sun: new THREE.Color(), sunI: 0, top: new THREE.Color(), hor: new THREE.Color(), pCol: new THREE.Color(), pDen: 1 });
+const lerpLook = (a: Look, z: AtmosphereZone, w: number, tmp: THREE.Color): void => {
+  a.fog.lerp(tmp.setHex(z.fogColor), w);
+  a.fogD += (z.fogDensity - a.fogD) * w;
+  a.amb.lerp(tmp.setHex(z.ambientColor), w);
+  a.ambI += (z.ambientIntensity - a.ambI) * w;
+  a.sun.lerp(tmp.setHex(z.sunColor), w);
+  a.sunI += (z.sunIntensity - a.sunI) * w;
+  a.top.lerp(tmp.setHex(z.skyTop), w);
+  a.hor.lerp(tmp.setHex(z.skyHorizon), w);
+  a.pCol.lerp(tmp.setHex(z.particleColor), w);
+  a.pDen += (z.particleDensity - a.pDen) * w;
+};
+const smooth01 = (x: number): number => {
+  const t = Math.min(1, Math.max(0, x));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * Suggested Cinder Flats zone look (for level authors). Source: Ashfall src/data/zones/cinderFlats.ts
+ * (fog #16161a / 0.022, ambient #5a6170, moon #8fa3c0), lifted so the cold ash haze reads against the
+ * refinery's warm smoke; ambient/sun intensities are absolute (hemisphere / directional light).
+ */
+export const CINDER_LOOK = {
+  fogColor: 0x343842,
+  fogDensity: 0.0125,
+  ambientColor: 0x7d8799,
+  ambientIntensity: 2.2,
+  sunColor: 0xa9b8d2,
+  sunIntensity: 2.0,
+  skyTop: 0x10131c,
+  skyHorizon: 0x5b6070,
+  particleColor: 0xb8bfcc,
+  particleDensity: 1.5,
+} as const;
+
+/** Fog, lights, sky dome, ash/ember drift; blends toward LevelDef atmosphere zones. */
+
+export class Atmosphere {
+  readonly sky: THREE.Mesh;
+  readonly skyMat: THREE.ShaderMaterial;
+  readonly sun: THREE.DirectionalLight;
+  readonly hemi: THREE.HemisphereLight;
+  readonly ambient: ParticleSystem;
+  private spawnAcc = 0;
+  private ashTex = makeGlowTexture('rgba(255,255,255,0.9)', 'rgba(255,255,255,0.35)');
+  private sunDir = new THREE.Vector3(-0.45, 0.78, 0.42).normalize();
+  private tmp = new THREE.Vector3();
+  private snap = new THREE.Matrix4();
+  private snapInv = new THREE.Matrix4();
+  private fog: THREE.FogExp2;
+  private bg: THREE.Color;
+  private base = newLook();
+  private cur = newLook();
+  private tmpC = new THREE.Color();
+  private zones: AtmosphereZone[] = [];
+  private weights: number[] = [];
+  private snapNext = true;
+  private lastFocus = new THREE.Vector3();
+  private stormS = 0;
+  /** Smoothed zone influence 0..1 (max over zones), exposed for other systems. */
+  zoneMix = 0;
+
+  constructor(scene: THREE.Scene) {
+    this.bg = new THREE.Color(0x1c1410);
+    scene.background = this.bg;
+    this.fog = new THREE.FogExp2(0x1c1410, 0.0185);
+    scene.fog = this.fog;
+
+    this.skyMat = makeSkyMaterial();
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(450, 24, 16), this.skyMat);
+    this.sky.renderOrder = -10;
+    this.sky.frustumCulled = false;
+    scene.add(this.sky);
+
+    this.hemi = new THREE.HemisphereLight(0x8a6a58, 0x3a2012, 1.7);
+    scene.add(this.hemi);
+
+    this.sun = new THREE.DirectionalLight(0xd09a72, 2.8);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1536, 1536);
+    const c = this.sun.shadow.camera;
+    c.left = c.bottom = -26;
+    c.right = c.top = 26;
+    c.near = 1;
+    c.far = 140;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.05;
+    scene.add(this.sun, this.sun.target);
+
+    this.base.fog.set(0x1c1410);
+    this.base.fogD = 0.0185;
+    this.base.amb.set(0x8a6a58);
+    this.base.ambI = 1.7;
+    this.base.sun.set(0xd09a72);
+    this.base.sunI = 2.8;
+    this.base.top.set(0x000000);
+    this.base.hor.set(0x000000);
+    this.base.pCol.setRGB(0.846, 0.769, 0.708);
+    this.base.pDen = 1;
+
+    this.ambient = new ParticleSystem(900, this.ashTex, { additive: true, drag: 0, smooth: true });
+    scene.add(this.ambient.points);
+  }
+
+  /** Install the level's atmosphere zones (call on level build); the next update snaps to the camera's zone. */
+  setZones(zones: AtmosphereZone[] | undefined): void {
+    this.zones = zones ?? [];
+    this.weights = this.zones.map(() => 0);
+    this.snapNext = true;
+    this.stormS = 0;
+  }
+
+  /** Metres from the zone AABB (0 inside) mapped to a 0..1 smooth weight over `blend`. */
+  private target(z: AtmosphereZone, p: THREE.Vector3): number {
+    const dx = Math.max(z.min.x - p.x, 0, p.x - z.max.x);
+    const dy = Math.max(z.min.y - p.y, 0, p.y - z.max.y);
+    const dz = Math.max(z.min.z - p.z, 0, p.z - z.max.z);
+    const d = Math.hypot(dx, dy, dz);
+    if (d <= 0) return 1;
+    return z.blend > 0 ? smooth01(1 - d / z.blend) : 0;
+  }
+
+  private tmpTop = new THREE.Color();
+  private tmpHor = new THREE.Color();
+  private groundBase = new THREE.Color(0x3a2012);
+  private stormDust = new THREE.Color(0x5a4a38);
+
+  /** `storm` 0..1: ash-storm gust intensity from the sim (absent = 0). */
+  update(dt: number, time: number, focus: THREE.Vector3, pixelScale: number, storm = 0): void {
+    // --- zone blend (smoothed over time, snapped on level build / teleport)
+    const c = this.cur;
+    c.fog.copy(this.base.fog); c.fogD = this.base.fogD;
+    c.amb.copy(this.base.amb); c.ambI = this.base.ambI;
+    c.sun.copy(this.base.sun); c.sunI = this.base.sunI;
+    c.pCol.copy(this.base.pCol); c.pDen = this.base.pDen;
+    let zoneMix = 0;
+    if (this.zones.length) {
+      const snap = this.snapNext || focus.distanceToSquared(this.lastFocus) > 30 * 30;
+      this.snapNext = false;
+      const k = snap ? 1 : 1 - Math.exp(-dt * 2.6);
+      let sumW = 0;
+      this.tmpTop.setRGB(0, 0, 0);
+      this.tmpHor.setRGB(0, 0, 0);
+      for (let i = 0; i < this.zones.length; i++) {
+        const z = this.zones[i];
+        this.weights[i] += (this.target(z, focus) - this.weights[i]) * k;
+        const w = this.weights[i];
+        if (w < 0.0005) continue;
+        lerpLook(c, z, w, this.tmpC);
+        this.tmpTop.add(this.tmpC.setHex(z.skyTop).multiplyScalar(w));
+        this.tmpHor.add(this.tmpC.setHex(z.skyHorizon).multiplyScalar(w));
+        sumW += w;
+        zoneMix = Math.max(zoneMix, w);
+      }
+      if (sumW > 0) {
+        this.skyMat.uniforms.uZTop.value.copy(this.tmpTop).multiplyScalar(1 / sumW);
+        this.skyMat.uniforms.uZHorizon.value.copy(this.tmpHor).multiplyScalar(1 / sumW);
+      }
+    }
+    this.lastFocus.copy(focus);
+    this.zoneMix = zoneMix;
+    this.skyMat.uniforms.uZone.value = zoneMix;
+
+    // --- storm gusts: thicker, dustier fog, dimmer light; no extra passes
+    this.stormS += (Math.min(1, Math.max(0, storm)) - this.stormS) * (1 - Math.exp(-dt * 1.3));
+    const st = this.stormS < 0.003 ? 0 : this.stormS;
+    this.skyMat.uniforms.uStorm.value = st;
+    if (st > 0) {
+      c.fog.lerp(this.stormDust, st * 0.65);
+      c.fogD += st * 0.03;
+      c.sunI *= 1 - 0.4 * st;
+      c.ambI *= 1 - 0.12 * st;
+    }
+    this.fog.color.copy(c.fog);
+    this.fog.density = c.fogD;
+    this.bg.copy(c.fog);
+    this.hemi.color.copy(c.amb);
+    this.hemi.groundColor.copy(this.groundBase).lerp(this.tmpC.copy(c.amb).multiplyScalar(0.4), zoneMix);
+    this.hemi.intensity = c.ambI;
+    this.sun.color.copy(c.sun);
+    this.sun.intensity = c.sunI;
+
+    this.skyMat.uniforms.uTime.value = time;
+    this.sky.position.copy(focus);
+
+    // sun follows the player, snapped to shadow texels to avoid shimmer
+    const size = 52 / this.sun.shadow.mapSize.x;
+    this.snap.lookAt(this.sunDir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+    this.snapInv.copy(this.snap).invert();
+    this.tmp.copy(focus).applyMatrix4(this.snapInv);
+    this.tmp.x = Math.round(this.tmp.x / size) * size;
+    this.tmp.y = Math.round(this.tmp.y / size) * size;
+    this.tmp.applyMatrix4(this.snap);
+    this.sun.target.position.copy(this.tmp);
+    this.sun.position.copy(this.tmp).addScaledVector(this.sunDir, 70);
+    this.sun.target.updateMatrixWorld();
+
+    // drifting ash + embers: tinted/denser in the zone, driven sideways by storm gusts
+    this.ambient.setScale(pixelScale);
+    const density = c.pDen * (1 + 2.2 * st);
+    this.spawnAcc += dt * 55 * density;
+    const emberFrac = 0.3 * (1 - 0.65 * zoneMix) * (1 - 0.7 * st);
+    const gust = 0.6 + 0.4 * Math.sin(time * 0.7) * Math.sin(time * 0.31 + 1);
+    const wa = 0.6 + 0.25 * Math.sin(time * 0.13);
+    const wind = st * (9 + 8 * gust) + zoneMix * 0.8;
+    const wx = Math.cos(wa) * wind, wz = Math.sin(wa) * wind;
+    const lifeK = 1 - 0.55 * st;
+    const ar = c.pCol.r * 0.65, ag = c.pCol.g * 0.65, ab = c.pCol.b * 0.65;
+    let guard = 0;
+    while (this.spawnAcc >= 1 && guard++ < 400) {
+      this.spawnAcc -= 1;
+      const r = 16;
+      const x = focus.x + (Math.random() - 0.5) * 2 * r - wx * 0.9 * lifeK;
+      const z = focus.z + (Math.random() - 0.5) * 2 * r - wz * 0.9 * lifeK;
+      const y = focus.y + Math.random() * 9 - 1;
+      if (Math.random() < emberFrac) {
+        // ember: rises and flickers
+        this.ambient.emit(x, y, z, (Math.random() - 0.5) * 0.7 + wx * 0.5, 0.35 + Math.random() * 0.7, (Math.random() - 0.5) * 0.7 + wz * 0.5, (5 + Math.random() * 4) * lifeK, 1, 0.38 + Math.random() * 0.2, 0.08, 0.9, 0.05, 0.035);
+      } else {
+        // ash: slow fall, streaking sideways in gusts
+        const v = 0.8 + Math.random() * 0.4;
+        this.ambient.emit(x, y, z, (Math.random() - 0.5) * 0.5 + wx * v, (-0.25 - Math.random() * 0.25) * (1 - 0.7 * st), (Math.random() - 0.5) * 0.5 + wz * v, (6 + Math.random() * 5) * lifeK, ar, ag, ab, 0.4, 0.06 + 0.02 * st, 0.06);
+      }
+    }
+    if (this.spawnAcc > 4) this.spawnAcc = 4;
+    this.ambient.update(dt);
+  }
+}

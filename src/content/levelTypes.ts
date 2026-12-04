@@ -18,6 +18,8 @@ export type SurfaceMat =
   | 'rust'
   | 'hazard' // yellow/black stripes
   | 'conveyor'
+  | 'ash' // Cinder Flats ash plain (ash_plain.webp)
+  | 'asphalt' // cracked colony road (cracked_asphalt.webp)
   | 'invisible'; // boundary walls: collide, not rendered
 
 export interface BoxDef {
@@ -31,8 +33,13 @@ export interface BoxDef {
   blocksShots?: boolean;
   /** When set, the box is a gate removed after that arena is cleared. */
   gateOpensAfter?: string;
-  /** Gate that closes behind the player when the arena's trigger fires. */
+  /** Gate that closes behind the player when the arena's trigger fires (reopens when it clears). */
   gateClosesOn?: string;
+  /**
+   * Branch lock: the gate closes PERMANENTLY when any of these arenas' triggers fire
+   * (e.g. the Slag Fields exit locks once the player commits to Cinder Flats). Overrides opensAfter.
+   */
+  gateLocksOn?: string[];
 }
 
 export type ColliderProxy =
@@ -87,7 +94,7 @@ export interface PickupDef {
 
 export interface HazardDef {
   id: string;
-  kind: 'vent';
+  kind: 'vent' | 'ember_pit';
   pos: Vec3;
   radius: number;
   /** Cycle: idle → warn (visible/audible) → active (damage) → idle. */
@@ -126,4 +133,33 @@ export interface LevelDef {
   killY: number;
   /** Soft outer limits of the playable space (also invisible walls in boxes). */
   bounds: { min: Vec3; max: Vec3 };
+  /**
+   * Atmosphere zones: the renderer blends fog/ambient/sky toward the zone the camera is in
+   * (first match wins; outside every zone the renderer's default refinery look applies).
+   */
+  zones?: AtmosphereZone[];
+  /**
+   * Branch groups: arenas that are mutually exclusive alternatives. Committing to one (its trigger
+   * fires) locks the others; reward/encounter totals count one arena per group.
+   */
+  branches?: { id: string; arenas: string[] }[];
+}
+
+export interface AtmosphereZone {
+  id: string;
+  min: Vec3;
+  max: Vec3;
+  /** Metres over which the look blends in at the zone edge. */
+  blend: number;
+  fogColor: number;
+  fogDensity: number;
+  ambientColor: number;
+  ambientIntensity: number;
+  sunColor: number;
+  sunIntensity: number;
+  skyTop: number;
+  skyHorizon: number;
+  /** Ash/ember particle tint and density multiplier (1 = default). */
+  particleColor: number;
+  particleDensity: number;
 }

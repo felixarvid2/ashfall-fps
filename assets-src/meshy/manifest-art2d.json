@@ -1,0 +1,302 @@
+[
+  {
+    "id": "meshy.cards.alloy_windings",
+    "file": "meshy/cards/alloy_windings.webp",
+    "role": "Card illustration: Alloy Windings",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: copper coil windings wrapped tightly around a heavy weapon barrel, glowing copper and orange wire turns. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b80-10fb-726e-9130-f712b708c84e",
+    "credits": 6,
+    "asset": "card_alloy_windings"
+  },
+  {
+    "id": "meshy.cards.quick_swap_coupler",
+    "file": "meshy/cards/quick_swap_coupler.webp",
+    "role": "Card illustration: Quick-Swap Coupler",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a mechanical quick-release coupler clamp, heavy steel jaws locking onto a weapon receiver with a spring-loaded lever. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b80-13ff-70aa-8dfe-db94f70fa898",
+    "credits": 6,
+    "asset": "card_quick_swap_coupler"
+  },
+  {
+    "id": "meshy.cards.extended_cells",
+    "file": "meshy/cards/extended_cells.webp",
+    "role": "Card illustration: Extended Cells",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: an elongated energy cell magazine, a long segmented battery canister with glowing orange energy cells visible in a row. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b80-162c-73df-81e3-2641f4fa193c",
+    "credits": 6,
+    "asset": "card_extended_cells"
+  },
+  {
+    "id": "meshy.cards.salvage_funnel",
+    "file": "meshy/cards/salvage_funnel.webp",
+    "role": "Card illustration: Salvage Funnel",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: scrap metal shards and bolts swirling down a rusted metal funnel into an ammo hopper. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b81-01e4-7461-9a39-1588a6982b85",
+    "credits": 6,
+    "asset": "card_salvage_funnel"
+  },
+  {
+    "id": "meshy.cards.reactive_liner",
+    "file": "meshy/cards/reactive_liner.webp",
+    "role": "Card illustration: Reactive Liner",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a heavy armored chest liner plate, rust-brown ceramic armor with a glowing orange seam of reactive energy pulsing through it. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b81-0431-7419-842f-e2f1d6174e1a",
+    "credits": 6,
+    "asset": "card_reactive_liner"
+  },
+  {
+    "id": "meshy.cards.step_assist",
+    "file": "meshy/cards/step_assist.webp",
+    "role": "Card illustration: Step Assist",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a mechanical boot servo with exposed pistons and a small thruster nozzle emitting orange flame. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b81-06ba-72ef-bcf6-afa4bb0a78e6",
+    "credits": 6,
+    "asset": "card_step_assist"
+  },
+  {
+    "id": "meshy.cards.hot_cycle",
+    "file": "meshy/cards/hot_cycle.webp",
+    "role": "Card illustration: Hot Cycle",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: an overheating red-hot firing chamber, a glowing molten red weapon barrel with heat shimmer and cracks of light. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b81-acdf-7182-9dda-6c8986d54fd8",
+    "credits": 6,
+    "asset": "card_hot_cycle"
+  },
+  {
+    "id": "meshy.cards.chargeback",
+    "file": "meshy/cards/chargeback.webp",
+    "role": "Card illustration: Chargeback",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: an energy bolt curling in a loop back into a cylindrical ammo cell, a glowing orange arc of energy returning into the cell. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b81-af77-7692-9c72-4ac819357bc4",
+    "credits": 6,
+    "asset": "card_chargeback"
+  },
+  {
+    "id": "meshy.cards.ion_primer",
+    "file": "meshy/cards/ion_primer.webp",
+    "role": "Card illustration: Ion Primer",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: cyan ionization crackle of electric sparks arcing around a dark humanoid target silhouette. Scorched gunmetal, rust, cyan electric glow. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b81-b20c-73a2-ab65-185f4d5c238f",
+    "credits": 6,
+    "asset": "card_ion_primer"
+  },
+  {
+    "id": "meshy.cards.breaker_fuse",
+    "file": "meshy/cards/breaker_fuse.webp",
+    "role": "Card illustration: Breaker Fuse",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a cylindrical fuse bursting apart in a ring of white-orange light, a shockwave ring expanding outward from it. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b82-167a-70f2-a776-87e19ac0249b",
+    "credits": 6,
+    "asset": "card_breaker_fuse"
+  },
+  {
+    "id": "meshy.cards.coil_covenant_rejected",
+    "file": null,
+    "role": "REJECTED: seal sigil read as a grinning face; replaced by card_coil_covenant_r2",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a solemn oath motif, a gauntleted hand resting on a Coil Carbine rifle with copper coil windings, a molten orange wax seal glowing on the stock. Reverent mood. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b82-18ec-73a9-b879-d1f326782f9d",
+    "credits": 6,
+    "asset": "card_coil_covenant"
+  },
+  {
+    "id": "meshy.cards.arc_covenant",
+    "file": "meshy/cards/arc_covenant.webp",
+    "role": "Card illustration: Arc Covenant",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a solemn oath motif, a gauntleted hand resting on an Arc Scattergun shotgun with blue arc emitters, a molten orange wax seal glowing on the stock. Reverent mood. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b82-1b94-71e5-a904-1c1356efeca0",
+    "credits": 6,
+    "asset": "card_arc_covenant"
+  },
+  {
+    "id": "meshy.cards.cascade_bus",
+    "file": "meshy/cards/cascade_bus.webp",
+    "role": "Card illustration: Cascade Bus",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: an electric arc of blue-white lightning jumping in a chain between three dark humanoid silhouettes standing in a row. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b82-a36e-7331-9730-be19b8be49c1",
+    "credits": 6,
+    "asset": "card_cascade_bus"
+  },
+  {
+    "id": "meshy.cards.mass_driver",
+    "file": "meshy/cards/mass_driver.webp",
+    "role": "Card illustration: Mass Driver",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a glowing heavy slug punching through two stacked steel armor plates, sparks and smoke bursting from the impact, a bright projectile trail. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b82-a5c0-7357-af45-5be6e34cb30b",
+    "credits": 6,
+    "asset": "card_mass_driver"
+  },
+  {
+    "id": "meshy.cards.ground_loop",
+    "file": "meshy/cards/ground_loop.webp",
+    "role": "Card illustration: Ground Loop",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a running mechanical boot kicking up sparks, with a loop of glowing energy cells flowing into an open ammo magazine. Motion blur, dynamic. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b82-a817-7072-9f1c-256c7464f3a3",
+    "credits": 6,
+    "asset": "card_ground_loop"
+  },
+  {
+    "id": "meshy.cards.rupture_relay",
+    "file": "meshy/cards/rupture_relay.webp",
+    "role": "Card illustration: Rupture Relay (Legendary)",
+    "prompt": "Painterly graphic sci-fi icon art, dramatic legendary composition, low angle, a large glowing crystal being ruptured by a chain of cyan and orange arcs leaping outward, the crystal shattering into bright shards. Dark smoky industrial background with strong orange rim light and sickly green Lumen accents. Scorched gunmetal, rust. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b83-3dd5-723e-85c3-905f962bfdc9",
+    "credits": 6,
+    "asset": "card_rupture_relay"
+  },
+  {
+    "id": "meshy.cards.repulsion_chamber",
+    "file": "meshy/cards/repulsion_chamber.webp",
+    "role": "Card illustration: Repulsion Chamber",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a pale blue shockwave ring blasting outward from a central emitter, pushing dark humanoid silhouettes backward with dust flying. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b83-404f-77e1-8127-882ebb29c8a3",
+    "credits": 6,
+    "asset": "card_repulsion_chamber"
+  },
+  {
+    "id": "meshy.cards.ion_fan",
+    "file": "meshy/cards/ion_fan.webp",
+    "role": "Card illustration: Ion Fan",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a fan of glowing blue energy pellets spreading out in a wide arc from a central rusted emitter barrel. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b83-428b-7069-bc88-1a5051eea20b",
+    "credits": 6,
+    "asset": "card_ion_fan"
+  },
+  {
+    "id": "meshy.cards.cold_chamber",
+    "file": "meshy/cards/cold_chamber.webp",
+    "role": "Card illustration: Cold Chamber (Legendary)",
+    "prompt": "Painterly graphic sci-fi icon art, dramatic legendary composition, a frosted heavy slug seated in an open dark breech, rime frost and ice crystals on the slug, cold pale blue light rim-lit against the orange industrial glow. Dark smoky background, sickly green Lumen accent. Scorched gunmetal, rust. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b83-ebb0-7722-8070-2c7b7d3c179e",
+    "credits": 6,
+    "asset": "card_cold_chamber"
+  },
+  {
+    "id": "meshy.cards.backwash",
+    "file": "meshy/cards/backwash.webp",
+    "role": "Card illustration: Backwash",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a translucent cone of pale shockwave rippling outward from a rusted muzzle, debris and dust flying in the cone. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b83-ef26-711f-9ecc-faa0b16d166d",
+    "credits": 6,
+    "asset": "card_backwash"
+  },
+  {
+    "id": "meshy.ui.keyart_alt",
+    "file": null,
+    "role": "Alternative key art, not shipped (B chosen: clearer Pillar, crane and operator, left third darker)",
+    "prompt": "Cinematic painterly sci-fi key art of a night refinery district. A massive smokestack called The Pillar pours a column of fire into black ash smoke, a giant crane silhouette looms over slag fields, orange smelter light against black smoke, sickly green Lumen glow in the clouds. In the foreground a lone recovery-team operator seen from behind holding a weapon, small in frame, right of center. The left third of the image is darker and emptier for a title overlay. Heat, rust, scorched gunmetal. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b83-f1f9-70b0-a4c4-54093f8afc70",
+    "credits": 6,
+    "asset": "keyart_a"
+  },
+  {
+    "id": "meshy.ui.keyart",
+    "file": "meshy/ui/keyart.webp",
+    "role": "Menu key art B, chosen: 16:9, upscaled 1376 to 1920 px",
+    "prompt": "Cinematic painterly sci-fi key art, night over a refinery district. The Pillar, a huge smokestack, pours fire upward into a churning black ash sky, a giant crane silhouette stands in the middle distance over the slag fields, burning smelter windows glow orange, sickly green Lumen glow bleeding through the clouds. Foreground: a lone recovery-team operator in heavy armor seen from behind, holding a rifle, standing on a metal walkway at the right. The left third of the frame is dark, smoky and empty for a title overlay. Rust, scorched gunmetal, heat haze. No text, no letters, no numbers, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b84-5fde-77dc-9615-7ae7854bf09c",
+    "credits": 6,
+    "asset": "keyart_b"
+  },
+  {
+    "id": "meshy.textures.hazard_floor",
+    "file": "meshy/textures/hazard_floor.webp",
+    "role": "Ground texture: worn yellow-black hazard-stripe steel floor plate, 1024 px. Accepted; 2x2 tile check passes.",
+    "prompt": "seamless tileable texture, top-down orthographic, even lighting, no perspective, no shadows. Worn yellow and black hazard-stripe steel floor plate, scuffed, oil-stained, grime packed into the seams. No text, no letters, no numbers, no logos.",
+    "model": "nano-banana",
+    "task": "01a22b84-6280-729f-a4dd-47710dfee604",
+    "credits": 3,
+    "asset": "tex_hazard_floor"
+  },
+  {
+    "id": "meshy.art2d.tex_rusted_plate",
+    "file": null,
+    "role": "REJECTED: raw rusted plate sits on a grey margin (raw source for rusted_plate crop, see tex_rusted_plate_r2 entry)",
+    "prompt": "seamless tileable texture, top-down orthographic, even lighting, no perspective, no shadows. Rusted riveted steel plate, orange-brown rust bloom, rivets in a regular grid, dirt and grime. No text, no letters, no numbers, no logos.",
+    "model": "nano-banana",
+    "task": "01a22b84-64c2-7631-8ba2-910f999f0b47",
+    "credits": 3,
+    "asset": "tex_rusted_plate"
+  },
+  {
+    "id": "meshy.textures.rusted_plate",
+    "file": "meshy/textures/rusted_plate.webp",
+    "role": "Ground texture: rusted riveted steel plate, 1024 px. Shipped as a crop of the re-roll interior (raw image had a grey margin, not edge-to-edge). 2x2 check passes.",
+    "prompt": "seamless tileable texture filling the entire square edge to edge, top-down orthographic, even lighting, no perspective, no shadows, no border, no background margin. Rusted riveted steel plate surface, orange-brown rust bloom, rivets in a regular repeating grid, dirt and grime. No text, no letters, no numbers, no logos.",
+    "model": "nano-banana",
+    "task": "01a22b84-da7c-7270-a69c-eafa722c632f",
+    "credits": 3,
+    "asset": "tex_rusted_plate_r2"
+  },
+  {
+    "id": "meshy.textures.conveyor_rubber",
+    "file": "meshy/textures/conveyor_rubber.webp",
+    "role": "Ground texture: conveyor belt rubber with grime, 1024 px. Accepted; 2x2 tile check passes.",
+    "prompt": "seamless tileable texture filling the entire square edge to edge, top-down orthographic, even lighting, no perspective, no shadows, no border. Conveyor belt rubber surface, ridged black rubber, grime, dust and oil streaks. No text, no letters, no numbers, no logos.",
+    "model": "nano-banana",
+    "task": "01a22b84-dd13-7699-b33e-7b294e54d60b",
+    "credits": 3,
+    "asset": "tex_conveyor_rubber"
+  },
+  {
+    "id": "meshy.textures.oil_concrete",
+    "file": "meshy/textures/oil_concrete.webp",
+    "role": "Ground texture: oil-stained concrete, 1024 px. Raw seam showed a visible edge; shipped version has a 96 px cross-fade on both axes (2x2 check passes).",
+    "prompt": "seamless tileable texture filling the entire square edge to edge, top-down orthographic, even lighting, no perspective, no shadows, no border. Oil-stained concrete, dark oil patches, hairline cracks, pale grime. No text, no letters, no numbers, no logos.",
+    "model": "nano-banana",
+    "task": "01a22b84-df8c-72b9-a12d-05cd6f42052a",
+    "credits": 3,
+    "asset": "tex_oil_concrete"
+  },
+  {
+    "id": "meshy.art2d.tex_steel_grating",
+    "file": null,
+    "role": "REJECTED as raw: framed grate on grey margin (raw source for steel_grating crop)",
+    "prompt": "seamless tileable texture filling the entire square edge to edge, top-down orthographic, even lighting, no perspective, no shadows, no border. Steel grating, square mesh of dark steel bars over a deep black void, bars worn and grimy. No text, no letters, no numbers, no logos.",
+    "model": "nano-banana",
+    "task": "01a22b85-4b9d-7484-8e88-de305bd9fa76",
+    "credits": 3,
+    "asset": "tex_steel_grating"
+  },
+  {
+    "id": "meshy.textures.steel_grating",
+    "file": "meshy/textures/steel_grating.webp",
+    "role": "Ground texture: steel grating over darkness, 1024 px. Shipped as a crop of the first attempt (black void); the re-roll had a grey margin. 2x2 check passes.",
+    "prompt": "seamless tileable repeating pattern filling the entire square edge to edge with no border and no frame and no background, top-down orthographic, even lighting, no perspective, no shadows. Repeating steel grating mesh of dark grimy steel bars forming square holes, the pattern continues past every edge. No text, no letters, no numbers, no logos.",
+    "model": "nano-banana",
+    "task": "01a22b85-9f97-723a-bde3-7253a1539b2a",
+    "credits": 3,
+    "asset": "tex_steel_grating_r2"
+  },
+  {
+    "id": "meshy.cards.coil_covenant",
+    "file": "meshy/cards/coil_covenant.webp",
+    "role": "Card illustration: Coil Covenant",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a solemn oath motif, a gauntleted hand resting on a Coil Carbine rifle with copper coil windings, and on the rifle stock a plain molten orange wax seal with a smooth blank surface, no symbols, no marks, no figures. Reverent mood. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No text, no letters, no numbers, no symbols, no faces, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a22b87-d283-7736-be48-034fadea75da",
+    "credits": 6,
+    "asset": "card_coil_covenant_r2"
+  }
+]

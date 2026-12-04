@@ -1,0 +1,770 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { BoxDef, HazardDef, LevelDef, PropDef, SurfaceMat } from '../content/levelTypes';
+import type { RenderFrame } from './types';
+import type { AssetLibrary } from './assets';
+import type { Fx } from './fx';
+import { columnGeometry, makeBeamMaterial, makeEmberPitMaterial, makeFlameMaterial } from './shaders';
+import { makeGlowTexture, makeHazardTexture, makeSignTexture } from './textures';
+
+interface SurfDef {
+  tex?: string;
+  tile: number;
+  color: number;
+  rough: number;
+  metal: number;
+  emissive?: boolean;
+  /** Texture id used while `tex` is not loaded (files not shipped yet). */
+  fallback?: string;
+}
+const SURF: Record<Exclude<SurfaceMat, 'invisible'>, SurfDef> = {
+  slag: { tex: 'tex.slag', tile: 6, color: 0xd8c8c0, rough: 0.95, metal: 0 },
+  cooling_slag: { tex: 'tex.cooling_slag', tile: 6, color: 0xffffff, rough: 0.9, metal: 0.05, emissive: true },
+  grit: { tex: 'tex.grit', tile: 5, color: 0xd8c0b0, rough: 1, metal: 0 },
+  concrete: { tex: 'tex.concrete', tile: 3, color: 0xcfc4bc, rough: 0.95, metal: 0 },
+  metal: { tex: 'tex.steel_plating', tile: 2.5, color: 0xf0e8e0, rough: 0.65, metal: 0.18 },
+  rust: { tex: 'tex.steel_plating', tile: 2, color: 0xc09878, rough: 0.8, metal: 0.12 },
+  hazard: { tile: 3, color: 0xffffff, rough: 0.85, metal: 0.05 },
+  conveyor: { tex: 'tex.steel_grating', tile: 2, color: 0xc8c2bc, rough: 0.6, metal: 0.3 },
+  // Cinder Flats (Ashfall ground textures; fall back to the refinery's until the files ship)
+  ash: { tex: 'ashfall.tex.ash_plain', fallback: 'tex.scorched', tile: 10, color: 0xb4b6bc, rough: 1, metal: 0 },
+  asphalt: { tex: 'ashfall.tex.cracked_asphalt', fallback: 'tex.concrete', tile: 5, color: 0xa8a6a8, rough: 0.92, metal: 0 },
+};
+
+/** Held-on-rack placement of the displayed weapon (rack-local metres). */
+const RACK_GUN_LEN = 0.9;
+const RACK_GUN_Y = 0.78;
+const RACK_GUN_Z = 0.12;
+
+function boxMatrix(b: BoxDef): THREE.Matrix4 {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(b.pitch ?? 0, b.yaw ?? 0, 0, 'YXZ'));
+  return new THREE.Matrix4().compose(new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z), q, new THREE.Vector3(1, 1, 1));
+}
+
+/** Box geometry with meter-scaled UVs (world-ish tiling) already transformed to world space. */
+function boxGeometry(b: BoxDef, tile: number): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(b.size.x, b.size.y, b.size.z);
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const uv = g.getAttribute('uv');
+  const ox = b.pos.x, oy = b.pos.y, oz = b.pos.z;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
+    let u: number, v: number;
+    if (ay >= ax && ay >= az) {
+      u = x + ox;
+      v = z + oz;
+    } else if (ax >= az) {
+      u = z + oz;
+      v = y + oy;
+    } else {
+      u = x + ox;
+      v = y + oy;
+    }
+    uv.setXY(i, u / tile, v / tile);
+  }
+  g.applyMatrix4(boxMatrix(b));
+  return g;
+}
+
+interface VentObj {
+  id: string;
+  kind: 'vent' | 'ember_pit';
+  /** ember_pit only: seam shader + low flame sheet + heat glow. */
+  seamMat?: THREE.ShaderMaterial;
+  glow?: THREE.Sprite;
+  emberAcc?: number;
+  group: THREE.Group;
+  disc: THREE.Mesh;
+  discMat: THREE.MeshBasicMaterial;
+  flame: THREE.Mesh;
+  flameMat: THREE.ShaderMaterial;
+  pos: THREE.Vector3;
+  radius: number;
+  inten: number;
+}
+
+interface GateObj {
+  mesh: THREE.Mesh;
+  pos: { x: number; y: number; z: number };
+  /** Meshy blast gate model sitting on this gate (replaces the plain slab visually). */
+  prop?: THREE.Object3D;
+  keys: string[];
+  opensAfter: boolean;
+  /** Box id (or gate<index>) as published in frame.gatesOpen. */
+  key: string;
+  /** Branch gate (gateLocksOn): renders lamps and a LOCKED state. */
+  locks: boolean;
+  everOpen: boolean;
+  lamps: THREE.Sprite[];
+  lockMat: THREE.MeshStandardMaterial | null;
+}
+
+/** Everything built from a LevelDef. */
+export class LevelView {
+  readonly group = new THREE.Group();
+  private mats = new Map<string, THREE.Material>();
+  private gates: GateObj[] = [];
+  private vents: VentObj[] = [];
+  private caches = new Map<string, THREE.Group>();
+  private cacheGlow = new Map<string, { sprite: THREE.Sprite; beam: THREE.Mesh; mat: THREE.ShaderMaterial }>();
+  private rack: { group: THREE.Group; gun: THREE.Object3D; glow: THREE.Sprite } | null = null;
+  private relay: { beam: THREE.Mesh; mat: THREE.ShaderMaterial; lamp: THREE.Sprite; top: THREE.Vector3; ring: THREE.Mesh; ringProg: number; radius: number } | null = null;
+  private extraction: { group: THREE.Group; col: THREE.Mesh; colMat: THREE.ShaderMaterial; ring: THREE.Mesh; ringMat: THREE.MeshBasicMaterial; pos: THREE.Vector3 } | null = null;
+  private pillar: { flame: THREE.Mesh; mat: THREE.ShaderMaterial; glow: THREE.Sprite } | null = null;
+  private shaderMats: THREE.ShaderMaterial[] = [];
+  private glowTex = makeGlowTexture();
+  private disposables: { dispose(): void }[] = [];
+  private tmp = new THREE.Vector3();
+  private landmarkMats = new Map<THREE.Material, THREE.Material>();
+  groundMats: THREE.Material[] = [];
+  private dropBeacon: THREE.Sprite | null = null;
+  private blastGates: { obj: THREE.Object3D; pos: { x: number; y: number; z: number } }[] = [];
+  private lamps: { pos: THREE.Vector3; color: number; intensity: number; strobe: boolean; sprite: THREE.Sprite }[] = [];
+
+  constructor(private assets: AssetLibrary, private fx: Fx) {}
+
+  clear(): void {
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry && !m.userData.sharedGeo) m.geometry.dispose();
+    });
+    this.group.clear();
+    this.gates = [];
+    this.vents = [];
+    this.caches.clear();
+    this.cacheGlow.clear();
+    this.rack = null;
+    this.relay = null;
+    this.extraction = null;
+    this.pillar = null;
+    this.shaderMats = [];
+    this.landmarkMats.clear();
+    this.lamps = [];
+    this.dropBeacon = null;
+    this.blastGates = [];
+    for (const d of this.disposables) d.dispose();
+    this.disposables = [];
+  }
+
+  private material(m: Exclude<SurfaceMat, 'invisible'>): THREE.Material {
+    const key = m;
+    let mat = this.mats.get(key);
+    if (mat) return mat;
+    const d = SURF[m];
+    const std = new THREE.MeshStandardMaterial({ color: d.color, roughness: d.rough, metalness: d.metal });
+    if (m === 'hazard') {
+      std.map = makeHazardTexture();
+      this.disposables.push(std.map);
+    } else if (d.tex) {
+      std.map = this.assets.tex(d.tex) ?? (d.fallback ? this.assets.tex(d.fallback) : null);
+    }
+    if (m === 'ash') this.dunify(std);
+    if (d.emissive && this.assets.crackEmissive) {
+      std.emissiveMap = this.assets.crackEmissive;
+      std.emissive = new THREE.Color(0xffffff);
+      std.emissiveIntensity = 1.6;
+    }
+    if (m === 'slag') {
+      std.emissive = new THREE.Color(0x401000);
+      std.emissiveMap = std.map;
+      std.emissiveIntensity = 0.12;
+    }
+    this.mats.set(key, std);
+    return std;
+  }
+
+  /**
+   * Ash ground: breaks up texture tiling (second sample at another scale, blended by world noise) and adds
+   * soft dune-scale light/dark banding + a slight warm/cool tint drift, all from world position (no extra textures).
+   */
+  private dunify(mat: THREE.MeshStandardMaterial): void {
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = 'varying vec3 vAshW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vAshW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader =
+        `varying vec3 vAshW;
+float ah(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(ah(i),ah(i+vec2(1,0)),f.x), mix(ah(i+vec2(0,1)),ah(i+vec2(1,1)),f.x), f.y); }
+` +
+        sh.fragmentShader.replace(
+          '#include <map_fragment>',
+          `#ifdef USE_MAP
+  vec4 s1 = texture2D( map, vMapUv );
+  vec4 s2 = texture2D( map, vMapUv * -0.41 + vec2(0.37, 0.71) );
+  float tb = smoothstep(0.35, 0.65, an(vAshW.xz * 0.05));
+  diffuseColor *= mix(s1, s2, tb);
+#endif
+  float d1 = an(vAshW.xz * 0.018 + 3.1);
+  float d2 = an(vAshW.xz * 0.065);
+  float band = 0.8 + 0.4 * (d1 * 0.65 + d2 * 0.35);
+  diffuseColor.rgb *= band;
+  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.5);
+  diffuseColor.rgb *= mix(vec3(0.94, 0.98, 1.04), vec3(1.07, 1.0, 0.9), smoothstep(0.3, 0.75, d1));`,
+        );
+    };
+    mat.customProgramCacheKey = () => 'ashdune';
+  }
+
+  /** A level-placed prop whose asset matches `re` within `r` metres of `at`, if any. */
+  private placedNear(level: LevelDef, re: RegExp, at: { x: number; y: number; z: number }, r: number): PropDef | null {
+    for (const p of [...level.props, ...level.landmarks]) {
+      if (re.test(p.asset) && Math.hypot(p.pos.x - at.x, p.pos.z - at.z) <= r) return p;
+    }
+    return null;
+  }
+
+  build(level: LevelDef): void {
+    this.clear();
+    this.buildBoxes(level);
+    this.buildProps(level);
+    this.matchBlastGates();
+    this.buildSigns(level);
+    this.buildVents(level);
+    this.buildCaches(level);
+    this.buildRack(level);
+    this.buildRelay(level);
+    this.buildExtraction(level);
+  }
+
+  // ------------------------------------------------------------- boxes
+  private buildBoxes(level: LevelDef): void {
+    const byMat = new Map<string, THREE.BufferGeometry[]>();
+    for (let bi = 0; bi < level.boxes.length; bi++) {
+      const b = level.boxes[bi];
+      if (b.mat === 'invisible') continue;
+      const def = SURF[b.mat];
+      const geo = boxGeometry(b, def.tile);
+      const locks = !!b.gateLocksOn?.length;
+      if (b.gateOpensAfter || b.gateClosesOn || locks) {
+        const mesh = new THREE.Mesh(geo, this.material(b.mat));
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.userData.sharedGeo = false;
+        this.group.add(mesh);
+        const key = b.id ?? `gate${bi}`;
+        const keys = [key, b.gateOpensAfter, b.gateClosesOn].filter((k): k is string => !!k);
+        const gate: GateObj = { mesh, pos: b.pos, keys, key, opensAfter: !!b.gateOpensAfter, locks, everOpen: false, lamps: [], lockMat: null };
+        if (locks) this.buildGateLamps(gate, b);
+        this.gates.push(gate);
+        // hazard trim on gates so they read as barriers
+        continue;
+      }
+      let arr = byMat.get(b.mat);
+      if (!arr) byMat.set(b.mat, (arr = []));
+      arr.push(geo);
+    }
+    for (const [m, geos] of byMat) {
+      const merged = mergeGeometries(geos, false);
+      for (const g of geos) g.dispose();
+      if (!merged) continue;
+      merged.computeBoundingSphere();
+      const mesh = new THREE.Mesh(merged, this.material(m as Exclude<SurfaceMat, 'invisible'>));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = `level:${m}`;
+      this.group.add(mesh);
+    }
+  }
+
+  // ------------------------------------------------------------- props
+  private darkenLandmark(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const sub = (x: THREE.Material) => {
+        let c = this.landmarkMats.get(x);
+        if (!c) {
+          c = x.clone();
+          const s = c as THREE.MeshStandardMaterial;
+          s.fog = false;
+          if (s.color) s.color.multiplyScalar(0.42);
+          if (s.envMapIntensity !== undefined) s.envMapIntensity = 0.2;
+          this.landmarkMats.set(x, c);
+        }
+        return c;
+      };
+      m.material = Array.isArray(m.material) ? m.material.map(sub) : sub(m.material);
+    });
+  }
+
+  private buildProps(level: LevelDef): void {
+    for (const p of level.props) {
+      const obj = this.assets.makeStatic(p.asset, p.height);
+      obj.position.set(p.pos.x, p.pos.y, p.pos.z);
+      obj.rotation.y = p.yaw ?? 0;
+      const h = p.height ?? 2;
+      obj.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.castShadow = h < 8;
+          m.receiveShadow = true;
+        }
+      });
+      this.group.add(obj);
+      if (/blast_gate/.test(p.asset)) this.blastGates.push({ obj, pos: p.pos });
+      this.addPropHints(p.asset, p.pos, p.height ?? 2);
+    }
+    for (const p of level.landmarks) {
+      const obj = this.assets.makeStatic(p.asset, p.height);
+      obj.position.set(p.pos.x, p.pos.y, p.pos.z);
+      obj.rotation.y = p.yaw ?? 0;
+      this.darkenLandmark(obj);
+      this.group.add(obj);
+      if (p.asset === 'prop.the_pillar' && !this.pillar) {
+        const h = p.height ?? 70;
+        const mat = makeFlameMaterial(0xfff2b8, 0xff3c04);
+        mat.fog = false;
+        mat.uniforms.uIntensity.value = 1.3;
+        const flame = new THREE.Mesh(columnGeometry(8, 3, 20, 10), mat);
+        flame.scale.set(1, 46, 1);
+        flame.position.set(p.pos.x, p.pos.y + h - 2, p.pos.z);
+        flame.frustumCulled = false;
+        flame.renderOrder = 3;
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff6a20, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.8, fog: false }));
+        glow.scale.setScalar(110);
+        glow.position.set(p.pos.x, p.pos.y + h + 12, p.pos.z);
+        this.group.add(flame, glow);
+        this.shaderMats.push(mat);
+        this.pillar = { flame, mat, glow };
+      }
+    }
+  }
+
+  /** Branch-gate lamps: one on each end of the slab top (amber = closed, red strobe = locked) + a red-tinted slab material. */
+  private buildGateLamps(g: GateObj, b: BoxDef): void {
+    const mat = (g.mesh.material as THREE.MeshStandardMaterial).clone();
+    mat.emissive = new THREE.Color(0xff1408);
+    mat.emissiveIntensity = 0;
+    g.mesh.material = mat;
+    g.lockMat = mat;
+    this.disposables.push(mat);
+    const yaw = b.yaw ?? 0;
+    const half = Math.max(b.size.x, b.size.z) * 0.5;
+    const ax = b.size.x >= b.size.z ? new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)) : new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    for (const sgn of [-1, 1]) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffa020, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6, fog: false }));
+      sp.scale.setScalar(1.8);
+      sp.position.set(b.pos.x + ax.x * (half - 0.7) * sgn, b.pos.y + b.size.y / 2 + 0.55, b.pos.z + ax.z * (half - 0.7) * sgn);
+      sp.visible = false;
+      this.group.add(sp);
+      g.lamps.push(sp);
+      this.disposables.push(sp.material);
+    }
+  }
+
+  /** Pair each blast-gate prop with the nearest gate slab; the prop then follows that gate's open state. */
+  private matchBlastGates(): void {
+    for (const b of this.blastGates) {
+      let best: GateObj | null = null;
+      let bd = 6;
+      for (const g of this.gates) {
+        const d = Math.hypot(g.pos.x - b.pos.x, g.pos.z - b.pos.z);
+        if (d < bd) {
+          bd = d;
+          best = g;
+        }
+      }
+      if (best) best.prop = b.obj;
+    }
+  }
+
+  /** Small budget-conscious glows for lamp / beacon / furnace props (sprite + candidate for the pooled lights). */
+  private addPropHints(asset: string, pos: { x: number; y: number; z: number }, h: number): void {
+    const kind = asset.replace(/^meshy\.props\./, '');
+    if (kind === 'floodlight_tower') {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xfff0d0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.8, fog: false }));
+      sp.scale.setScalar(2.4);
+      sp.position.set(pos.x, pos.y + h * 0.95, pos.z);
+      this.group.add(sp);
+      this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y + h * 0.9, pos.z), color: 0xffe8c0, intensity: 1.4, strobe: false, sprite: sp });
+    } else if (kind === 'landing_beacon') {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffb020, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
+      sp.scale.setScalar(1.6);
+      sp.position.set(pos.x, pos.y + h * 0.92, pos.z);
+      this.group.add(sp);
+      this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y + h, pos.z), color: 0xffa020, intensity: 1.0, strobe: true, sprite: sp });
+    } else if (kind === 'smelter_furnace' || kind === 'slag_heap' || kind === 'vent_grate' || kind === 'lumen_growth' || kind === 'transformer') {
+      const col = kind === 'lumen_growth' || kind === 'transformer' ? 0x60ff90 : 0xff7020;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: kind === 'smelter_furnace' ? 0.6 : 0.35, fog: false }));
+      sp.scale.setScalar(Math.max(1.5, h * (kind === 'smelter_furnace' ? 0.5 : 1.3)));
+      sp.position.set(pos.x, pos.y + h * (kind === 'smelter_furnace' ? 0.3 : 0.4), pos.z);
+      this.group.add(sp);
+      if (kind === 'smelter_furnace') this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y + h * 0.25, pos.z), color: 0xff6a20, intensity: 1.6, strobe: false, sprite: sp });
+    }
+  }
+
+  private buildSigns(level: LevelDef): void {
+    const edge = new THREE.MeshStandardMaterial({ color: 0x24201c, roughness: 0.8, metalness: 0.5 });
+    for (const s of level.signs) {
+      const tex = makeSignTexture(s);
+      this.disposables.push(tex);
+      const front = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.2, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: s.style === 'warning' ? 0.18 : 0.1 });
+      this.disposables.push(front);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(s.width, s.height, 0.05), [edge, edge, edge, edge, front, edge]);
+      mesh.position.set(s.pos.x, s.pos.y, s.pos.z);
+      mesh.rotation.y = s.yaw;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
+  }
+
+  // ------------------------------------------------------------- vents
+  private buildVents(level: LevelDef): void {
+    for (const h of level.hazards) {
+      const group = new THREE.Group();
+      group.position.set(h.pos.x, h.pos.y, h.pos.z);
+      if (h.kind === 'ember_pit') {
+        this.buildEmberPit(h, group);
+        continue;
+      }
+      if (!this.placedNear(level, /vent/, h.pos, 2.5)) {
+        const prop = this.assets.makeStatic('meshy.props.vent_grate', 0.6, { lod: true });
+        prop.scale.setScalar(Math.max(1, h.radius * 0.5));
+        group.add(prop);
+      }
+      const discMat = new THREE.MeshBasicMaterial({ color: 0xff5010, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: false });
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(h.radius, 36).rotateX(-Math.PI / 2), discMat);
+      disc.position.y = 0.04;
+      disc.renderOrder = 2;
+      group.add(disc);
+      const flameMat = makeFlameMaterial();
+      flameMat.uniforms.uIntensity.value = 0;
+      const flame = new THREE.Mesh(columnGeometry(h.radius * 0.8, h.radius * 0.35, 16, 8), flameMat);
+      flame.scale.y = 0.01;
+      flame.position.y = 0.1;
+      flame.renderOrder = 3;
+      flame.frustumCulled = false;
+      group.add(flame);
+      this.shaderMats.push(flameMat);
+      this.group.add(group);
+      this.vents.push({ id: h.id, kind: 'vent', group, disc, discMat, flame, flameMat, pos: new THREE.Vector3(h.pos.x, h.pos.y + 0.4, h.pos.z), radius: h.radius, inten: 0 });
+    }
+  }
+
+  /** Burning fuel seam in the ash: scorched disc with glowing cracks (always visible), low flame sheet when active. */
+  private buildEmberPit(h: HazardDef, group: THREE.Group): void {
+    const seamMat = makeEmberPitMaterial();
+    const seam = new THREE.Mesh(new THREE.CircleGeometry(h.radius * 1.15, 40).rotateX(-Math.PI / 2), seamMat);
+    seam.position.y = 0.05;
+    seam.rotation.y = (h.pos.x * 12.9898 + h.pos.z * 78.233) % 6.28; // vary the crack pattern per pit
+    seam.renderOrder = 2;
+    group.add(seam);
+    const flameMat = makeFlameMaterial(0xffe9a0, 0xff3a06);
+    flameMat.uniforms.uIntensity.value = 0;
+    // wide, low sheet (vents are tall narrow jets)
+    const flame = new THREE.Mesh(columnGeometry(h.radius * 0.95, h.radius * 0.55, 28, 6), flameMat);
+    flame.scale.y = 0.01;
+    flame.position.y = 0.08;
+    flame.renderOrder = 3;
+    flame.frustumCulled = false;
+    group.add(flame);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff6a1a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.2, fog: false }));
+    glow.scale.setScalar(h.radius * 3.2);
+    glow.position.y = 0.5;
+    group.add(glow);
+    this.shaderMats.push(flameMat, seamMat);
+    this.disposables.push(glow.material);
+    this.group.add(group);
+    this.vents.push({ id: h.id, kind: 'ember_pit', group, disc: seam, discMat: seam.material as unknown as THREE.MeshBasicMaterial, flame, flameMat, seamMat, glow, emberAcc: 0, pos: new THREE.Vector3(h.pos.x, h.pos.y + 0.3, h.pos.z), radius: h.radius, inten: 0 });
+  }
+
+  private updateEmberPit(v: VentObj, phase: 'idle' | 'warn' | 'active', dt: number, time: number, camPos: THREE.Vector3): void {
+    const f = 0.5 + 0.5 * Math.sin(time * 14);
+    const seam = phase === 'active' ? 1.5 : phase === 'warn' ? 0.8 + 0.5 * f : 0.28 + 0.06 * Math.sin(time * 1.7 + v.pos.x);
+    const targetInt = phase === 'active' ? 0.95 : phase === 'warn' ? 0.12 + 0.1 * f : 0;
+    v.inten += (targetInt - v.inten) * Math.min(1, dt * (targetInt > v.inten ? 12 : 5));
+    v.seamMat!.uniforms.uIntensity.value = seam;
+    v.flameMat.uniforms.uIntensity.value = v.inten;
+    const hgt = phase === 'active' ? 2.1 : phase === 'warn' ? 0.35 : 0.02;
+    v.flame.scale.y += (hgt - v.flame.scale.y) * Math.min(1, dt * 10);
+    v.flame.visible = v.flame.scale.y > 0.06;
+    const gm = v.glow!.material;
+    gm.opacity = phase === 'active' ? 0.55 : phase === 'warn' ? 0.25 + 0.2 * f : 0.1;
+    v.glow!.position.y = phase === 'active' ? 1.0 : 0.4;
+    // embers: a trickle when dormant (seam smoulders), a rising swarm on warn, a storm of sparks when active
+    const rate = phase === 'active' ? 55 : phase === 'warn' ? 26 : 3;
+    v.emberAcc = (v.emberAcc ?? 0) + rate * dt;
+    const near = camPos.distanceToSquared(v.pos) < 70 * 70;
+    while (v.emberAcc >= 1) {
+      v.emberAcc -= 1;
+      if (!near) continue;
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * v.radius * 0.85;
+      this.fx.sparks.emit(v.pos.x + Math.cos(a) * r, v.pos.y, v.pos.z + Math.sin(a) * r, (Math.random() - 0.5) * 1.4, (phase === 'active' ? 2.5 : 1.2) + Math.random() * 3, (Math.random() - 0.5) * 1.4, 0.9 + Math.random() * 1.2, 1, 0.4 + Math.random() * 0.2, 0.08, 0.9, 0.06, 0.015, 0.4);
+    }
+    if (phase === 'warn' && near && Math.random() < dt * 8) {
+      // heat haze: faint grey rising wisps
+      this.fx.smoke.emit(v.pos.x + (Math.random() - 0.5) * v.radius, v.pos.y + 0.2, v.pos.z + (Math.random() - 0.5) * v.radius, 0, 1.2 + Math.random(), 0, 1.4, 0.3, 0.2, 0.15, 0.22, 0.3, 0.9);
+    }
+    if (phase === 'active') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.0, v.pos.z).clone(), 0xff6a20, 1.3, camPos);
+    else if (phase === 'warn') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.4 + 0.3 * f, camPos);
+  }
+
+  private updateGateLamps(g: GateObj, isOpen: boolean, frame: RenderFrame, time: number, camPos: THREE.Vector3): void {
+    if (isOpen) g.everOpen = true;
+    const locked = !isOpen && (frame.gatesLocked ? frame.gatesLocked.includes(g.key) : g.everOpen);
+    const show = !isOpen;
+    const strobe = locked ? (Math.sin(time * 9) > -0.2 ? 1 : 0.15) : 0.45 + 0.2 * Math.sin(time * 2);
+    for (const sp of g.lamps) {
+      sp.visible = show;
+      sp.material.color.setHex(locked ? 0xff1810 : 0xffa020);
+      sp.material.opacity = strobe;
+      sp.scale.setScalar(locked ? 2.4 : 1.6);
+    }
+    if (g.lockMat) g.lockMat.emissiveIntensity = locked ? 0.08 + 0.1 * Math.max(0, Math.sin(time * 4)) : 0;
+    if (locked && g.lamps[0]) this.fx.requestLight(g.lamps[0].position, 0xff2010, 0.7 * strobe, camPos);
+  }
+
+  // ------------------------------------------------------------ caches
+  private buildCaches(level: LevelDef): void {
+    for (const a of level.arenas) {
+      const g = new THREE.Group();
+      g.position.set(a.cache.x, a.cache.y, a.cache.z);
+      const chest = this.assets.makeStatic('meshy.props.supply_cache', 0.6, { lod: true });
+      chest.scale.setScalar(1.35);
+      chest.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.castShadow = m.receiveShadow = true;
+      });
+      g.add(chest);
+      const beamMat = makeBeamMaterial(0x6fd8ff);
+      beamMat.uniforms.uIntensity.value = 0.45;
+      this.shaderMats.push(beamMat);
+      const beam = new THREE.Mesh(columnGeometry(0.28, 0.12, 12, 2), beamMat);
+      beam.scale.y = 6;
+      beam.renderOrder = 3;
+      beam.frustumCulled = false;
+      g.add(beam);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0x6fd8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6, fog: false }));
+      sprite.scale.setScalar(2.2);
+      sprite.position.y = 0.5;
+      g.add(sprite);
+      g.visible = false;
+      this.group.add(g);
+      this.caches.set(a.id, g);
+      this.cacheGlow.set(a.id, { sprite, beam, mat: beamMat });
+    }
+  }
+
+  // -------------------------------------------------------------- rack
+  private buildRack(level: LevelDef): void {
+    const r = level.weaponRack;
+    const g = new THREE.Group();
+    g.position.set(r.pos.x, r.pos.y, r.pos.z);
+    g.rotation.y = r.yaw;
+    const rackModel = this.assets.makeStatic('meshy.props.weapon_rack_t25', 1.5, { lod: false });
+    rackModel.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.castShadow = m.receiveShadow = true;
+    });
+    const inner = new THREE.Group();
+    inner.rotation.y = Math.PI / 2; // model front is +Z; at yaw 0 the rack faces +X (toward the pad gap)
+    inner.add(rackModel);
+    g.add(inner);
+    const id = r.weapon === 'coil_carbine' ? 'meshy.weapons.coil_carbine' : 'meshy.weapons.arc_scattergun';
+    const gun = this.assets.rawClone(id) ?? new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 0.15), new THREE.MeshStandardMaterial({ color: 0x777777 }));
+    gun.scale.setScalar(RACK_GUN_LEN / 1.9);
+    gun.position.set(0, RACK_GUN_Y, RACK_GUN_Z);
+    gun.rotation.z = -Math.PI / 2; // muzzle up, mounted in the locker
+    gun.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.castShadow = true;
+    });
+    inner.add(gun);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0x6fd8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.5, fog: false }));
+    glow.scale.setScalar(2.4);
+    glow.position.set(0.3, 0.95, 0);
+    g.add(glow);
+    this.group.add(g);
+    this.rack = { group: g, gun, glow };
+  }
+
+  // ------------------------------------------------------------- relay
+  private buildRelay(level: LevelDef): void {
+    const p = level.relay.pos;
+    // Use the level-placed mast if there is one near the relay point; otherwise spawn our own.
+    const placed = this.placedNear(level, /signal_tower|relay_uplink/, p, 12);
+    let top: THREE.Vector3;
+    if (placed) {
+      top = new THREE.Vector3(placed.pos.x, placed.pos.y + (placed.height ?? 9), placed.pos.z);
+    } else {
+      const tower = this.assets.makeStatic('meshy.props.relay_uplink', 9, { lod: true });
+      tower.position.set(p.x, p.y, p.z);
+      tower.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.castShadow = m.receiveShadow = true;
+      });
+      this.group.add(tower);
+      top = new THREE.Vector3(p.x, p.y + 9, p.z);
+    }
+    const mat = makeBeamMaterial(0x4fe0ff);
+    mat.fog = false;
+    this.shaderMats.push(mat);
+    const beam = new THREE.Mesh(columnGeometry(0.55, 0.9, 16, 2), mat);
+    beam.position.copy(top);
+    beam.scale.y = 260;
+    beam.renderOrder = 3;
+    beam.frustumCulled = false;
+    this.group.add(beam);
+    const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0x6fe8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
+    lamp.scale.setScalar(5);
+    lamp.position.copy(top);
+    this.group.add(lamp);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x4fe0ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(level.relay.interactRadius - 0.15, level.relay.interactRadius, 64, 1, 0, 0.001).rotateX(-Math.PI / 2), ringMat);
+    ring.position.set(p.x, p.y + 0.06, p.z);
+    this.group.add(ring);
+    this.relay = { beam, mat, lamp, top, ring, ringProg: -1, radius: level.relay.interactRadius };
+  }
+
+  // -------------------------------------------------------- extraction
+  private buildExtraction(level: LevelDef): void {
+    const e = level.extraction;
+    const group = new THREE.Group();
+    group.position.set(e.pos.x, e.pos.y, e.pos.z);
+    const colMat = makeBeamMaterial(0x9dffb8);
+    this.shaderMats.push(colMat);
+    const col = new THREE.Mesh(columnGeometry(e.radius * 0.5, e.radius * 0.35, 24, 2), colMat);
+    col.scale.y = 70;
+    col.renderOrder = 3;
+    col.frustumCulled = false;
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x9dffb8, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(e.radius - 0.25, e.radius, 64).rotateX(-Math.PI / 2), ringMat);
+    ring.position.y = 0.06;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(e.radius - 0.25, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9dffb8, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    disc.position.y = 0.05;
+    group.add(col, ring, disc);
+    // Dropship parked beside the pad (unless the level already placed one); nose -X, open ramp +X.
+    if (!this.placedNear(level, /dropship/, e.pos, 25)) {
+      const ship = this.assets.makeStatic('meshy.props.dropship', 5, { lod: true });
+      ship.position.set(0, 0, -e.radius - 6);
+      ship.rotation.y = -Math.PI / 2; // ramp toward +Z (the approach)
+      ship.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.castShadow = m.receiveShadow = true;
+      });
+      group.add(ship);
+      const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff3020, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
+      beacon.scale.setScalar(1.4);
+      beacon.position.set(0, 5.2, -e.radius - 6);
+      group.add(beacon);
+      this.dropBeacon = beacon;
+    }
+    this.group.add(group);
+    this.extraction = { group, col, colMat, ring, ringMat, pos: new THREE.Vector3(e.pos.x, e.pos.y + 2, e.pos.z) };
+  }
+
+  // ------------------------------------------------------------ update
+  update(frame: RenderFrame, dt: number, camPos: THREE.Vector3): void {
+    void dt;
+    const time = frame.time;
+    for (const m of this.shaderMats) m.uniforms.uTime.value = time;
+
+    for (const g of this.gates) {
+      let open: boolean | undefined;
+      for (const k of g.keys) {
+        if (k in frame.gatesOpen) {
+          open = frame.gatesOpen[k];
+          break;
+        }
+      }
+      // gates removed after an arena (gateOpensAfter) default to closed; gates that
+      // close behind the player (gateClosesOn) default to open until told otherwise.
+      const isOpen = open ?? !g.opensAfter;
+      g.prop?.parent && (g.prop.visible = !isOpen);
+      g.mesh.visible = !isOpen && !g.prop;
+      if (g.locks) this.updateGateLamps(g, isOpen, frame, time, camPos);
+    }
+
+    for (const v of this.vents) {
+      const h = frame.hazards.find((x) => x.id === v.id);
+      if (v.kind === 'ember_pit') {
+        this.updateEmberPit(v, h?.phase ?? 'idle', dt, time, camPos);
+        continue;
+      }
+      const phase = h?.phase ?? 'idle';
+      let targetInt = 0;
+      let disc = 0.08;
+      if (phase === 'warn') {
+        const f = 0.5 + 0.5 * Math.sin(time * 16);
+        disc = 0.22 + 0.4 * f;
+        targetInt = 0.18 + 0.12 * f;
+      } else if (phase === 'active') {
+        disc = 0.4 + 0.1 * Math.sin(time * 22);
+        targetInt = 0.85;
+      }
+      v.inten += (targetInt - v.inten) * Math.min(1, dt * (targetInt > v.inten ? 14 : 6));
+      v.discMat.opacity = disc;
+      v.flameMat.uniforms.uIntensity.value = v.inten;
+      const hgt = phase === 'active' ? 5.2 : phase === 'warn' ? 1.2 : 0.05;
+      v.flame.scale.y += (hgt - v.flame.scale.y) * Math.min(1, dt * 12);
+      v.flame.visible = v.flame.scale.y > 0.08;
+      if (phase === 'active') {
+        if (Math.random() < dt * 45)
+          this.fx.sparks.emit(v.pos.x + (Math.random() - 0.5) * v.radius, v.pos.y, v.pos.z + (Math.random() - 0.5) * v.radius, (Math.random() - 0.5) * 1.2, 4 + Math.random() * 5, (Math.random() - 0.5) * 1.2, 1 + Math.random(), 1, 0.45, 0.1, 0.9, 0.07, 0.015, 1);
+        this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.4, v.pos.z).clone(), 0xff7a28, 1.2, camPos);
+      } else if (phase === 'warn') {
+        this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.35 + 0.3 * Math.sin(time * 16), camPos);
+      }
+    }
+
+    for (const [id, g] of this.caches) {
+      const c = frame.caches.find((x) => x.arena === id);
+      const vis = !!c && (c.available || c.open);
+      g.visible = vis;
+      if (c && vis) {
+        g.position.set(c.pos.x, c.pos.y, c.pos.z);
+        const gl = this.cacheGlow.get(id)!;
+        const on = c.available;
+        gl.sprite.visible = on;
+        gl.beam.visible = on;
+        gl.sprite.material.opacity = 0.45 + 0.25 * Math.sin(time * 3 + g.position.x);
+        if (on) this.fx.requestLight(this.tmp.set(c.pos.x, c.pos.y + 1, c.pos.z).clone(), 0x6fd8ff, 0.5, camPos);
+      }
+    }
+
+    if (this.rack) {
+      this.rack.gun.visible = frame.rackHasWeapon;
+      this.rack.glow.visible = frame.rackHasWeapon;
+      this.rack.glow.material.opacity = 0.35 + 0.2 * Math.sin(time * 2.5);
+    }
+
+    if (this.relay) {
+      const r = this.relay;
+      const rf = frame.relay;
+      r.beam.visible = !rf.done;
+      r.lamp.visible = !rf.done;
+      r.ring.visible = !rf.done && rf.progress > 0;
+      const pulse = rf.active ? 0.85 + 0.25 * Math.sin(time * 9) : 0.55;
+      r.mat.uniforms.uIntensity.value = pulse;
+      r.lamp.material.opacity = rf.active ? 0.9 : 0.5 + 0.2 * Math.sin(time * 2);
+      r.lamp.scale.setScalar(rf.active ? 6 + Math.sin(time * 9) : 4.5);
+      if (rf.progress !== r.ringProg && !rf.done) {
+        r.ringProg = rf.progress;
+        const old = r.ring.geometry;
+        r.ring.geometry = new THREE.RingGeometry(r.radius - 0.15, r.radius, 64, 1, 0, Math.max(0.001, rf.progress * Math.PI * 2)).rotateX(-Math.PI / 2);
+        old.dispose();
+      }
+      if (!rf.done) this.fx.requestLight(r.top, 0x4fe0ff, rf.active ? 1.3 : 0.6, camPos);
+    }
+
+    if (this.extraction) {
+      const e = this.extraction;
+      const on = frame.extractionActive;
+      e.col.visible = on;
+      e.colMat.uniforms.uIntensity.value = 0.5 + 0.12 * Math.sin(time * 4);
+      e.ringMat.opacity = on ? 0.8 : 0.18;
+      e.ringMat.color.setHex(on ? 0x9dffb8 : 0x886644);
+      if (on) this.fx.requestLight(e.pos, 0x9dffb8, 0.9, camPos);
+    }
+
+    // lamps / strobes: sprite pulse + pooled-light candidates for nearby ones
+    for (const l of this.lamps) {
+      const on = l.strobe ? (Math.floor(time * 1.4 + l.pos.x) % 2 === 0 ? 1 : 0.15) : 0.85 + 0.15 * Math.sin(time * 3 + l.pos.z);
+      l.sprite.material.opacity = on;
+      if (camPos.distanceToSquared(l.pos) < 38 * 38) this.fx.requestLight(l.pos, l.color, l.intensity * on, camPos);
+    }
+    if (this.dropBeacon) this.dropBeacon.material.opacity = Math.floor(time * 1.2) % 2 === 0 ? 0.95 : 0.2;
+  }
+}

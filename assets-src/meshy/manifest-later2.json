@@ -1,0 +1,250 @@
+[
+ {
+  "id": "meshy.enemies.lumen_crawler_v2",
+  "file": null,
+  "later": "assets-src/meshy/later/enemies/lumen_crawler_v2.glb",
+  "kind": "skinned",
+  "lods": [],
+  "heightMeters": 1.0,
+  "tris": 15482,
+  "bytes": 1583168,
+  "forward": "+z (length along Z, rig 0.58w x 1.0h x 1.86l; verify)",
+  "clips": {
+   "walk": "wolf_walk_forward",
+   "run": "wolf_run_fight_forward",
+   "idle": "wolf_idle_fight",
+   "jump": "wolf_jump_start",
+   "death": "wolf_dead"
+  },
+  "role": "True quadruped Lumen Crawler (replaces humanoid wave-1 crawler); 39 joints",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-7.1 (remesh 15000)",
+  "tasks": [
+   "01a22b8f-affc-73c3-90d2-b7bdad20f174",
+   "01a22b90-149e-751c-a763-446572d92d74",
+   "01a22b92-8d1f-74f0-9351-6c288ca87730",
+   "01a22b92-aa9d-755b-bb54-491003df4d37",
+   "01a22b93-813f-7234-a4c0-9e0c87c5c5c4",
+   "01a22b94-0583-7708-9def-7e5373d09229"
+  ],
+  "credits": 59,
+  "notes": "Rigging-check passed as quadruped. First rigging call used wrong param name ('type' instead of 'animation_type') and produced a biped rig the animation API refused (5 cr wasted); redone with animation_type quadruped. Verified animating in render-test crowd mode."
+ },
+ {
+  "id": "meshy.props.burnt_hab_module",
+  "file": null,
+  "later": "assets-src/meshy/later/props/burnt_hab_module.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/burnt_hab_module_lod1.glb",
+   "assets-src/meshy/later/props/burnt_hab_module_lod2.glb"
+  ],
+  "heightMeters": 2.0,
+  "tris": 12386,
+  "bytes": 375120,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Cinder Flats: collapsed prefab colony habitat",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b90-37d3-74cf-a1da-77f659bc0664",
+   "01a22b90-f4a8-7521-97b9-a0ed4b3b4384"
+  ],
+  "credits": 18,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included."
+ },
+ {
+  "id": "meshy.props.wrecked_crawler_truck",
+  "file": null,
+  "later": "assets-src/meshy/later/props/wrecked_crawler_truck.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/wrecked_crawler_truck_lod1.glb",
+   "assets-src/meshy/later/props/wrecked_crawler_truck_lod2.glb"
+  ],
+  "heightMeters": 1.6,
+  "tris": 11315,
+  "bytes": 463572,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Cinder Flats: burnt mining crawler vehicle (~3.2 m long)",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b90-7df4-75a6-aade-6588e399bbaa",
+   "01a22b91-0889-75ca-931d-992cdadebd77"
+  ],
+  "credits": 18,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included."
+ },
+ {
+  "id": "meshy.props.ash_dune_rock",
+  "file": null,
+  "later": "assets-src/meshy/later/props/ash_dune_rock.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/ash_dune_rock_lod1.glb",
+   "assets-src/meshy/later/props/ash_dune_rock_lod2.glb"
+  ],
+  "heightMeters": 2.5,
+  "tris": 8237,
+  "bytes": 346460,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Cinder Flats: wind-carved rock half buried in ash",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b94-7497-70ff-801b-b152f1dfab7d",
+   "01a22b94-c1cf-7056-964c-ba18597799a0"
+  ],
+  "credits": 18,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included."
+ },
+ {
+  "id": "meshy.props.broken_pylon",
+  "file": null,
+  "later": "assets-src/meshy/later/props/broken_pylon.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/broken_pylon_lod1.glb",
+   "assets-src/meshy/later/props/broken_pylon_lod2.glb"
+  ],
+  "heightMeters": 0.88,
+  "tris": 11584,
+  "bytes": 325560,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Cinder Flats: toppled power pylon section (~4 m long)",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b94-a936-77c6-9d2d-229073ac6eaa",
+   "01a22b95-0753-7026-9277-b86037c4545b"
+  ],
+  "credits": 18,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included."
+ },
+ {
+  "id": "meshy.props.road_sign_post",
+  "file": null,
+  "later": "assets-src/meshy/later/props/road_sign_post.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/road_sign_post_lod1.glb",
+   "assets-src/meshy/later/props/road_sign_post_lod2.glb"
+  ],
+  "heightMeters": 3.0,
+  "tris": 6220,
+  "bytes": 462820,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Cinder Flats: bent road sign post, blank plate",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b95-79d1-754a-bdf2-5a4083c3f26c",
+   "01a22b95-eb8d-7784-9fad-1719a6335349"
+  ],
+  "credits": 18,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included."
+ },
+ {
+  "id": "meshy.props.grow_rack",
+  "file": null,
+  "later": "assets-src/meshy/later/props/grow_rack.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/grow_rack_lod1.glb",
+   "assets-src/meshy/later/props/grow_rack_lod2.glb"
+  ],
+  "heightMeters": 2.2,
+  "tris": 12732,
+  "bytes": 586496,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Hydroponic Vaults: grow rack with infected plants",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b96-38ea-76ea-8ebe-7451ab687f6a",
+   "01a22b96-93ef-759d-87d4-c98addd81765",
+   "01a22b96-e926-7783-a815-0bdec7c288fa"
+  ],
+  "credits": 21,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included. Concept re-rolled once (first was healthy green plants)."
+ },
+ {
+  "id": "meshy.props.irrigation_tank",
+  "file": null,
+  "later": "assets-src/meshy/later/props/irrigation_tank.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/irrigation_tank_lod1.glb",
+   "assets-src/meshy/later/props/irrigation_tank_lod2.glb"
+  ],
+  "heightMeters": 2.5,
+  "tris": 12490,
+  "bytes": 510212,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Hydroponic Vaults: irrigation tank with pipes/valves",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b97-23b1-7115-bb78-a214599c4fdb",
+   "01a22b97-7a9d-761c-a669-aa2faae0048d"
+  ],
+  "credits": 18,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included."
+ },
+ {
+  "id": "meshy.props.vault_door",
+  "file": null,
+  "later": "assets-src/meshy/later/props/vault_door.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/vault_door_lod1.glb",
+   "assets-src/meshy/later/props/vault_door_lod2.glb"
+  ],
+  "heightMeters": 3.0,
+  "tris": 11428,
+  "bytes": 390904,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Hydroponic Vaults: round vault bulkhead door in concrete frame",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b97-82fa-7775-b52a-e42007714f66",
+   "01a22b97-cd26-71aa-b033-afa47233686e"
+  ],
+  "credits": 18,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included."
+ },
+ {
+  "id": "meshy.props.infested_planter",
+  "file": null,
+  "later": "assets-src/meshy/later/props/infested_planter.glb",
+  "kind": "model",
+  "lods": [
+   "assets-src/meshy/later/props/infested_planter_lod1.glb",
+   "assets-src/meshy/later/props/infested_planter_lod2.glb"
+  ],
+  "heightMeters": 0.5,
+  "tris": 11857,
+  "bytes": 803144,
+  "forward": "n/a",
+  "clips": {},
+  "role": "Hydroponic Vaults: planter bed with Lumen vines/crystals (~1.5 m long)",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5 smart-topology",
+  "tasks": [
+   "01a22b97-d3ac-7633-84c4-fb40641e716f",
+   "01a22b98-60cd-73e9-8d4f-fd476ab8b18a"
+  ],
+  "credits": 18,
+  "notes": "Static, base-pivoted, LOD1/LOD2 included."
+ }
+]

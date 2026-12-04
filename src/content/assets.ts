@@ -1,0 +1,135 @@
+import type { AssetEntry } from './assetTypes';
+
+/**
+ * Shipped assets. Provenance: docs/ASSETS.md. Files copied unmodified from
+ * felixarvid2/Ashfall @ 7c2b0a6 (public/assets) unless noted. Ashfall models
+ * use EXT_meshopt_compression + EXT_texture_webp + KHR_mesh_quantization, and
+ * their LOD files carry no images (share textures from LOD0).
+ */
+const lods = (file: string): string[] => [file.replace('.glb', '_lod1.glb'), file.replace('.glb', '_lod2.glb')];
+const model = (id: string, file: string, heightMeters: number): AssetEntry => ({
+  id,
+  file,
+  lods: lods(file),
+  kind: 'model',
+  heightMeters,
+  meshopt: true,
+});
+
+const ashfallProps = (m: Record<string, number>): Record<string, AssetEntry> =>
+  Object.fromEntries(Object.entries(m).map(([n, h]) => [`ashfall.props.${n}`, model(`ashfall.props.${n}`, `props/${n}.glb`, h)]));
+const ashfallEnv = (m: Record<string, number>): Record<string, AssetEntry> =>
+  Object.fromEntries(Object.entries(m).map(([n, h]) => [`ashfall.env.${n}`, model(`ashfall.env.${n}`, `environment/${n}.glb`, h)]));
+const ashfallTex = (names: string[]): Record<string, AssetEntry> =>
+  Object.fromEntries(names.map((n) => [`ashfall.tex.${n}`, { id: `ashfall.tex.${n}`, file: `textures/ground/${n}.webp`, kind: 'texture' } as AssetEntry]));
+const meshyProps = (m: Record<string, number>): Record<string, AssetEntry> =>
+  Object.fromEntries(
+    Object.entries(m).map(([n, h]) => [`meshy.props.${n}`, { id: `meshy.props.${n}`, file: `meshy/props/${n}.glb`, lods: lods(`meshy/props/${n}.glb`), kind: 'model', heightMeters: h, forward: '+z', meshopt: true } as AssetEntry]),
+  );
+
+export const ASSETS: Record<string, AssetEntry> = {
+  'env.smokestack': model('env.smokestack', 'environment/smokestack.glb', 16),
+  'env.pipe_cluster': model('env.pipe_cluster', 'environment/pipe_cluster.glb', 3),
+  'env.catwalk': model('env.catwalk', 'environment/catwalk.glb', 4),
+  'prop.giant_crane': model('prop.giant_crane', 'props/giant_crane.glb', 35),
+  'prop.the_pillar': model('prop.the_pillar', 'props/the_pillar.glb', 70),
+  'prop.fuel_tank': model('prop.fuel_tank', 'props/fuel_tank.glb', 2.2),
+  'prop.refinery_silhouette': model('prop.refinery_silhouette', 'props/refinery_silhouette.glb', 45),
+  'prop.cargo_crate': model('prop.cargo_crate', 'props/cargo_crate.glb', 1.1),
+  'prop.barricade': model('prop.barricade', 'props/barricade.glb', 1.3),
+
+  'enemy.walker': {
+    id: 'enemy.walker',
+    file: 'enemies/infected_colonist.glb',
+    kind: 'skinned',
+    heightMeters: 1.75,
+    meshopt: true,
+    clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit', death: 'death' },
+  },
+  'enemy.loader': { ...model('enemy.loader', 'enemies/cargo_loader.glb', 3.2) },
+
+  // Meshy assets (assets-src/meshy/manifest-*.json): ids meshy.<category>.<name>. Weapons: barrel along X, muzzle at -X (1.903 model units long).
+  // Skinned rigs carry armature scale 0.01; clip names are the Meshy animation names. Bloater 'tell' clip (Zombie_Scream) is mapped render-side.
+  'meshy.enemies.fire_bloater': { id: 'meshy.enemies.fire_bloater', file: 'meshy/enemies/fire_bloater.glb', kind: 'skinned', heightMeters: 1.85, clips: { idle: 'Idle', walk: 'Slow_Orc_Walk_inplace', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
+  'meshy.enemies.flame_drone': { id: 'meshy.enemies.flame_drone', file: 'meshy/enemies/flame_drone.glb', lods: ['meshy/enemies/flame_drone_lod1.glb', 'meshy/enemies/flame_drone_lod2.glb'], kind: 'model', heightMeters: 1, forward: '-x', meshopt: true },
+  'meshy.enemies.scorched_miner': { id: 'meshy.enemies.scorched_miner', file: 'meshy/enemies/scorched_miner.glb', kind: 'skinned', heightMeters: 1.75, clips: { idle: 'Idle', walk: 'Stumble_Walk_inplace', run: 'Run_02', attack: 'Attack', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
+  'meshy.enemies.slag_hound': { id: 'meshy.enemies.slag_hound', file: 'meshy/enemies/slag_hound.glb', kind: 'skinned', heightMeters: 1.5, clips: { idle: 'wolf_idle_fight', walk: 'wolf_walk_forward', run: 'wolf_run_fight_forward', attack: 'wolf_jump_start', death: 'wolf_dead' }, forward: '+z', meshopt: true },
+  'meshy.enemies.slagborn': { id: 'meshy.enemies.slagborn', file: 'meshy/enemies/slagborn.glb', kind: 'skinned', heightMeters: 2.4, clips: { idle: 'Idle', walk: 'Slow_Orc_Walk_inplace', attack: 'Heavy_Hammer_Swing', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
+  'meshy.enemies.smelter_priest': { id: 'meshy.enemies.smelter_priest', file: 'meshy/enemies/smelter_priest.glb', kind: 'skinned', heightMeters: 2, clips: { idle: 'Idle', walk: 'Stumble_Walk_inplace', run: 'Run_02', attack: 'Attack', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
+  'meshy.enemies.smelter_zealot': { id: 'meshy.enemies.smelter_zealot', file: 'meshy/enemies/smelter_zealot.glb', kind: 'skinned', heightMeters: 1.75, clips: { idle: 'Idle', walk: 'Stumble_Walk_inplace', run: 'Run_02', attack: 'Attack', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
+  'meshy.pickups.arc_charge': { id: 'meshy.pickups.arc_charge', file: 'meshy/pickups/arc_charge.glb', lods: ['meshy/pickups/arc_charge_lod1.glb', 'meshy/pickups/arc_charge_lod2.glb'], kind: 'model', heightMeters: 0.4, forward: '-z', meshopt: true },
+  'meshy.pickups.coil_cell': { id: 'meshy.pickups.coil_cell', file: 'meshy/pickups/coil_cell.glb', lods: ['meshy/pickups/coil_cell_lod1.glb', 'meshy/pickups/coil_cell_lod2.glb'], kind: 'model', heightMeters: 0.35, forward: '-z', meshopt: true },
+  'meshy.pickups.health_kit': { id: 'meshy.pickups.health_kit', file: 'meshy/pickups/health_kit.glb', lods: ['meshy/pickups/health_kit_lod1.glb', 'meshy/pickups/health_kit_lod2.glb'], kind: 'model', heightMeters: 0.3, forward: '-z', meshopt: true },
+  'meshy.pickups.salvage': { id: 'meshy.pickups.salvage', file: 'meshy/pickups/salvage.glb', lods: ['meshy/pickups/salvage_lod1.glb', 'meshy/pickups/salvage_lod2.glb'], kind: 'model', heightMeters: 0.35, forward: '-z', meshopt: true },
+  'meshy.props.antenna_array': { id: 'meshy.props.antenna_array', file: 'meshy/props/antenna_array.glb', lods: ['meshy/props/antenna_array_lod1.glb', 'meshy/props/antenna_array_lod2.glb'], kind: 'model', heightMeters: 3, forward: '+z', meshopt: true },
+  'meshy.props.blast_gate': { id: 'meshy.props.blast_gate', file: 'meshy/props/blast_gate.glb', lods: ['meshy/props/blast_gate_lod1.glb', 'meshy/props/blast_gate_lod2.glb'], kind: 'model', heightMeters: 5, forward: '-z', meshopt: true },
+  'meshy.props.broken_pipe': { id: 'meshy.props.broken_pipe', file: 'meshy/props/broken_pipe.glb', lods: ['meshy/props/broken_pipe_lod1.glb', 'meshy/props/broken_pipe_lod2.glb'], kind: 'model', heightMeters: 2.4, forward: '+z', meshopt: true },
+  'meshy.props.burnt_effigy_cage': { id: 'meshy.props.burnt_effigy_cage', file: 'meshy/props/burnt_effigy_cage.glb', lods: ['meshy/props/burnt_effigy_cage_lod1.glb', 'meshy/props/burnt_effigy_cage_lod2.glb'], kind: 'model', heightMeters: 1.8, forward: '+z', meshopt: true },
+  'meshy.props.cable_bundle': { id: 'meshy.props.cable_bundle', file: 'meshy/props/cable_bundle.glb', lods: ['meshy/props/cable_bundle_lod1.glb', 'meshy/props/cable_bundle_lod2.glb'], kind: 'model', heightMeters: 0.5, forward: '+z', meshopt: true },
+  'meshy.props.cable_spool': { id: 'meshy.props.cable_spool', file: 'meshy/props/cable_spool.glb', lods: ['meshy/props/cable_spool_lod1.glb', 'meshy/props/cable_spool_lod2.glb'], kind: 'model', heightMeters: 1.6, forward: '-z', meshopt: true },
+  'meshy.props.conveyor_section': { id: 'meshy.props.conveyor_section', file: 'meshy/props/conveyor_section.glb', lods: ['meshy/props/conveyor_section_lod1.glb', 'meshy/props/conveyor_section_lod2.glb'], kind: 'model', heightMeters: 2.6, forward: '-z', meshopt: true },
+  'meshy.props.cooling_tower': { id: 'meshy.props.cooling_tower', file: 'meshy/props/cooling_tower.glb', lods: ['meshy/props/cooling_tower_lod1.glb', 'meshy/props/cooling_tower_lod2.glb'], kind: 'model', heightMeters: 40, forward: '-z', meshopt: true },
+  'meshy.props.crane_hook': { id: 'meshy.props.crane_hook', file: 'meshy/props/crane_hook.glb', lods: ['meshy/props/crane_hook_lod1.glb', 'meshy/props/crane_hook_lod2.glb'], kind: 'model', heightMeters: 2.5, forward: '+z', meshopt: true },
+  'meshy.props.damaged_radio': { id: 'meshy.props.damaged_radio', file: 'meshy/props/damaged_radio.glb', lods: ['meshy/props/damaged_radio_lod1.glb', 'meshy/props/damaged_radio_lod2.glb'], kind: 'model', heightMeters: 0.5, forward: '-z', meshopt: true },
+  'meshy.props.dropship': { id: 'meshy.props.dropship', file: 'meshy/props/dropship.glb', lods: ['meshy/props/dropship_lod1.glb', 'meshy/props/dropship_lod2.glb'], kind: 'model', heightMeters: 5, forward: '-x', meshopt: true },
+  'meshy.props.equipment_crates': { id: 'meshy.props.equipment_crates', file: 'meshy/props/equipment_crates.glb', lods: ['meshy/props/equipment_crates_lod1.glb', 'meshy/props/equipment_crates_lod2.glb'], kind: 'model', heightMeters: 1, forward: '+z', meshopt: true },
+  'meshy.props.fallen_operator': { id: 'meshy.props.fallen_operator', file: 'meshy/props/fallen_operator.glb', lods: ['meshy/props/fallen_operator_lod1.glb', 'meshy/props/fallen_operator_lod2.glb'], kind: 'model', heightMeters: 1.2, forward: '-z', meshopt: true },
+  'meshy.props.floodlight_tower': { id: 'meshy.props.floodlight_tower', file: 'meshy/props/floodlight_tower.glb', lods: ['meshy/props/floodlight_tower_lod1.glb', 'meshy/props/floodlight_tower_lod2.glb'], kind: 'model', heightMeters: 4.5, forward: '-z', meshopt: true },
+  'meshy.props.forklift': { id: 'meshy.props.forklift', file: 'meshy/props/forklift.glb', lods: ['meshy/props/forklift_lod1.glb', 'meshy/props/forklift_lod2.glb'], kind: 'model', heightMeters: 2.2, forward: '+z', meshopt: true },
+  'meshy.props.hazard_barrier': { id: 'meshy.props.hazard_barrier', file: 'meshy/props/hazard_barrier.glb', lods: ['meshy/props/hazard_barrier_lod1.glb', 'meshy/props/hazard_barrier_lod2.glb'], kind: 'model', heightMeters: 0.8, forward: '-z', meshopt: true },
+  'meshy.props.landing_beacon': { id: 'meshy.props.landing_beacon', file: 'meshy/props/landing_beacon.glb', lods: ['meshy/props/landing_beacon_lod1.glb', 'meshy/props/landing_beacon_lod2.glb'], kind: 'model', heightMeters: 1.6, forward: '+z', meshopt: true },
+  'meshy.props.lumen_growth': { id: 'meshy.props.lumen_growth', file: 'meshy/props/lumen_growth.glb', lods: ['meshy/props/lumen_growth_lod1.glb', 'meshy/props/lumen_growth_lod2.glb'], kind: 'model', heightMeters: 1.5, forward: '-z', meshopt: true },
+  'meshy.props.mine_cart': { id: 'meshy.props.mine_cart', file: 'meshy/props/mine_cart.glb', lods: ['meshy/props/mine_cart_lod1.glb', 'meshy/props/mine_cart_lod2.glb'], kind: 'model', heightMeters: 1.2, forward: '+z', meshopt: true },
+  'meshy.props.ore_hopper': { id: 'meshy.props.ore_hopper', file: 'meshy/props/ore_hopper.glb', lods: ['meshy/props/ore_hopper_lod1.glb', 'meshy/props/ore_hopper_lod2.glb'], kind: 'model', heightMeters: 4, forward: '+z', meshopt: true },
+  'meshy.props.ore_sacks': { id: 'meshy.props.ore_sacks', file: 'meshy/props/ore_sacks.glb', lods: ['meshy/props/ore_sacks_lod1.glb', 'meshy/props/ore_sacks_lod2.glb'], kind: 'model', heightMeters: 1.2, forward: '-z', meshopt: true },
+  'meshy.props.pallet_stack': { id: 'meshy.props.pallet_stack', file: 'meshy/props/pallet_stack.glb', lods: ['meshy/props/pallet_stack_lod1.glb', 'meshy/props/pallet_stack_lod2.glb'], kind: 'model', heightMeters: 2, forward: '+z', meshopt: true },
+  'meshy.props.relay_console': { id: 'meshy.props.relay_console', file: 'meshy/props/relay_console.glb', lods: ['meshy/props/relay_console_lod1.glb', 'meshy/props/relay_console_lod2.glb'], kind: 'model', heightMeters: 1.4, forward: '-z', meshopt: true },
+  'meshy.props.relay_uplink': { id: 'meshy.props.relay_uplink', file: 'meshy/props/relay_uplink.glb', lods: ['meshy/props/relay_uplink_lod1.glb', 'meshy/props/relay_uplink_lod2.glb'], kind: 'model', heightMeters: 9, forward: '-z', meshopt: true },
+  'meshy.props.sandbag_wall': { id: 'meshy.props.sandbag_wall', file: 'meshy/props/sandbag_wall.glb', lods: ['meshy/props/sandbag_wall_lod1.glb', 'meshy/props/sandbag_wall_lod2.glb'], kind: 'model', heightMeters: 1.2, forward: '+z', meshopt: true },
+  'meshy.props.scaffold': { id: 'meshy.props.scaffold', file: 'meshy/props/scaffold.glb', lods: ['meshy/props/scaffold_lod1.glb', 'meshy/props/scaffold_lod2.glb'], kind: 'model', heightMeters: 4, forward: '-z', meshopt: true },
+  'meshy.props.server_cabinet': { id: 'meshy.props.server_cabinet', file: 'meshy/props/server_cabinet.glb', lods: ['meshy/props/server_cabinet_lod1.glb', 'meshy/props/server_cabinet_lod2.glb'], kind: 'model', heightMeters: 2, forward: '+z', meshopt: true },
+  'meshy.props.shipping_container': { id: 'meshy.props.shipping_container', file: 'meshy/props/shipping_container.glb', lods: ['meshy/props/shipping_container_lod1.glb', 'meshy/props/shipping_container_lod2.glb'], kind: 'model', heightMeters: 2.6, forward: '+z', meshopt: true },
+  'meshy.props.slag_boulder': { id: 'meshy.props.slag_boulder', file: 'meshy/props/slag_boulder.glb', lods: ['meshy/props/slag_boulder_lod1.glb', 'meshy/props/slag_boulder_lod2.glb'], kind: 'model', heightMeters: 1.5, forward: '+z', meshopt: true },
+  'meshy.props.slag_heap': { id: 'meshy.props.slag_heap', file: 'meshy/props/slag_heap.glb', lods: ['meshy/props/slag_heap_lod1.glb', 'meshy/props/slag_heap_lod2.glb'], kind: 'model', heightMeters: 1.1, forward: '+z', meshopt: true },
+  'meshy.props.slag_ladle': { id: 'meshy.props.slag_ladle', file: 'meshy/props/slag_ladle.glb', lods: ['meshy/props/slag_ladle_lod1.glb', 'meshy/props/slag_ladle_lod2.glb'], kind: 'model', heightMeters: 1.75, forward: '-z', meshopt: true },
+  'meshy.props.smelter_banner': { id: 'meshy.props.smelter_banner', file: 'meshy/props/smelter_banner.glb', lods: ['meshy/props/smelter_banner_lod1.glb', 'meshy/props/smelter_banner_lod2.glb'], kind: 'model', heightMeters: 4, forward: '+z', meshopt: true },
+  'meshy.props.smelter_furnace': { id: 'meshy.props.smelter_furnace', file: 'meshy/props/smelter_furnace.glb', lods: ['meshy/props/smelter_furnace_lod1.glb', 'meshy/props/smelter_furnace_lod2.glb'], kind: 'model', heightMeters: 25, forward: '-z', meshopt: true },
+  'meshy.props.smelter_shrine': { id: 'meshy.props.smelter_shrine', file: 'meshy/props/smelter_shrine.glb', lods: ['meshy/props/smelter_shrine_lod1.glb', 'meshy/props/smelter_shrine_lod2.glb'], kind: 'model', heightMeters: 2, forward: '-z', meshopt: true },
+  'meshy.props.supply_cache': { id: 'meshy.props.supply_cache', file: 'meshy/props/supply_cache.glb', lods: ['meshy/props/supply_cache_lod1.glb', 'meshy/props/supply_cache_lod2.glb'], kind: 'model', heightMeters: 0.6, forward: '-z', meshopt: true },
+  'meshy.props.transformer': { id: 'meshy.props.transformer', file: 'meshy/props/transformer.glb', lods: ['meshy/props/transformer_lod1.glb', 'meshy/props/transformer_lod2.glb'], kind: 'model', heightMeters: 2.2, forward: '+z', meshopt: true },
+  'meshy.props.valve_junction': { id: 'meshy.props.valve_junction', file: 'meshy/props/valve_junction.glb', lods: ['meshy/props/valve_junction_lod1.glb', 'meshy/props/valve_junction_lod2.glb'], kind: 'model', heightMeters: 2.5, forward: '-z', meshopt: true },
+  'meshy.props.vent_grate': { id: 'meshy.props.vent_grate', file: 'meshy/props/vent_grate.glb', lods: ['meshy/props/vent_grate_lod1.glb', 'meshy/props/vent_grate_lod2.glb'], kind: 'model', heightMeters: 0.6, forward: '-z', meshopt: true },
+  'meshy.props.weapon_rack_t25': { id: 'meshy.props.weapon_rack_t25', file: 'meshy/props/weapon_rack_t25.glb', lods: ['meshy/props/weapon_rack_t25_lod1.glb', 'meshy/props/weapon_rack_t25_lod2.glb'], kind: 'model', heightMeters: 1.5, forward: '-z', meshopt: true },
+  'meshy.weapons.arc_scattergun': { id: 'meshy.weapons.arc_scattergun', file: 'meshy/weapons/arc_scattergun.glb', kind: 'model', forward: '-x', meshopt: true },
+  'meshy.weapons.coil_carbine': { id: 'meshy.weapons.coil_carbine', file: 'meshy/weapons/coil_carbine.glb', kind: 'model', forward: '-x', meshopt: true },
+  'meshy.weapons.service_emitter': { id: 'meshy.weapons.service_emitter', file: 'meshy/weapons/service_emitter.glb', kind: 'model', forward: '-x', meshopt: true },
+
+
+  'meshy.props.catwalk_stairs': { id: 'meshy.props.catwalk_stairs', file: 'meshy/props/catwalk_stairs.glb', lods: ['meshy/props/catwalk_stairs_lod1.glb', 'meshy/props/catwalk_stairs_lod2.glb'], kind: 'model', heightMeters: 3.0, forward: '-z', meshopt: true },
+  'meshy.props.barrel_cluster': { id: 'meshy.props.barrel_cluster', file: 'meshy/props/barrel_cluster.glb', lods: ['meshy/props/barrel_cluster_lod1.glb', 'meshy/props/barrel_cluster_lod2.glb'], kind: 'model', heightMeters: 1.0, forward: '-z', meshopt: true },
+  'meshy.props.steam_vent_stack': { id: 'meshy.props.steam_vent_stack', file: 'meshy/props/steam_vent_stack.glb', lods: ['meshy/props/steam_vent_stack_lod1.glb', 'meshy/props/steam_vent_stack_lod2.glb'], kind: 'model', heightMeters: 3.0, forward: '-z', meshopt: true },
+
+  'tex.slag': { id: 'tex.slag', file: 'textures/ground/slag_ground.webp', kind: 'texture' },
+  'tex.cooling_slag': { id: 'tex.cooling_slag', file: 'textures/ground/cooling_slag.webp', kind: 'texture' },
+  'tex.grit': { id: 'tex.grit', file: 'textures/ground/industrial_grit.webp', kind: 'texture' },
+  'tex.steel_grating': { id: 'tex.steel_grating', file: 'textures/ground/steel_grating.webp', kind: 'texture' },
+  'tex.steel_plating': { id: 'tex.steel_plating', file: 'textures/ground/steel_plating.webp', kind: 'texture' },
+  'tex.concrete': { id: 'tex.concrete', file: 'textures/ground/military_concrete.webp', kind: 'texture' },
+  'tex.lumen': { id: 'tex.lumen', file: 'textures/ground/lumen_infested.webp', kind: 'texture' },
+  'tex.scorched': { id: 'tex.scorched', file: 'textures/ground/scorched_ground.webp', kind: 'texture' },
+
+  'audio.amb.industrial': { id: 'audio.amb.industrial', file: 'audio/amb/industrial.ogg', kind: 'audio' },
+  'audio.music.refinery': { id: 'audio.music.refinery', file: 'audio/music/refinery_district.ogg', kind: 'audio' },
+
+  // --- Cinder Flats (docs/cinder-flats-plan.md) ---------------------------------------------------
+  // Ashfall files copied unmodified (ids ashfall.<props|env|tex>.<name>); heights from Ashfall assets/manifest.json
+  // (tyre / rim / jerrycan have no manifest height: measured estimates).
+  ...ashfallProps({ crashed_lander: 3, meridian_freighter: 16, water_tanker: 3.4, fuel_station: 6, motorbike: 1.1, escape_pod: 2.4, explosive_barrel: 1.1, generator: 1.8 }),
+  ...ashfallEnv({ debris_rock: 0.4, moon_rock_a: 0.6, moon_rock_b: 0.6, moon_rock_c: 0.6, old_tyre: 0.9, wheel_rim: 0.7, jerrycan: 0.5 }),
+  ...ashfallTex(['ash_plain', 'cracked_asphalt', 'dry_silt', 'rail_track', 'scorched_flagstones']),
+  // Meshy "later kit" props promoted from assets-src/meshy/later (heights: assets-src/meshy/manifest-later2.json).
+  ...meshyProps({ burnt_hab_module: 2.0, wrecked_crawler_truck: 1.6, ash_dune_rock: 2.5, broken_pylon: 0.88, road_sign_post: 3.0, ash_ridge: 1.0, rock_ridge: 2.2, cliff_face: 5.0, wreck_ribs: 4.0, dead_lumen: 1.5, colonist_cairn: 1.2, guard_rail: 0.75, street_lamp: 5.0, fuel_seam_pipe: 1.0 }),
+  // Lumen Crawler: true quadruped, rig ~0.58 w x 1.0 h x 1.86 l, length along +Z (decimated to ~6k tris).
+  'meshy.enemies.lumen_crawler': { id: 'meshy.enemies.lumen_crawler', file: 'meshy/enemies/lumen_crawler.glb', kind: 'skinned', heightMeters: 1.0, clips: { idle: 'wolf_idle_fight', walk: 'wolf_walk_forward', run: 'wolf_run_fight_forward', attack: 'wolf_jump_start', death: 'wolf_dead' }, forward: '+z', meshopt: true },
+  'audio.music.cinder': { id: 'audio.music.cinder', file: 'audio/music/cinder_flats.ogg', kind: 'audio' },
+};

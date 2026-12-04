@@ -137,6 +137,8 @@ export type TriggerKind =
   | 'repulsion_chamber' // arc pellets push light enemies
   | 'cold_chamber' // first pull after reload fires a piercing slug
   | 'backwash' // a shot that damages >= N enemies emits stagger cone
+  | 'mass_driver' // pierce damage multiplier marker
+  | 'on_pick' // one-shot effect applied when picked (e.g. heal)
   | 'pact'; // weapon pact commitment marker
 
 export interface TriggeredEffect {
@@ -216,7 +218,7 @@ export interface DamageEvent {
   point: Vec3;
 }
 
-export type EnemyKind = 'walker' | 'hound' | 'drone' | 'loader';
+export type EnemyKind = 'walker' | 'hound' | 'drone' | 'loader' | 'bloater' | 'slagborn' | 'crawler';
 
 export type EnemyState =
   | 'spawning'

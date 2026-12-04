@@ -1,0 +1,200 @@
+[
+ {
+  "id": "meshy.props.ash_ridge",
+  "file": "meshy/props/ash_ridge.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/ash_ridge_lod1.glb",
+   "meshy/props/ash_ridge_lod2.glb"
+  ],
+  "heightMeters": 1,
+  "tris": 7656,
+  "bytes": 186960,
+  "forward": "+z",
+  "role": "Wind-carved ash dune ridge (~8-11 m long, long axis ~43 deg off +X in model space; scale with height 0.6-1.0) to soften mesa bases and break flat ground",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241bd-643c-7308-8d1b-31c3f6158434",
+   "01a241bd-d7ab-71f2-9592-7561dcf1370b"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 1"
+ },
+ {
+  "id": "meshy.props.rock_ridge",
+  "file": "meshy/props/rock_ridge.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/rock_ridge_lod1.glb",
+   "meshy/props/rock_ridge_lod2.glb"
+  ],
+  "heightMeters": 2.2,
+  "tris": 10530,
+  "bytes": 427444,
+  "forward": "+z",
+  "role": "Eroded dark rock outcrop with ash drifts for mesa tops/edges",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241bd-7747-70bb-8351-ebc10cead60a",
+   "01a241bd-dc7d-77bd-a988-9b56cd6949d7"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 2.2"
+ },
+ {
+  "id": "meshy.props.cliff_face",
+  "file": "meshy/props/cliff_face.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/cliff_face_lod1.glb",
+   "meshy/props/cliff_face_lod2.glb"
+  ],
+  "heightMeters": 5,
+  "tris": 12743,
+  "bytes": 366068,
+  "forward": "+z",
+  "role": "Weathered rock cliff slab, detailed +Z face, to dress the perimeter cliff boxes",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241bd-79d8-76f8-882e-b556abca2770",
+   "01a241bd-e227-7582-82ba-9e22888d246c"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 5"
+ },
+ {
+  "id": "meshy.props.wreck_ribs",
+  "file": "meshy/props/wreck_ribs.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/wreck_ribs_lod1.glb",
+   "meshy/props/wreck_ribs_lod2.glb"
+  ],
+  "heightMeters": 4,
+  "tris": 8855,
+  "bytes": 480532,
+  "forward": "+z",
+  "role": "Half-buried crashed hauler hull ribs on an ash mound, mid-scale cover",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241c3-4001-772b-bb4e-33149c5748c3",
+   "01a241c3-b650-7761-b004-eea22239f912"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 4"
+ },
+ {
+  "id": "meshy.props.dead_lumen",
+  "file": "meshy/props/dead_lumen.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/dead_lumen_lod1.glb",
+   "meshy/props/dead_lumen_lod2.glb"
+  ],
+  "heightMeters": 1.5,
+  "tris": 6253,
+  "bytes": 429344,
+  "forward": "+z",
+  "role": "Dead ash-covered Lumen crystal husk cluster, faint green core",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241c3-4236-7188-9421-b8d6b34b22db",
+   "01a241c3-bd13-73a4-ab93-9ee635c81765"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 1.5"
+ },
+ {
+  "id": "meshy.props.colonist_cairn",
+  "file": "meshy/props/colonist_cairn.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/colonist_cairn_lod1.glb",
+   "meshy/props/colonist_cairn_lod2.glb"
+  ],
+  "heightMeters": 1.2,
+  "tris": 6082,
+  "bytes": 248012,
+  "forward": "+z",
+  "role": "Stone cairn grave marker with scrap-metal marker plate",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241c3-4522-75e7-b078-d463854bdd81",
+   "01a241c3-c4c8-735b-8f2c-ac3dd3f96a7f"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 1.2"
+ },
+ {
+  "id": "meshy.props.guard_rail",
+  "file": "meshy/props/guard_rail.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/guard_rail_lod1.glb",
+   "meshy/props/guard_rail_lod2.glb"
+  ],
+  "heightMeters": 0.75,
+  "tris": 7822,
+  "bytes": 409152,
+  "forward": "+z",
+  "role": "Bent highway guard-rail segment on posts (4.1 m long, long axis X)",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241c4-4dfe-72c8-bc1b-d6b62ad0c1ec",
+   "01a241c5-c763-7222-8407-53eab1bc27fa"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 0.75"
+ },
+ {
+  "id": "meshy.props.street_lamp",
+  "file": "meshy/props/street_lamp.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/street_lamp_lod1.glb",
+   "meshy/props/street_lamp_lod2.glb"
+  ],
+  "heightMeters": 5,
+  "tris": 7744,
+  "bytes": 547544,
+  "forward": "+z",
+  "role": "Broken leaning colony street lamp post",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241c4-5077-705e-ba78-2316fae69592",
+   "01a241c5-cc58-701e-acfb-a32685d2b781"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 5"
+ },
+ {
+  "id": "meshy.props.fuel_seam_pipe",
+  "file": "meshy/props/fuel_seam_pipe.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/fuel_seam_pipe_lod1.glb",
+   "meshy/props/fuel_seam_pipe_lod2.glb"
+  ],
+  "heightMeters": 1,
+  "tris": 7905,
+  "bytes": 340464,
+  "forward": "+z",
+  "role": "Cracked half-buried fuel pipeline section (4 m long, axis X); burnt stain/ash patch from the concept did not survive meshing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a241c4-547f-76e9-b572-1089f00c2499",
+   "01a241c5-d0f7-7031-8bc2-c6b49345462c"
+  ],
+  "credits": 18,
+  "notes": "smart-topology textured; optimized with --height 1"
+ }
+]

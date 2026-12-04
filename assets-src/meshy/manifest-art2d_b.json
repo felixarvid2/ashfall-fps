@@ -1,0 +1,83 @@
+[
+  {
+    "id": "meshy.ui.sector_yard",
+    "file": "meshy/ui/sector_yard.webp",
+    "role": "sector_yard",
+    "prompt": "Painterly dark industrial sci-fi matte painting, wide establishing shot of the Conveyor Loading Yard of a vast burning refinery at dusk. A long raised conveyor line runs across the frame toward a steel gate, ore hoppers and silos beside it, heavy black smoke rolling overhead, orange fire light from furnace vents, sickly green Lumen glow in the smoke, scorched gunmetal and rust, cinematic, moody, high detail. No text, no letters, no logos, no UI, no frame, no border, no people in focus.",
+    "model": "nano-banana-2",
+    "task": "01a22b8f-b5ad-7276-9ae6-77416efb3e46",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.sector_slag",
+    "file": "meshy/ui/sector_slag.webp",
+    "role": "sector_slag",
+    "prompt": "Painterly dark industrial sci-fi matte painting, the Slag Fields: vast black cooled-slag plains with glowing orange cracks and venting steam, beneath an enormous derelict gantry crane silhouetted against the sky, heavy black smoke, orange fire light from below, sickly green Lumen accents in the haze, scorched gunmetal and rust, cinematic, moody, high detail. No text, no letters, no logos, no UI, no frame, no border, no people in focus.",
+    "model": "nano-banana-2",
+    "task": "01a22b8f-d1de-711e-9358-23084ed0f1ba",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.sector_relay",
+    "file": "meshy/ui/sector_relay.webp",
+    "role": "sector_relay",
+    "prompt": "Painterly dark industrial sci-fi matte painting, a compromised relay station: a tall lattice signal mast on a raised platform, overgrown with clusters of glowing green Lumen crystals, beaming a faint green light up into drifting ash clouds, dark sky, distant refinery silhouettes, black smoke, scorched gunmetal and rust, a touch of orange fire light at the base, cinematic, moody, high detail. No text, no letters, no logos, no UI, no frame, no border, no people in focus.",
+    "model": "nano-banana-2",
+    "task": "01a22b8f-efc9-74dc-9bbd-5add820bff03",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.results_extracted",
+    "file": "meshy/ui/results_extracted.webp",
+    "role": "results_extracted",
+    "prompt": "Painterly dark industrial sci-fi matte painting at dawn: a sleek unmarked recovery VTOL gunship with plain dark hull and no markings, lifting off from a landing pad high above a burning refinery, rotor wash stirring ash, orange sunrise light breaking through black smoke, a faint sickly green Lumen glow in the clouds, a sense of escape, scorched gunmetal and rust, cinematic, moody, high detail. No text, no numbers, no letters, no insignia, no logos, no UI, no frame, no border, no people in focus.",
+    "model": "nano-banana-2",
+    "task": "01a22b90-cae2-7226-81d5-d7b101c14c6b",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.results_dead",
+    "file": "meshy/ui/results_dead.webp",
+    "role": "results_dead",
+    "prompt": "Painterly dark industrial sci-fi matte painting, close moody still life on the ground: a fallen operator helmet resting on cooled black slag, a few glowing embers scattered nearby, drifting ash, a faint sickly green Lumen glow creeping in from the dark background, dim orange fire light far off, scorched gunmetal, cinematic, high detail, no gore, no blood. No text, no letters, no logos, no UI, no frame, no border.",
+    "model": "nano-banana-2",
+    "task": "01a22b90-593a-7419-8836-c1aad68688ce",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.loading_bg",
+    "file": "meshy/ui/loading_bg.webp",
+    "role": "loading_bg",
+    "prompt": "Painterly dark industrial sci-fi matte painting, a moody wide shot of a vast refinery at night, dominated by a huge smokestack called The Pillar pouring fire and sparks into a black smoke sky, most of the frame dark and empty with deep shadows and soft haze so it works under a loading bar overlay, a few faint orange lights in the distance, sickly green Lumen haze at the edges, scorched gunmetal and rust, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border, no people in focus.",
+    "model": "nano-banana-2",
+    "task": "01a22b90-74d6-7663-8c94-05163ab935e2",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.enemy_codex_walker",
+    "file": "meshy/ui/enemy_codex_walker.webp",
+    "role": "enemy_codex_walker",
+    "prompt": "Painterly dark industrial sci-fi character portrait, bust of a Lumen-infected refinery worker in a torn grey coverall and scorched hard hat, face half-hidden in shadow, sickly green Lumen crystals growing out of the skin of the neck and cheek and glowing faintly, black smoke behind, orange fire light rim lighting, scorched gunmetal and rust, dark moody background, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border, no gore, no blood.",
+    "model": "nano-banana-2",
+    "task": "01a22b91-3587-7780-ac17-86726eacf909",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.enemy_codex_loader",
+    "file": "meshy/ui/enemy_codex_loader.webp",
+    "role": "enemy_codex_loader",
+    "prompt": "Painterly dark industrial sci-fi character portrait, a corrupted heavy cargo-loader mech, bulky scorched gunmetal frame with chipped off-white plating and rusted hazard-orange panels, sickly green Lumen crystal veins spreading across its armor and glowing through cracks, glowing green optic sensor, black smoke and drifting embers behind, orange fire light, dark moody background, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border.",
+    "model": "nano-banana-2",
+    "task": "01a22b91-553f-7440-aae3-7195c39e37cf",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.sector_cinder",
+    "file": "meshy/ui/sector_cinder.webp",
+    "role": "sector_cinder",
+    "prompt": "Painterly dark sci-fi concept art, the Cinder Flats: a vast grey ash wasteland outside a burning ore refinery at dusk, wind-driven ash storm, a half-buried crashed cargo lander, burnt-out colony habitat modules and a wrecked mining crawler truck along a cracked colony road (Route 7), faint sickly green Lumen glow seeping from fissures in the ash, refinery smokestacks and fire on the horizon, muted grey-brown palette with orange fire accents, no people, no text, no letters, no logos, no frame.",
+    "model": "nano-banana-2",
+    "task": "01a241a3-b594-7680-bf54-deaa1d1f53d2",
+    "credits": 6
+  }
+]

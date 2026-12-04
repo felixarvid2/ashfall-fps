@@ -1,0 +1,627 @@
+[
+ {
+  "id": "meshy.pickups.arc_charge",
+  "file": "meshy/pickups/arc_charge.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/pickups/arc_charge_lod1.glb",
+   "meshy/pickups/arc_charge_lod2.glb"
+  ],
+  "heightMeters": 0.4,
+  "tris": 3056,
+  "bytes": 387644,
+  "forward": "-z",
+  "bboxMeters": [
+   0.25,
+   0.4,
+   0.25
+  ],
+  "role": "Arc charge ammo pickup",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b7f-c260-77bc-9e8e-403b1a57815b",
+   "01a22b80-670f-7292-ad4e-33899696d3aa"
+  ],
+  "credits": 18,
+  "notes": "Arc charge ammo pickup (blue-white capacitor canister). Glowing band is baked in albedo; emissive-hint the pale band."
+ },
+ {
+  "id": "meshy.pickups.health_kit",
+  "file": "meshy/pickups/health_kit.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/pickups/health_kit_lod1.glb",
+   "meshy/pickups/health_kit_lod2.glb"
+  ],
+  "heightMeters": 0.3,
+  "tris": 3106,
+  "bytes": 450180,
+  "forward": "-z",
+  "bboxMeters": [
+   0.41,
+   0.3,
+   0.25
+  ],
+  "role": "Health pickup",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b7f-c4ae-7553-972b-a28e960a190f",
+   "01a22b80-6d94-71c4-ba26-f07ad807af7e"
+  ],
+  "credits": 18,
+  "notes": "Health pickup: refinery med injector case, white/teal stripe. Width 0.41 m."
+ },
+ {
+  "id": "meshy.pickups.salvage",
+  "file": "meshy/pickups/salvage.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/pickups/salvage_lod1.glb",
+   "meshy/pickups/salvage_lod2.glb"
+  ],
+  "heightMeters": 0.35,
+  "tris": 3064,
+  "bytes": 278132,
+  "forward": "-z",
+  "bboxMeters": [
+   0.35,
+   0.35,
+   0.31
+  ],
+  "role": "Salvage pickup",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b7f-c7d2-7696-8ff7-88a870dd9413",
+   "01a22b80-7322-7758-b3a1-dff7719c4799",
+   "01a22b93-ba59-76d1-9a05-dd4a651bc8d8",
+   "01a22b94-21b7-753d-a2c3-bf77fc40a2e0"
+  ],
+  "credits": 36,
+  "notes": "Salvage/scrap pickup: strapped bundle. Re-rolled once (first mesh was a flat slab)."
+ },
+ {
+  "id": "meshy.props.relay_uplink",
+  "file": "meshy/props/relay_uplink.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/relay_uplink_lod1.glb",
+   "meshy/props/relay_uplink_lod2.glb"
+  ],
+  "heightMeters": 9,
+  "tris": 19917,
+  "bytes": 1417612,
+  "forward": "-z",
+  "bboxMeters": [
+   2.35,
+   9,
+   2.62
+  ],
+  "role": "Objective: relay uplink to cut",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.1",
+  "tasks": [
+   "01a22b81-63da-762e-ba0f-b87cfe0fbada",
+   "01a22b81-e7b0-70f1-9a0c-e4158c8410f8"
+  ],
+  "credits": 36,
+  "notes": "Run goal: compromised relay mast with dish, Lumen crystal growth. Green veins/crystals are baked; emissive hint on green. Footprint ~2.3x2.6 m."
+ },
+ {
+  "id": "meshy.props.relay_console",
+  "file": "meshy/props/relay_console.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/relay_console_lod1.glb",
+   "meshy/props/relay_console_lod2.glb"
+  ],
+  "heightMeters": 1.4,
+  "tris": 8109,
+  "bytes": 401940,
+  "forward": "-z",
+  "bboxMeters": [
+   1.38,
+   1.4,
+   1.15
+  ],
+  "role": "Shutdown terminal with lever",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b84-80ef-740a-803e-a2b47bab2244",
+   "01a22b85-7fed-7038-88c9-e6465b294d81"
+  ],
+  "credits": 21,
+  "notes": "Relay shutdown terminal with red lever and cracked screen. Interaction point; lever is part of the mesh (static)."
+ },
+ {
+  "id": "meshy.props.dropship",
+  "file": "meshy/props/dropship.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/dropship_lod1.glb",
+   "meshy/props/dropship_lod2.glb"
+  ],
+  "heightMeters": 5,
+  "tris": 19469,
+  "bytes": 1190328,
+  "forward": "-x",
+  "bboxMeters": [
+   9.37,
+   5,
+   5.62
+  ],
+  "role": "Extraction dropship on pad",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.1",
+  "tasks": [
+   "01a22b81-6665-7411-abc4-10e5d932c325",
+   "01a22b81-ed84-7277-b27a-5397e5a09ff5"
+  ],
+  "credits": 36,
+  "notes": "Extraction VTOL on skids, open rear ramp. Nose toward -X, open ramp at +X (judged from render); 9.4 m long x 5.6 m wide at 5 m tall."
+ },
+ {
+  "id": "meshy.props.supply_cache",
+  "file": "meshy/props/supply_cache.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/supply_cache_lod1.glb",
+   "meshy/props/supply_cache_lod2.glb"
+  ],
+  "heightMeters": 0.6,
+  "tris": 5896,
+  "bytes": 465976,
+  "forward": "-z",
+  "bboxMeters": [
+   1.08,
+   0.6,
+   0.67
+  ],
+  "role": "Supply cache crate",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b84-8360-72d3-abf9-fa453152542c",
+   "01a22b85-8635-7757-a888-2d7aec70038e"
+  ],
+  "credits": 18,
+  "notes": "Recovery-team supply crate with hazard stripes (closed lid). Width 1.08 m."
+ },
+ {
+  "id": "meshy.props.damaged_radio",
+  "file": "meshy/props/damaged_radio.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/damaged_radio_lod1.glb",
+   "meshy/props/damaged_radio_lod2.glb"
+  ],
+  "heightMeters": 0.5,
+  "tris": 4717,
+  "bytes": 405564,
+  "forward": "-z",
+  "bboxMeters": [
+   0.2,
+   0.5,
+   0.14
+  ],
+  "role": "Story prop: damaged field radio",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b84-85f8-774d-a4aa-56f67d257fd4",
+   "01a22b85-8b9e-74a5-9334-0fee6919df58"
+  ],
+  "credits": 18,
+  "notes": "Dented field radio pack with antenna; antenna is thin (0.5 m total height)."
+ },
+ {
+  "id": "meshy.props.fallen_operator",
+  "file": "meshy/props/fallen_operator.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/fallen_operator_lod1.glb",
+   "meshy/props/fallen_operator_lod2.glb"
+  ],
+  "heightMeters": 1.2,
+  "tris": 20234,
+  "bytes": 1169340,
+  "forward": "-z",
+  "bboxMeters": [
+   0.85,
+   1.2,
+   1.85
+  ],
+  "role": "Story prop: fallen operator",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.1",
+  "tasks": [
+   "01a22b81-68cd-7374-b706-5693526e3a3a",
+   "01a22b81-f983-735f-8165-b7084f4ccae2"
+  ],
+  "credits": 36,
+  "notes": "Dead recovery operator slumped against a crate, seated, non-gory. Legs outstretched ~1.85 m long. Visor has a faint red glint baked in."
+ },
+ {
+  "id": "meshy.props.conveyor_section",
+  "file": "meshy/props/conveyor_section.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/conveyor_section_lod1.glb",
+   "meshy/props/conveyor_section_lod2.glb"
+  ],
+  "heightMeters": 2.6,
+  "tris": 13007,
+  "bytes": 493308,
+  "forward": "-z",
+  "bboxMeters": [
+   6.19,
+   2.6,
+   2.24
+  ],
+  "role": "Yard central cover conveyor",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b86-4396-7465-ba63-e5d085fee78b",
+   "01a22b87-47d8-722a-aa97-55f2c04ca0a7"
+  ],
+  "credits": 18,
+  "notes": "Central yard cover: belt on steel frame, boxy hood. 6.2 m long, 2.2 m deep, 2.6 m tall."
+ },
+ {
+  "id": "meshy.props.vent_grate",
+  "file": "meshy/props/vent_grate.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/vent_grate_lod1.glb",
+   "meshy/props/vent_grate_lod2.glb"
+  ],
+  "heightMeters": 0.6,
+  "tris": 8495,
+  "bytes": 271524,
+  "forward": "-z",
+  "bboxMeters": [
+   1.98,
+   0.6,
+   1.99
+  ],
+  "role": "Slag vent grate (floor hazard dressing)",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b86-4600-76a4-a5a5-6ec971749332",
+   "01a22b87-4d19-7568-b4ae-272865768d07"
+  ],
+  "credits": 18,
+  "notes": "Slag vent: round grate in scorched collar, ~2 m diameter, 0.6 m tall; solid dome under grate; baked heat glow in albedo."
+ },
+ {
+  "id": "meshy.props.blast_gate",
+  "file": "meshy/props/blast_gate.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/blast_gate_lod1.glb",
+   "meshy/props/blast_gate_lod2.glb"
+  ],
+  "heightMeters": 5,
+  "tris": 10542,
+  "bytes": 376572,
+  "forward": "-z",
+  "bboxMeters": [
+   5.61,
+   5,
+   1.19
+  ],
+  "role": "Sector blast gate",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b86-4875-770c-87e2-5906150d80c3",
+   "01a22b87-539f-72ff-a90b-91893bc331da",
+   "01a22b93-b823-7154-a894-84d43ecb5203",
+   "01a22b94-1ba4-7160-87a8-be454c1c52f5"
+  ],
+  "credits": 36,
+  "notes": "Double-leaf sector blast gate in thick frame, leaves slightly ajar. 5.6 m wide x 5 m tall x 1.2 m deep (scale x by 1.07 for 6 m). Re-rolled once (first mesh was a solid 5 m deep box)."
+ },
+ {
+  "id": "meshy.props.hazard_barrier",
+  "file": "meshy/props/hazard_barrier.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/hazard_barrier_lod1.glb",
+   "meshy/props/hazard_barrier_lod2.glb"
+  ],
+  "heightMeters": 0.8,
+  "tris": 8161,
+  "bytes": 592184,
+  "forward": "-z",
+  "bboxMeters": [
+   2.17,
+   0.8,
+   0.62
+  ],
+  "role": "Jersey barrier cover",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b88-52c6-777b-a160-eca1d31aff19",
+   "01a22b8a-32d9-76c1-a31b-51593593f562"
+  ],
+  "credits": 18,
+  "notes": "Concrete jersey barrier with hazard paint, 2.2 m long."
+ },
+ {
+  "id": "meshy.props.slag_ladle",
+  "file": "meshy/props/slag_ladle.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/slag_ladle_lod1.glb",
+   "meshy/props/slag_ladle_lod2.glb"
+  ],
+  "heightMeters": 1.75,
+  "tris": 11808,
+  "bytes": 345372,
+  "forward": "-z",
+  "bboxMeters": [
+   2.55,
+   1.75,
+   1.82
+  ],
+  "role": "Slag ladle cart dressing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b88-557a-73ca-a730-cff66ec93e68",
+   "01a22b8a-4997-7648-b236-24167585aa86"
+  ],
+  "credits": 18,
+  "notes": "Slag pot ladle cart on short rail segment; 2.55 x 1.8 m footprint."
+ },
+ {
+  "id": "meshy.props.valve_junction",
+  "file": "meshy/props/valve_junction.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/valve_junction_lod1.glb",
+   "meshy/props/valve_junction_lod2.glb"
+  ],
+  "heightMeters": 2.5,
+  "tris": 10136,
+  "bytes": 313976,
+  "forward": "-z",
+  "bboxMeters": [
+   1.55,
+   2.5,
+   1.51
+  ],
+  "role": "Pipe valve junction dressing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b88-57d4-7232-a10e-0634ea72220a",
+   "01a22b8a-4f94-75bd-896f-81a76774e54b"
+  ],
+  "credits": 18,
+  "notes": "Pipe cross junction with red valve wheel (no numerals); 1.55 x 1.5 m footprint."
+ },
+ {
+  "id": "meshy.props.floodlight_tower",
+  "file": "meshy/props/floodlight_tower.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/floodlight_tower_lod1.glb",
+   "meshy/props/floodlight_tower_lod2.glb"
+  ],
+  "heightMeters": 4.5,
+  "tris": 12032,
+  "bytes": 509132,
+  "forward": "-z",
+  "bboxMeters": [
+   3.11,
+   4.5,
+   1.57
+  ],
+  "role": "Floodlight tower dressing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b8b-34e5-7024-b92a-37a0f4a91b4e",
+   "01a22b8d-12d4-7098-adcb-64a1ab7cef19"
+  ],
+  "credits": 18,
+  "notes": "Mobile floodlight tower on trailer; lamps unlit (add emissive/point light at lamp heads at top). Tow bar side 3.1 m long."
+ },
+ {
+  "id": "meshy.props.smelter_shrine",
+  "file": "meshy/props/smelter_shrine.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/smelter_shrine_lod1.glb",
+   "meshy/props/smelter_shrine_lod2.glb"
+  ],
+  "heightMeters": 2,
+  "tris": 11473,
+  "bytes": 470452,
+  "forward": "-z",
+  "bboxMeters": [
+   1.85,
+   2,
+   1.66
+  ],
+  "role": "Smelter cult shrine dressing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b8b-374b-754f-9e9c-2a3acf6392e3",
+   "01a22b8d-1816-7031-8121-aed2619be5b3"
+  ],
+  "credits": 18,
+  "notes": "Fire-cult shrine: scrap effigy, candles in tins, burnt cloth; 1.85 x 1.66 m base."
+ },
+ {
+  "id": "meshy.props.lumen_growth",
+  "file": "meshy/props/lumen_growth.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/lumen_growth_lod1.glb",
+   "meshy/props/lumen_growth_lod2.glb"
+  ],
+  "heightMeters": 1.5,
+  "tris": 9054,
+  "bytes": 430696,
+  "forward": "-z",
+  "bboxMeters": [
+   1.04,
+   1.5,
+   1.19
+  ],
+  "role": "Lumen growth dressing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b8b-39ca-74c7-977d-725ce45817d4",
+   "01a22b8d-1d29-711e-9a47-cc0e0365c386"
+  ],
+  "credits": 18,
+  "notes": "Lumen crystals bursting from cracked housing; crystals/veins are green in albedo (look yellowish under warm test light); emissive hint on green."
+ },
+ {
+  "id": "meshy.props.ore_sacks",
+  "file": "meshy/props/ore_sacks.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/ore_sacks_lod1.glb",
+   "meshy/props/ore_sacks_lod2.glb"
+  ],
+  "heightMeters": 1.2,
+  "tris": 7875,
+  "bytes": 446780,
+  "forward": "-z",
+  "bboxMeters": [
+   1.43,
+   1.2,
+   1.07
+  ],
+  "role": "Ore sacks dressing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b8e-0b0d-77ab-9cec-514dd85c44e2",
+   "01a22b8e-fd84-74ce-a32f-8e0aff9adef1"
+  ],
+  "credits": 18,
+  "notes": "Stacked ore sacks on a pallet."
+ },
+ {
+  "id": "meshy.props.cable_spool",
+  "file": "meshy/props/cable_spool.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/cable_spool_lod1.glb",
+   "meshy/props/cable_spool_lod2.glb"
+  ],
+  "heightMeters": 1.6,
+  "tris": 7972,
+  "bytes": 368160,
+  "forward": "-z",
+  "bboxMeters": [
+   1.6,
+   1.6,
+   0.96
+  ],
+  "role": "Cable spool dressing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b8e-0db3-7325-9aad-54a884c7e5d7",
+   "01a22b8f-02ad-736c-a5a3-6a04b2588c93"
+  ],
+  "credits": 18,
+  "notes": "Cable reel on its side (axis along z); 1.6 m diameter x 0.96 m wide."
+ },
+ {
+  "id": "meshy.props.scaffold",
+  "file": "meshy/props/scaffold.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/scaffold_lod1.glb",
+   "meshy/props/scaffold_lod2.glb"
+  ],
+  "heightMeters": 4,
+  "tris": 13805,
+  "bytes": 400652,
+  "forward": "-z",
+  "bboxMeters": [
+   2.52,
+   4,
+   2
+  ],
+  "role": "Scaffold dressing",
+  "conceptModel": "nano-banana",
+  "meshModel": "meshy-t2.5",
+  "tasks": [
+   "01a22b8e-104a-773d-be1b-94f6583d33d6",
+   "01a22b8f-088c-74bc-83e5-2666230927f6"
+  ],
+  "credits": 18,
+  "notes": "Two-level scaffold tower with platform and ladder; 2.5 x 2.0 m footprint."
+ },
+ {
+  "id": "meshy.props.cooling_tower",
+  "file": "meshy/props/cooling_tower.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/cooling_tower_lod1.glb",
+   "meshy/props/cooling_tower_lod2.glb"
+  ],
+  "heightMeters": 40,
+  "tris": 19907,
+  "bytes": 922516,
+  "forward": "-z",
+  "bboxMeters": [
+   32.32,
+   40,
+   33.34
+  ],
+  "role": "Distant landmark cooling tower",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.1",
+  "tasks": [
+   "01a22b90-1b02-7716-93d9-c86ee599a8c4",
+   "01a22b91-1018-736e-bcb6-13aa1590d750"
+  ],
+  "credits": 36,
+  "notes": "Landmark cracked hyperbolic cooling tower; model scaled to 40 m tall as normalised, rescale freely. Faint green veins near base."
+ },
+ {
+  "id": "meshy.props.smelter_furnace",
+  "file": "meshy/props/smelter_furnace.glb",
+  "kind": "model",
+  "lods": [
+   "meshy/props/smelter_furnace_lod1.glb",
+   "meshy/props/smelter_furnace_lod2.glb"
+  ],
+  "heightMeters": 25,
+  "tris": 17433,
+  "bytes": 973300,
+  "forward": "-z",
+  "bboxMeters": [
+   18.48,
+   25,
+   19.56
+  ],
+  "role": "Distant landmark smelter furnace",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.1",
+  "tasks": [
+   "01a22b90-1d69-71f7-bae7-48e82dccbca0",
+   "01a22b91-16df-76ea-808d-118d2d4919cc"
+  ],
+  "credits": 36,
+  "notes": "Landmark blast furnace with chute, pipes and glowing mouth (orange glow baked); emissive hint on furnace mouth/slag runner. Normalised to 25 m tall."
+ }
+]
