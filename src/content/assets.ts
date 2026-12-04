@@ -16,6 +16,17 @@ const model = (id: string, file: string, heightMeters: number): AssetEntry => ({
   meshopt: true,
 });
 
+const ashfallProps = (m: Record<string, number>): Record<string, AssetEntry> =>
+  Object.fromEntries(Object.entries(m).map(([n, h]) => [`ashfall.props.${n}`, model(`ashfall.props.${n}`, `props/${n}.glb`, h)]));
+const ashfallEnv = (m: Record<string, number>): Record<string, AssetEntry> =>
+  Object.fromEntries(Object.entries(m).map(([n, h]) => [`ashfall.env.${n}`, model(`ashfall.env.${n}`, `environment/${n}.glb`, h)]));
+const ashfallTex = (names: string[]): Record<string, AssetEntry> =>
+  Object.fromEntries(names.map((n) => [`ashfall.tex.${n}`, { id: `ashfall.tex.${n}`, file: `textures/ground/${n}.webp`, kind: 'texture' } as AssetEntry]));
+const meshyProps = (m: Record<string, number>): Record<string, AssetEntry> =>
+  Object.fromEntries(
+    Object.entries(m).map(([n, h]) => [`meshy.props.${n}`, { id: `meshy.props.${n}`, file: `meshy/props/${n}.glb`, lods: lods(`meshy/props/${n}.glb`), kind: 'model', heightMeters: h, forward: '+z', meshopt: true } as AssetEntry]),
+  );
+
 export const ASSETS: Record<string, AssetEntry> = {
   'env.smokestack': model('env.smokestack', 'environment/smokestack.glb', 16),
   'env.pipe_cluster': model('env.pipe_cluster', 'environment/pipe_cluster.glb', 3),
@@ -109,4 +120,16 @@ export const ASSETS: Record<string, AssetEntry> = {
 
   'audio.amb.industrial': { id: 'audio.amb.industrial', file: 'audio/amb/industrial.ogg', kind: 'audio' },
   'audio.music.refinery': { id: 'audio.music.refinery', file: 'audio/music/refinery_district.ogg', kind: 'audio' },
+
+  // --- Cinder Flats (docs/cinder-flats-plan.md) ---------------------------------------------------
+  // Ashfall files copied unmodified (ids ashfall.<props|env|tex>.<name>); heights from Ashfall assets/manifest.json
+  // (tyre / rim / jerrycan have no manifest height: measured estimates).
+  ...ashfallProps({ crashed_lander: 3, meridian_freighter: 16, water_tanker: 3.4, fuel_station: 6, motorbike: 1.1, escape_pod: 2.4, explosive_barrel: 1.1, generator: 1.8 }),
+  ...ashfallEnv({ debris_rock: 0.4, moon_rock_a: 0.6, moon_rock_b: 0.6, moon_rock_c: 0.6, old_tyre: 0.9, wheel_rim: 0.7, jerrycan: 0.5 }),
+  ...ashfallTex(['ash_plain', 'cracked_asphalt', 'dry_silt', 'rail_track', 'scorched_flagstones']),
+  // Meshy "later kit" props promoted from assets-src/meshy/later (heights: assets-src/meshy/manifest-later2.json).
+  ...meshyProps({ burnt_hab_module: 2.0, wrecked_crawler_truck: 1.6, ash_dune_rock: 2.5, broken_pylon: 0.88, road_sign_post: 3.0 }),
+  // Lumen Crawler: true quadruped, rig ~0.58 w x 1.0 h x 1.86 l, length along +Z (decimated to ~6k tris).
+  'meshy.enemies.lumen_crawler': { id: 'meshy.enemies.lumen_crawler', file: 'meshy/enemies/lumen_crawler.glb', kind: 'skinned', heightMeters: 1.0, clips: { idle: 'wolf_idle_fight', walk: 'wolf_walk_forward', run: 'wolf_run_fight_forward', attack: 'wolf_jump_start', death: 'wolf_dead' }, forward: '+z', meshopt: true },
+  'audio.music.cinder': { id: 'audio.music.cinder', file: 'audio/music/cinder_flats.ogg', kind: 'audio' },
 };

@@ -73,6 +73,7 @@ const OBJECTIVES: Record<string, string> = {
   yard: 'Clear the yard. Open the exit gate.',
   slag: 'Cross the Slag Fields. Break the swarm.',
   relay: 'Clear the approach. Reach the relay platform.',
+  cinder: 'Cross the Cinder Flats. Watch the ash.',
 };
 const hud: HudModel = {
   health: 72, maxHealth: 100, weaponId: 'arc_scattergun', weaponName: 'Arc Scattergun', magazine: 4, capacity: 8,

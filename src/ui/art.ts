@@ -24,12 +24,13 @@ export function cardArtUrl(id: string): string | null {
   return CARD_ART_IDS.has(id) ? artUrl(`cards/${id}.webp`) : null;
 }
 
-export type SectorKey = 'yard' | 'slag' | 'relay';
+export type SectorKey = 'yard' | 'slag' | 'relay' | 'cinder';
 
 export const SECTOR_INFO: Record<SectorKey, { name: string; img: string }> = {
   yard: { name: 'Conveyor Loading Yard', img: 'ui/sector_yard.webp' },
   slag: { name: 'Slag Fields', img: 'ui/sector_slag.webp' },
   relay: { name: 'Relay Platform', img: 'ui/sector_relay.webp' },
+  cinder: { name: 'Cinder Flats', img: 'ui/sector_cinder.webp' },
 };
 
 /**
@@ -39,6 +40,7 @@ export const SECTOR_INFO: Record<SectorKey, { name: string; img: string }> = {
 export function sectorForObjective(text: string): SectorKey | null {
   const t = text.toLowerCase();
   if (/relay|uplink/.test(t)) return 'relay';
+  if (/cinder|route 7/.test(t)) return 'cinder';
   if (/slag/.test(t)) return 'slag';
   if (/yard|loading/.test(t)) return 'yard';
   return null;
