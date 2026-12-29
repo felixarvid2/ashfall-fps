@@ -56,9 +56,9 @@
  {
   "id": "meshy.props.lamp_array",
   "file": null,
-  "later": "assets-src/meshy/later/props/lamp_array.glb",
+  "later": "public/assets/meshy/props/lamp_array.glb",
   "kind": "model",
-  "lods": ["assets-src/meshy/later/props/lamp_array_lod1.glb", "assets-src/meshy/later/props/lamp_array_lod2.glb"],
+  "lods": ["public/assets/meshy/props/lamp_array_lod1.glb", "public/assets/meshy/props/lamp_array_lod2.glb"],
   "heightMeters": 1.5,
   "tris": 10400,
   "bytes": 465676,

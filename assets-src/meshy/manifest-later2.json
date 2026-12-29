@@ -33,11 +33,11 @@
  {
   "id": "meshy.props.burnt_hab_module",
   "file": null,
-  "later": "assets-src/meshy/later/props/burnt_hab_module.glb",
+  "later": "public/assets/meshy/props/burnt_hab_module.glb",
   "kind": "model",
   "lods": [
-   "assets-src/meshy/later/props/burnt_hab_module_lod1.glb",
-   "assets-src/meshy/later/props/burnt_hab_module_lod2.glb"
+   "public/assets/meshy/props/burnt_hab_module_lod1.glb",
+   "public/assets/meshy/props/burnt_hab_module_lod2.glb"
   ],
   "heightMeters": 2.0,
   "tris": 12386,
@@ -57,11 +57,11 @@
  {
   "id": "meshy.props.wrecked_crawler_truck",
   "file": null,
-  "later": "assets-src/meshy/later/props/wrecked_crawler_truck.glb",
+  "later": "public/assets/meshy/props/wrecked_crawler_truck.glb",
   "kind": "model",
   "lods": [
-   "assets-src/meshy/later/props/wrecked_crawler_truck_lod1.glb",
-   "assets-src/meshy/later/props/wrecked_crawler_truck_lod2.glb"
+   "public/assets/meshy/props/wrecked_crawler_truck_lod1.glb",
+   "public/assets/meshy/props/wrecked_crawler_truck_lod2.glb"
   ],
   "heightMeters": 1.6,
   "tris": 11315,
@@ -81,11 +81,11 @@
  {
   "id": "meshy.props.ash_dune_rock",
   "file": null,
-  "later": "assets-src/meshy/later/props/ash_dune_rock.glb",
+  "later": "public/assets/meshy/props/ash_dune_rock.glb",
   "kind": "model",
   "lods": [
-   "assets-src/meshy/later/props/ash_dune_rock_lod1.glb",
-   "assets-src/meshy/later/props/ash_dune_rock_lod2.glb"
+   "public/assets/meshy/props/ash_dune_rock_lod1.glb",
+   "public/assets/meshy/props/ash_dune_rock_lod2.glb"
   ],
   "heightMeters": 2.5,
   "tris": 8237,
@@ -105,11 +105,11 @@
  {
   "id": "meshy.props.broken_pylon",
   "file": null,
-  "later": "assets-src/meshy/later/props/broken_pylon.glb",
+  "later": "public/assets/meshy/props/broken_pylon.glb",
   "kind": "model",
   "lods": [
-   "assets-src/meshy/later/props/broken_pylon_lod1.glb",
-   "assets-src/meshy/later/props/broken_pylon_lod2.glb"
+   "public/assets/meshy/props/broken_pylon_lod1.glb",
+   "public/assets/meshy/props/broken_pylon_lod2.glb"
   ],
   "heightMeters": 0.88,
   "tris": 11584,
@@ -129,11 +129,11 @@
  {
   "id": "meshy.props.road_sign_post",
   "file": null,
-  "later": "assets-src/meshy/later/props/road_sign_post.glb",
+  "later": "public/assets/meshy/props/road_sign_post.glb",
   "kind": "model",
   "lods": [
-   "assets-src/meshy/later/props/road_sign_post_lod1.glb",
-   "assets-src/meshy/later/props/road_sign_post_lod2.glb"
+   "public/assets/meshy/props/road_sign_post_lod1.glb",
+   "public/assets/meshy/props/road_sign_post_lod2.glb"
   ],
   "heightMeters": 3.0,
   "tris": 6220,
@@ -153,12 +153,9 @@
  {
   "id": "meshy.props.grow_rack",
   "file": null,
-  "later": "assets-src/meshy/later/props/grow_rack.glb",
+  "later": "public/assets/meshy/props/grow_rack.glb",
   "kind": "model",
-  "lods": [
-   "assets-src/meshy/later/props/grow_rack_lod1.glb",
-   "assets-src/meshy/later/props/grow_rack_lod2.glb"
-  ],
+  "lods": [],
   "heightMeters": 2.2,
   "tris": 12732,
   "bytes": 586496,
@@ -178,12 +175,9 @@
  {
   "id": "meshy.props.irrigation_tank",
   "file": null,
-  "later": "assets-src/meshy/later/props/irrigation_tank.glb",
+  "later": "public/assets/meshy/props/irrigation_tank.glb",
   "kind": "model",
-  "lods": [
-   "assets-src/meshy/later/props/irrigation_tank_lod1.glb",
-   "assets-src/meshy/later/props/irrigation_tank_lod2.glb"
-  ],
+  "lods": [],
   "heightMeters": 2.5,
   "tris": 12490,
   "bytes": 510212,
@@ -202,11 +196,11 @@
  {
   "id": "meshy.props.vault_door",
   "file": null,
-  "later": "assets-src/meshy/later/props/vault_door.glb",
+  "later": "public/assets/meshy/props/vault_door.glb",
   "kind": "model",
   "lods": [
-   "assets-src/meshy/later/props/vault_door_lod1.glb",
-   "assets-src/meshy/later/props/vault_door_lod2.glb"
+   "public/assets/meshy/props/vault_door_lod1.glb",
+   "public/assets/meshy/props/vault_door_lod2.glb"
   ],
   "heightMeters": 3.0,
   "tris": 11428,
@@ -226,12 +220,9 @@
  {
   "id": "meshy.props.infested_planter",
   "file": null,
-  "later": "assets-src/meshy/later/props/infested_planter.glb",
+  "later": "public/assets/meshy/props/infested_planter.glb",
   "kind": "model",
-  "lods": [
-   "assets-src/meshy/later/props/infested_planter_lod1.glb",
-   "assets-src/meshy/later/props/infested_planter_lod2.glb"
-  ],
+  "lods": [],
   "heightMeters": 0.5,
   "tris": 11857,
   "bytes": 803144,

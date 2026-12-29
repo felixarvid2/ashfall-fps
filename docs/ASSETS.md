@@ -291,8 +291,8 @@ The two OFL licence files are shipped alongside the fonts: `public/assets/fonts/
 - **Pickups.** Four Meshy pickup models ship: `meshy/pickups/coil_cell`, `arc_charge`, `health_kit` and `salvage`. No other pickup model or sprite is shipped.
 - **Sign boards.** No sign-board files are shipped. They are code-generated.
 - **FX.** No particle or effect sprite is shipped in this set. Effects are code-generated.
-- **Sound effects.** All weapon, enemy, player, UI and pickup sounds are synthesized at runtime with the Web Audio API (`src/audio/`). Only the industrial ambience and the refinery and Cinder Flats music tracks are sample files.
-- **Ambience and music.** The ambience, refinery and Cinder Flats music are sample-based, as described above.
+- **Sound effects.** All weapon, enemy, player, UI and pickup sounds are synthesized at runtime with the Web Audio API (`src/audio/`). Only the industrial ambience and the refinery, Cinder Flats and Vaults music tracks are sample files.
+- **Ambience and music.** The ambience and the three music tracks are sample-based, as described above.
 
 ## Hydroponic Vaults (2026-12-29)
 - **Ashfall copies, commit `2841758`**, byte-for-byte: `textures/ground/{vault_soil,lab_tiles,fungal_moss,root_mat,overgrown_asphalt}.webp`, `audio/music/hydroponic_vaults.ogg` (`lumen_infested.webp` was already shipped and is identical at this commit).

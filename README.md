@@ -61,7 +61,7 @@ This writes `dist-artifact/`, where every `*.glb` becomes `*.glb.json`. The rend
 | Debug overlay | F3 |
 | Draft | 1/2/3 or ←/→ + Enter, R reroll, S skip |
 
-The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience volume, camera bob, screen shake, flash intensity, render scale and the debug overlay. Settings and unlocks are saved in `localStorage` (`slagwire.profile.v1`), separately from run state.
+The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/music volume, camera bob, screen shake, flash intensity, render scale and the debug overlay. Settings and unlocks are saved in `localStorage` (`slagwire.profile.v1`), separately from run state.
 
 ## The run
 
@@ -98,7 +98,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, damage pipeline
 | `src/game/` | Run ownership, fixed-step loop, game shell, frame builders, autoplay bot |
 | `src/render/` | Two-pass Three.js renderer (world + viewmodel), assets, level, enemies, FX |
 | `src/ui/`, `src/profile/` | HUD, menus, draft/inspect/results overlays; versioned profile |
-| `src/audio/` | Procedural Web Audio SFX with voice limits, ambience |
+| `src/audio/` | Procedural Web Audio SFX with voice limits, ambience, per-region music |
 
 The simulation in `src/sim`, `src/content` and `src/core` is pure TypeScript and runs under Vitest in Node.
 
@@ -127,7 +127,7 @@ These are combined as query parameters, e.g. `/?seed=TEST-1&loadout=coil-cascade
 - pickups, the relay uplink and console, the extraction dropship and about 40 arena-dressing props and landmarks
 - 20 card illustrations, menu key art, and sector, results and loading art
 
-Art for later content is kept in `assets-src/meshy/later/` and is not shipped: four future weapons, a rigged Lumen Crawler, and Cinder Flats and Hydroponic Vaults starter kits. Total Meshy spend was 2165 credits.
+Total Meshy spend for that expansion was 2165 credits. Its later-content art (four more weapons, the Lumen Crawler, the Cinder Flats and Vaults kits) has since been promoted into the game.
 
 
 [docs/ASSETS.md](docs/ASSETS.md) records the provenance of every shipped file.
@@ -181,7 +181,7 @@ The following has not been verified here:
 3. **Meshy meshes are fused.** Coils, jaws and fans cannot move separately, and emissive detail is baked into the albedo.
 4. **Skinned LODs.** Rigged enemies have a single LOD. If profiling shows a cost, add far-distance rigs.
 5. **`skipTo` objective text.** With `skipTo`, the first frame still shows the deployment objective. This only affects the dev flag.
-6. **Later content, art ready in `assets-src/meshy/later/`.** Furnace Lobber, Rivet Lance, Lumen Splicer and Induction Array; the Hydroponic Vaults kit. Also still to do: feats, sidegrades and difficulty modifiers.
+6. **Later content.** Feats, sidegrades and difficulty modifiers.
 7. **Cinder Flats polish.**
    - The Flats are prop-heavy, at about 614k static triangles in view. Tighten LOD distances or merge clutter if real-GPU profiling shows a cost.
    - The `fuel_seam_pipe` model lost its burnt stain.
