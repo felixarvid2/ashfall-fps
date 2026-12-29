@@ -165,7 +165,8 @@ class EnemyInst {
   fromWindup = false;
   extra = new Map<string, THREE.AnimationAction>();
   /** Alternate clips built for this rig, and the ones this enemy id uses (null = the base clip). */
-  variants: { attack: (THREE.AnimationAction | null)[]; hit: (THREE.AnimationAction | null)[]; death: (THREE.AnimationAction | null)[] } = { attack: [], hit: [], death: [] };
+  variants: { attack: (THREE.AnimationAction | null)[]; hit: (THREE.AnimationAction | null)[]; death: (THREE.AnimationAction | null)[]; walk: (THREE.AnimationAction | null)[]; run: (THREE.AnimationAction | null)[] } = { attack: [], hit: [], death: [], walk: [], run: [] };
+  gait: { walk: { action: THREE.AnimationAction; rate: number } | null; run: { action: THREE.AnimationAction; rate: number } | null } = { walk: null, run: null };
   picked: { attack: { action: THREE.AnimationAction; at: number } | null; hit: THREE.AnimationAction | null; death: { action: THREE.AnimationAction; speed: number } | null } = { attack: null, hit: null, death: null };
   /** Boss core glow and ground telegraphs (lane / cone). */
   core: THREE.Sprite | null = null;
@@ -337,6 +338,12 @@ export class EnemiesView {
     e.variants.attack = (table.attack ?? []).map((v) => make(v.clip));
     e.variants.hit = (table.hit ?? []).map(make);
     e.variants.death = (table.death ?? []).map((v) => make(v.clip));
+    const loop = (name: string) => {
+      const clip = own.get(name.toLowerCase()) ?? extra.get(name.toLowerCase());
+      return clip ? e.mixer!.clipAction(clip) : null;
+    };
+    e.variants.walk = (table.walk ?? []).map((v) => loop(v.clip));
+    e.variants.run = (table.run ?? []).map((v) => loop(v.clip));
   }
 
   private pickVariants(e: EnemyInst): void {
@@ -351,6 +358,12 @@ export class EnemiesView {
       hit: e.variants.hit[h] ?? null,
       death: death ? { action: death, speed: table.death![d]!.speed } : null,
     };
+    const gait = (kind: 'walk' | 'run') => {
+      const i = pickVariant(e.id, e.variants[kind].length, kind) - 1;
+      const action = e.variants[kind][i];
+      return action ? { action, rate: table[kind]![i]!.rate } : null;
+    };
+    e.gait = { walk: gait('walk'), run: gait('run') };
   }
 
   /** The Cargo Loader's weak point: a glow that follows the wrist of its claw arm while it is exposed. */
@@ -481,7 +494,9 @@ export class EnemiesView {
   }
 
   private play(e: EnemyInst, logical: Logical, fade = 0.15, timeScale = 1, restart = false): THREE.AnimationAction | null {
-    const a = e.actions.get(logical) ?? (logical === 'run' ? e.actions.get('walk') : undefined) ?? (logical === 'walk' ? e.actions.get('idle') : undefined);
+    const gait = logical === 'walk' || logical === 'run' ? e.gait[logical] : null;
+    if (gait) timeScale *= gait.rate;
+    const a = gait?.action ?? e.actions.get(logical) ?? (logical === 'run' ? e.actions.get('walk') : undefined) ?? (logical === 'walk' ? e.actions.get('idle') : undefined);
     if (!a) return null;
     if (e.curAction === a && !restart) {
       a.timeScale = timeScale;

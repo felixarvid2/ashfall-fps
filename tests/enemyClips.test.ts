@@ -16,9 +16,16 @@ describe('enemy clip variants', () => {
     for (const [asset, v] of Object.entries(CLIP_VARIANTS)) {
       const own = clipNames(asset);
       const lent = BORROWS[asset] ? clipNames(BORROWS[asset]!.from) : new Set<string>();
-      const names = [...(v.attack ?? []).map((a) => a.clip), ...(v.hit ?? []), ...(v.death ?? []).map((d) => d.clip)];
+      const names = [...(v.attack ?? []).map((a) => a.clip), ...(v.hit ?? []), ...(v.death ?? []).map((d) => d.clip), ...(v.walk ?? []).map((g) => g.clip), ...(v.run ?? []).map((g) => g.clip)];
       expect(names.filter((n) => !own.has(n) && !lent.has(n)), asset).toEqual([]);
     }
+  });
+
+  it('has every death variant down before the corpse fades', () => {
+    // Clip seconds until the head is on the ground, measured from the shipped clips.
+    const down: Record<string, number> = { Shot_and_Fall_Forward: 1.66, Shot_and_Fall_Backward: 2.22, dying_backwards: 1.21, Knock_Down: 0.92, Shot_and_Slow_Fall_Backward: 2.71, Fall_Dead_from_Abdominal_Injury: 2.04 };
+    for (const v of Object.values(CLIP_VARIANTS))
+      for (const d of v.death ?? []) expect(down[d.clip]! / d.speed, d.clip).toBeLessThanOrEqual(1.4);
   });
 
   it('picks the same clip for the same id and uses every option', () => {
