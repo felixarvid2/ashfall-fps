@@ -87,7 +87,7 @@ export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
   crucible_sow: { asset: 'meshy.enemies.crucible_sow', height: 4.0, yawOffset: PI, tell: 0xff7a10, head: 4.2, radius: 1.8 },
   ash_bombard: { asset: 'meshy.enemies.ash_bombard', height: 4.2, yawOffset: PI, tell: 0xffd040, head: 4.4, radius: 1.7 },
   // Relay boss pool and approach native
-  warden: { asset: 'meshy.enemies.signal_warden', height: 4.2, yawOffset: PI, tell: 0x70ff80, head: 4.8, radius: 1.8 },
+  warden: { asset: 'meshy.enemies.signal_warden', height: 4.8, yawOffset: PI, tell: 0x70ff80, head: 5.3, radius: 2 },
   sapper: { asset: 'meshy.enemies.ash_sapper', height: 1.85, yawOffset: PI, tell: 0xff5030, head: 2.0, radius: 0.55 },
   // Branch elites
   slag_foreman: { asset: 'meshy.enemies.slag_foreman', height: 2.5, yawOffset: PI, tell: 0xff8a20, head: 2.7, radius: 0.7 },
@@ -587,7 +587,7 @@ export class EnemiesView {
     } else if (st.kind === 'warden') {
       // Hangs a metre up; sinks and tips its eye down while open, shakes while winding up, topples when killed.
       e.open += ((st.boss?.coreExposed ? 1 : 0) - e.open) * Math.min(1, dt * 5);
-      m.position.y = 0.75 - 0.6 * e.open + Math.sin(time * 1.6 + st.id) * 0.12;
+      m.position.y = 0.4 - 0.3 * e.open + Math.sin(time * 1.6 + st.id) * 0.12;
       m.rotation.x = 0.18 * e.open;
       m.rotation.z = Math.sin(time * 0.7 + st.id) * 0.05;
       if (st.state === 'windup') {
@@ -597,7 +597,7 @@ export class EnemiesView {
       if (st.state === 'attack' && st.boss?.attack === 'scythe') m.rotation.z = (st.boss.dir ?? 1) * 0.22;
       if (dead) {
         const t = st.stateTime;
-        m.position.y = Math.max(-0.4, 0.75 - t * t * 2.4);
+        m.position.y = Math.max(-0.4, 0.4 - t * t * 2.4);
         m.rotation.x = Math.min(1.3, t * 1.1);
         m.rotation.z = Math.min(0.5, t * 0.7);
       }
@@ -836,7 +836,7 @@ export class EnemiesView {
     const S = WARDEN.scythe;
     if (!e.core) {
       e.core = this.spr(0x70ff80, 1.2);
-      e.core.position.set(0, cfg.height * 0.58, -1.1);
+      e.core.position.set(0, cfg.height * 0.58, -1.25);
       e.coreRing = this.spr(0xc8ffff, 1, this.ring);
       e.coreRing.renderOrder = 9;
       e.coreRing.position.copy(e.core.position);
