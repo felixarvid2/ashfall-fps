@@ -355,3 +355,14 @@ Meshy (tag `vaults`, 270 credits): concept with nano-banana-2 (heroes) or nano-b
 | `ruptured_tank.glb` | irrigation tank variant | 8.1k | 18 |
 
 `pump_turbine_lod1` / `_lod2` were rebuilt at 0.6 / 0.4 (12.0k / 8.0k tris; no credits).
+
+## Signal Warden, Ash Sapper and clip variants (2026-12-29)
+Tags `enemies2` (623 credits) and `art2d_c` (12). Meshy terms, plan-dependent (verify). Concepts in `assets-src/meshy/concepts/`; task ids in `assets-src/meshy/manifest-enemies2.json`, and every submit (animations included) in `assets-src/meshy/ledger.jsonl`.
+
+| File (`public/assets/meshy/`) | In game | Tris | Credits |
+|---|---|---|---|
+| `enemies/signal_warden.glb` + LODs | Signal Warden relay boss (static mesh, procedural hover), 1024 px | 20k / 10k / 4k | 36 |
+| `enemies/ash_sapper.glb` | Ash Sapper, relay approach (rigged), 512 px | 6.5k | 56 |
+| `ui/codex_signal_warden.webp`, `ui/codex_ash_sapper.webp` | Field notes art | - | 12 |
+
+Clip variants (animation tasks, 3 credits per clip, 531 credits) are merged into the existing enemy GLBs with `node scripts/meshy/merge-clips.mjs <src.glb> <dst.glb> [--in-place <clips>] [--drop <clips>]`. Which enemy uses which clip is in `src/render/enemyClips.ts`; older skins retarget the walker's clips at load. A few paid clips were dropped as unusable (too slow to fall, or a poor fit).

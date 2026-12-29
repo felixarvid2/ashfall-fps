@@ -79,8 +79,13 @@ The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/musi
    - The Flats are an ash wasteland with dunes and mesas, wrecks, a crashed freighter, ember pits and ash-storm gusts that drop visibility.
    - Its signature enemy is the **Lumen Crawler**, a burrowing ambush pack. Each crawler announces itself with an ash plume about a second before it surfaces near you.
    - Both branches rejoin at the relay approach and give the same draft. A run is 4 encounters either way.
-4. **Relay approach.** A short fight, then a final supply and draft.
-5. **Relay platform.** The Cargo Loader boss has two attacks: a claw sweep and an overhead slam. After each attack its glowing joint is exposed, and it calls in walkers at 66% and 33% health. Hold E at the relay to cut the uplink, then reach extraction.
+4. **Relay approach.** A short fight, then a final supply and draft. **Ash Sappers** hang back and seed the lanes with proximity mines (up to three each); a mine arms after a second, chirps before it blows, and goes dead when its sapper dies.
+5. **Relay platform.** One of three bosses holds it, picked from the seed (a third each). After each attack its weak point is exposed.
+   - **Cargo Loader:** claw sweep and overhead slam.
+   - **Pyre Colossus:** a furnace wave that leaves burning patches, and a ground ring you jump.
+   - **Signal Warden:** a floating relay mast. Lattice (a fan of beams, then a second fan in the gaps), Scythe (one beam swept in an arc; jump it) and Nova (a shock ring if you stand under it). It calls walkers, then drones.
+
+   Hold E at the relay to cut the uplink, then reach extraction.
 6. **Results.** Shows seed, time, encounters cleared, weapons, pact, active cards and kills. You can restart with the same seed or a fresh one.
 
 ## Weapons
@@ -129,6 +134,7 @@ These are combined as query parameters, e.g. `/?seed=TEST-1&loadout=coil-cascade
 | `loadout=coil-cascade` or `arc-backwash` | Debug starting cards: Ion Primer → Coil Covenant → Cascade Bus → Rupture Relay, or Quick-Swap Coupler → Arc Covenant → Ion Fan → Backwash |
 | `skipTo=yard` / `slag` / `cinder` / `approach` / `relay` | Start at that sector |
 | `branch=slag` / `cinder` | Branch the autoplay bot takes |
+| `boss=colossus` / `loader` / `warden` | Force the Relay boss |
 | `autostart=1` | Skip the menu |
 | `nolock=1` | Treat pointer lock as granted (automation) |
 | `stress=120` | 120-enemy stress encounter |
@@ -160,7 +166,7 @@ All four milestones are implemented: movement, weapons and import, horde encount
 
 Every branch ends on its own mini-boss. The Slag Fields have the shielded Slag Brute and the Crucible Sow, which pours burning pools. The Cinder Flats have the long-range Ash Lancer and the Dune Bombard, which walks a mortar barrage after you (2026-12-29).
 
-Each branch also has one elite in its later waves: the Slag Foreman (everything inside his furnace ring takes less damage), the Ash Broodback (bursts into crawlers when killed) and the Graft Tender (regrows health once left alone). The Cargo Loader and the base Scorched Walker are rigged Meshy models now. All five bosses are plated outside their weak-point window and last about a minute (roughly 55 to 90 s) in headless bot runs with the starting loadout.
+Each branch also has one elite in its later waves: the Slag Foreman (everything inside his furnace ring takes less damage), the Ash Broodback (bursts into crawlers when killed) and the Graft Tender (regrows health once left alone). The Cargo Loader and the base Scorched Walker are rigged Meshy models now. The Signal Warden joined the Relay pool and the Ash Sapper the approach (2026-12-29). Enemies pick alternate attack, flinch, death, walk and run clips from their id (render only). All six bosses are plated outside their weak-point window and last about a minute (roughly 55 to 90 s) in headless bot runs with the starting loadout.
 
 The following was run and checked on 2026-11-30:
 
