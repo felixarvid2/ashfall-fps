@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameEvent, Vec3, WeaponId } from '../sim/types';
 import type { PickupRenderState, ProjectileRenderState, RenderFrame } from './types';
 import { WEAPONS } from '../content/weapons';
+import { COLOSSUS, MATRIARCH } from '../content/enemies';
 import type { Settings } from '../ui/types';
 import type { AssetLibrary } from './assets';
 import { BeamPool, ParticleSystem } from './particles';
@@ -77,6 +78,8 @@ export class Fx {
   private tmp2 = new THREE.Vector3();
   private nowT = 0;
   private flashScale = 1;
+  /** Bosses currently in their attack state (start-of-blow effects fire once). */
+  private bossBlows = new Set<number>();
 
   constructor(private assets: AssetLibrary) {
     this.geoCone = new THREE.ConeGeometry(0.45, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
@@ -129,6 +132,7 @@ export class Fx {
     this.pickups.clear();
     for (const p of this.fireballs.values()) this.group.remove(p.group);
     this.fireballs.clear();
+    this.bossBlows.clear();
   }
 
   // -------------------------------------------------------------- events
@@ -175,6 +179,10 @@ export class Fx {
       }
       case 'enemy_die': {
         const p = ev.pos;
+        if (ev.kind === 'colossus' || ev.kind === 'matriarch') {
+          this.bossDeath(ev.kind, p);
+          break;
+        }
         const big = ev.kind === 'loader' ? 3 : 1;
         for (let i = 0; i < 12 * big; i++) {
           this.sparks.emit(p.x, p.y + 0.9 * big, p.z, rnd(-4, 4), rnd(1, 6), rnd(-4, 4), rnd(0.3, 0.9), 1, rnd(0.25, 0.5), 0.08, 1, 0.07, 0.015, 9);
@@ -193,6 +201,10 @@ export class Fx {
       }
       case 'enemy_attack':
         if (ev.kind === 'loader' && ev.attack === 'slam') this.addFlash('ring', ev.pos, 0xffa040, 0.5, 1, 7, 0.9, 0);
+        // Ground impact only: the travelling shockwave the player jumps is drawn by EnemyFx at sim speed.
+        else if (ev.kind === 'colossus' && ev.attack === 'shock') this.slamBurst(ev.pos, COLOSSUS.shock.impactRadius, 0xff8a20, 1, 0.5, 0.12);
+        else if (ev.kind === 'matriarch' && ev.attack === 'eruption') this.slamBurst(ev.pos, 4, 0x8cff40, 0.55, 1, 0.2);
+        else if (ev.kind === 'matriarch' && ev.attack === 'erupt') this.slamBurst(ev.pos, MATRIARCH.eruption.radius, 0x8cff40, 0.55, 1, 0.2);
         break;
       case 'arc': {
         const a = v3(ev.from);
@@ -232,6 +244,87 @@ export class Fx {
       }
       default:
         break;
+    }
+  }
+
+  // -------------------------------------------------------------- bosses
+  /** Colossus: a pyre collapsing. Matriarch: a spore burst. */
+  private bossDeath(kind: 'colossus' | 'matriarch', p: Vec3): void {
+    const fire = kind === 'colossus';
+    const main = fire ? 0xff7a18 : 0x7ce030;
+    const hot = fire ? 0xffe0a0 : 0xe0ffb0;
+    const mid = { x: p.x, y: p.y + 2.2, z: p.z };
+    this.addFlash('sphere', mid, main, 0.9, 1, 5.5, 0.75, 4);
+    this.addFlash('sphere', mid, hot, 0.3, 0.8, 2.8, 0.85, 0);
+    this.addFlash('ring', { x: p.x, y: p.y + 0.15, z: p.z }, main, 0.9, 1, 11, 0.95, 0);
+    this.addFlash('ring', { x: p.x, y: p.y + 0.3, z: p.z }, hot, 0.55, 0.5, 7, 0.8, 0);
+    for (let i = 0; i < 110; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = rnd(1, 9);
+      this.sparks.emit(p.x + rnd(-0.8, 0.8), p.y + rnd(0.5, 3.6), p.z + rnd(-0.8, 0.8), Math.cos(a) * v, rnd(1, 10), Math.sin(a) * v, rnd(0.5, 1.6),
+        fire ? 1 : 0.55, fire ? rnd(0.25, 0.65) : 1, fire ? 0.06 : 0.2, 1, rnd(0.08, 0.2), 0.02, fire ? 8 : 3);
+    }
+    for (let i = 0; i < 18; i++) {
+      this.smoke.emit(p.x + rnd(-1.5, 1.5), p.y + rnd(0.3, 3), p.z + rnd(-1.5, 1.5), rnd(-1.2, 1.2), rnd(0.6, 2.2), rnd(-1.2, 1.2), rnd(1.6, 2.8),
+        fire ? 0.1 : 0.12, fire ? 0.07 : 0.2, fire ? 0.06 : 0.06, 0.7, 0.8, 2.6);
+    }
+  }
+
+  private slamBurst(p: Vec3, radius: number, color: number, r: number, g: number, b: number): void {
+    this.addFlash('ring', { x: p.x, y: p.y + 0.15, z: p.z }, color, 0.4, 0.6, radius, 0.95, 2);
+    this.addFlash('sphere', p, color, 0.2, 0.4, radius * 0.45, 0.6, 0);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2;
+      const v = radius * rnd(1.2, 2.4);
+      this.sparks.emit(p.x + Math.cos(a) * 0.6, p.y + 0.15, p.z + Math.sin(a) * 0.6, Math.cos(a) * v, rnd(1.5, 5), Math.sin(a) * v, rnd(0.25, 0.6), r, g, b, 1, 0.11, 0.02, 11);
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      this.smoke.emit(p.x + Math.cos(a) * radius * 0.5, p.y + 0.2, p.z + Math.sin(a) * radius * 0.5, Math.cos(a) * 1.4, rnd(0.3, 1), Math.sin(a) * 1.4, rnd(0.8, 1.3), 0.12, 0.1, 0.08, 0.6, 0.4, 1.4);
+    }
+  }
+
+  /** The Colossus flame breath and the Matriarch's vine lash have a facing, so they come from frame state. */
+  private updateBossBlows(enemies: RenderFrame['enemies'], dt: number): void {
+    for (const e of enemies) {
+      const atk = e.boss?.attack;
+      if (e.state !== 'attack' || (atk !== 'wave' && atk !== 'sweep')) {
+        this.bossBlows.delete(e.id);
+        continue;
+      }
+      const first = !this.bossBlows.has(e.id);
+      this.bossBlows.add(e.id);
+      const fx = -Math.sin(e.yaw);
+      const fz = -Math.cos(e.yaw);
+      if (atk === 'wave') {
+        const P = COLOSSUS.wave;
+        const mouth = { x: e.pos.x + fx * 1.4, y: e.pos.y + 2.5, z: e.pos.z + fz * 1.4 };
+        if (first) {
+          this.tmp.set(fx * P.range * 0.7, -2, fz * P.range * 0.7).normalize();
+          const f = this.addFlash('cone', mouth, 0xff5a08, P.duration, P.range * 0.5, P.range * 0.9, 0.55, 3);
+          if (f) f.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.tmp);
+        }
+        let n = dt * 420;
+        const arc = (P.halfArcDeg * Math.PI) / 180;
+        while (n > 0 && Math.random() < n) {
+          n -= 1;
+          const a = e.yaw + rnd(-arc, arc);
+          const life = rnd(0.35, 0.6);
+          const v = (P.range * rnd(0.5, 1)) / life;
+          this.sparks.emit(mouth.x, mouth.y, mouth.z, -Math.sin(a) * v, rnd(-5, -1.5), -Math.cos(a) * v, life, 1, rnd(0.12, 0.45), 0.02, 1, 0.5, rnd(1.6, 2.8));
+          if (Math.random() < 0.06) this.smoke.emit(mouth.x - Math.sin(a) * 4, mouth.y - 0.6, mouth.z - Math.cos(a) * 4, -Math.sin(a) * 3, rnd(0.5, 1.5), -Math.cos(a) * 3, rnd(0.6, 1), 0.09, 0.06, 0.05, 0.55, 0.6, 1.8);
+        }
+      } else if (first) {
+        const P = MATRIARCH.sweep;
+        for (let i = 0; i < 70; i++) {
+          const along = rnd(1.5, P.range);
+          const across = rnd(-P.halfWidth, P.halfWidth);
+          const x = e.pos.x + fx * along - fz * across;
+          const z = e.pos.z + fz * along + fx * across;
+          this.sparks.emit(x, e.pos.y + 0.2, z, rnd(-1, 1), rnd(2, 6.5), rnd(-1, 1), rnd(0.35, 0.8), 0.5, 1, 0.2, 1, 0.14, 0.02, 12);
+          if (i % 7 === 0) this.smoke.emit(x, e.pos.y + 0.3, z, rnd(-0.5, 0.5), rnd(0.5, 1.4), rnd(-0.5, 0.5), rnd(0.8, 1.3), 0.11, 0.13, 0.06, 0.6, 0.5, 1.4);
+        }
+      }
     }
   }
 
@@ -356,6 +449,7 @@ export class Fx {
     this.smoke.update(dt);
     this.beams.update(dt, cam.position);
     this.lightCands.length = 0;
+    this.updateBossBlows(frame.enemies, dt);
     for (const f of this.flashes) {
       if (f.life <= 0) continue;
       f.life -= dt;

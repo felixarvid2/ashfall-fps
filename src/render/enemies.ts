@@ -133,6 +133,8 @@ class EnemyInst {
   extra = new Map<string, THREE.AnimationAction>();
   /** Boss core glow and ground telegraphs (lane / cone). */
   core: THREE.Sprite | null = null;
+  coreBack: THREE.Sprite | null = null;
+  coreRing: THREE.Sprite | null = null;
   lane: THREE.Mesh | null = null;
   laneMat: THREE.MeshBasicMaterial | null = null;
   constructor(public kind: EnemyKind, public cfg: KindCfg) {}
@@ -712,6 +714,30 @@ export class EnemiesView {
     }
     const exposed = !!st.boss?.coreExposed && st.state !== 'dead';
     e.core.visible = exposed || winding;
+    // The Colossus burns orange all over, so its open core turns cold cyan-white over a dark halo, with a
+    // ring closing in on it: orange stays the wind-up colour.
+    if (!plant) {
+      (e.core.material as THREE.SpriteMaterial).color.setHex(exposed ? 0x60f0ff : 0xffb040);
+      if (!e.coreBack) {
+        e.coreBack = this.spr(0x04080c, 1);
+        (e.coreBack.material as THREE.SpriteMaterial).blending = THREE.NormalBlending;
+        e.coreBack.renderOrder = 7;
+        e.coreRing = this.spr(0xc8ffff, 1, this.ring);
+        e.coreRing.renderOrder = 9;
+        e.coreBack.position.copy(e.core.position);
+        e.coreRing.position.copy(e.core.position);
+        e.group.add(e.coreBack, e.coreRing);
+      }
+      e.coreBack.visible = e.coreRing!.visible = exposed;
+      if (exposed) {
+        const far = Math.min(1.8, Math.max(1, e.dist / 14));
+        const k = (time * 1.8) % 1;
+        (e.coreBack.material as THREE.SpriteMaterial).opacity = 0.85;
+        e.coreBack.scale.setScalar(3.6 * far);
+        (e.coreRing!.material as THREE.SpriteMaterial).opacity = 0.35 + 0.65 * k;
+        e.coreRing!.scale.setScalar((2.8 - 1.9 * k) * far);
+      }
+    }
     if (e.core.visible) {
       const p = 0.65 + 0.35 * Math.sin(time * (exposed ? 14 : 24));
       (e.core.material as THREE.SpriteMaterial).opacity = exposed ? 0.55 + 0.45 * p : 0.25 + 0.5 * prog;
