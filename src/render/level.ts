@@ -124,8 +124,8 @@ interface VentObj {
 interface GateObj {
   mesh: THREE.Mesh;
   pos: { x: number; y: number; z: number };
-  /** Meshy blast gate model sitting on this gate (replaces the plain slab visually). */
-  prop?: THREE.Object3D;
+  /** Meshy door models sitting on this gate (one per face that is dressed); they replace the plain slab visually. */
+  props?: THREE.Object3D[];
   /** The prop is narrower than the slab (vault door): keep a thinned slab behind it so no gap shows. */
   backed?: boolean;
   keys: string[];
@@ -556,8 +556,8 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         }
       }
       if (best) {
-        best.prop = b.obj;
-        if (b.backed) {
+        (best.props ??= []).push(b.obj);
+        if (b.backed && !best.backed) {
           best.backed = true;
           const g = best.mesh.geometry;
           g.computeBoundingBox();
@@ -963,8 +963,8 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       // gates removed after an arena (gateOpensAfter) default to closed; gates that
       // close behind the player (gateClosesOn) default to open until told otherwise.
       const isOpen = open ?? !g.opensAfter;
-      g.prop?.parent && (g.prop.visible = !isOpen);
-      g.mesh.visible = !isOpen && (!g.prop || !!g.backed);
+      for (const o of g.props ?? []) if (o.parent) o.visible = !isOpen;
+      g.mesh.visible = !isOpen && (!g.props || !!g.backed);
       if (g.locks) this.updateGateLamps(g, isOpen, frame, time, camPos);
     }
 

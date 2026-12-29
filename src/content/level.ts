@@ -685,11 +685,12 @@ for (const [i, [mat, x, z, w, d, yaw]] of ([
 ] as const).entries()) vaultPatch(`growth${i}`, mat, x, z, w, d, 0.02 + (i % 3) * 0.004, yaw);
 
 // Grow-rack rows (cover lines). Racks are 1.94 m wide at 2.6 m tall; each row runs along Z.
-function rackRow(x: number, z0: number, n: number): void {
+function rackRow(x: number, z0: number, n: number, wilt = true): void {
   for (let i = 0; i < n; i++) {
     const tall = i % 3 === 1; // taller overgrown racks break up the row's silhouette
-    const h = tall ? 3.2 : 2.6;
-    props.push({ asset: `meshy.props.${tall ? 'overgrown_rack_tall' : 'grow_rack'}`, pos: V(x, 0, z0 + i * 1.94), yaw: Math.PI / 2, height: h, collider: BOXC(1.94, h, 0.9) });
+    const wilted = wilt && i % 4 === 2; // failed crops, so the farm rows do not read as one stamp
+    const h = tall ? 3.2 : wilted ? 3 : 2.6;
+    props.push({ asset: `meshy.props.${tall ? 'overgrown_rack_tall' : wilted ? 'grow_rack_wilted' : 'grow_rack'}`, pos: V(x, 0, z0 + i * 1.94), yaw: Math.PI / 2, height: h, collider: BOXC(1.94, h, 0.9) });
   }
 }
 // Great Farm: the centre aisle (x 120..132) stays open end to end; cross aisles at z -22..-4 and around z 8.
@@ -699,9 +700,9 @@ for (const x of [98, 116, 136, 154]) {
 }
 for (const x of [104, 148]) rackRow(x, -24, 5);
 // Nursery: two short rows either side of the way through.
-rackRow(94, 54, 4);
-rackRow(124, 56, 5);
-rackRow(124, 78, 5);
+rackRow(94, 54, 4, false); // the nursery keeps to two rack kinds (draw-call budget)
+rackRow(124, 56, 5, false);
+rackRow(124, 78, 5, false);
 // Overhead grow lamps above the rows and aisles (non-colliding).
 for (const [x, z] of [[98, -40], [98, 14], [116, -40], [116, 14], [136, -40], [136, 14], [154, -40], [154, 14], [126, 22], [104, -18], [148, -18]] as const) {
   props.push({ asset: 'meshy.props.lamp_array', pos: V(x, 6.4, z), yaw: Math.PI / 2, height: 1.5, collider: null });
@@ -710,11 +711,13 @@ for (const [x, z] of [[96, 62], [120, 62], [108, 82], [100, -98], [136, -98], [1
   props.push({ asset: 'meshy.props.lamp_array', pos: V(x, 6.4, z), yaw: 0, height: 1.5, collider: null });
 }
 // Pump Hall: tank farm cover; tanks in the nursery corners.
+const RUPTURED = new Set(['99,-96', '137,-108', '99,-126', '134,-130', '163,-56', '163,34']);
+const tankKind = (x: number, z: number): string => (RUPTURED.has(`${x},${z}`) ? 'meshy.props.ruptured_tank' : 'meshy.props.irrigation_tank');
 for (const [x, z] of [[96, -96], [99, -96], [134, -108], [137, -108], [96, -126], [99, -126], [134, -130], [137, -130], [145, -88], [88, -131]] as const) {
-  props.push({ asset: 'meshy.props.irrigation_tank', pos: V(x, 0, z), yaw: x * 0.7, height: 3.4, collider: CYL(3.4, 0.95) });
+  props.push({ asset: tankKind(x, z), pos: V(x, 0, z), yaw: x * 0.7, height: 3.4, collider: CYL(3.4, 0.95) });
 }
 for (const [x, z] of [[88, 92], [128, 92], [90, -56], [163, -56], [163, 34]] as const) {
-  props.push({ asset: 'meshy.props.irrigation_tank', pos: V(x, 0, z), yaw: z, height: 3.4, collider: CYL(3.4, 0.95) });
+  props.push({ asset: tankKind(x, z), pos: V(x, 0, z), yaw: z, height: 3.4, collider: CYL(3.4, 0.95) });
 }
 // Infested planters: knee-high cover in the aisles and along the walls.
 for (const [x, z, yaw] of [
@@ -732,6 +735,7 @@ for (const [x, z, h] of [
 // Sealed vault doors: the yard exit, the refinery exit, and the four seed-lock bays.
 dress('vault_door', 35, 79, 6, null, -Math.PI / 2); // front faces the yard
 dress('vault_door', 42, -145, 6, null, Math.PI / 2);
+dress('vault_door', 41.35, -145, 6, null, -Math.PI / 2); // the same gate from the refinery side
 for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as const) dress('vault_door', x, z, 3.4, null, Math.PI / 2);
 
 // Ashfall set dressing: spore pods on their vents, feeders, stim pylons at the doors, pipework, valves, lamps.
@@ -763,7 +767,7 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
 {
   const N = 0, S = Math.PI, W = Math.PI / 2, E = -Math.PI / 2; // yaw of a piece on that wall (N = the -z wall)
   /** Wall bay kinds: [asset, width, depth] at height 5.2. */
-  const BAY = { d: ['wall_duct_bay', 7.09, 0.82], b: ['wall_breach_bay', 8.57, 1.49], g: ['wall_grow_bay', 6.28, 1.59] } as const;
+  const BAY = { d: ['wall_duct_bay', 7.09, 0.82], b: ['wall_breach_bay', 8.57, 1.49], g: ['wall_grow_bay', 6.28, 1.59], f: ['wall_fan_bay', 5.95, 1.68], s: ['wall_seed_bay', 5.17, 1.63] } as const;
   /** Bays against the wall face at `face` (x for W/E, z for N/S). Raised rows (y > 0) need no collider. */
   const bays = (yaw: number, face: number, list: readonly (readonly [keyof typeof BAY, number])[], h = 5.2, y = 0): void => {
     for (const [k, along] of list) {
@@ -775,9 +779,9 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
     }
   };
   // Seed Nursery.
-  bays(S, 95.5, [['g', 90], ['d', 99], ['b', 109], ['g', 118.5], ['d', 126.8]]);
-  bays(E, 131.5, [['d', 55], ['g', 65.5], ['b', 76], ['d', 87]]);
-  bays(W, 84.5, [['d', 54], ['g', 63], ['d', 90]]);
+  bays(S, 95.5, [['g', 90], ['s', 99], ['b', 109], ['g', 118.5], ['d', 126.8]]);
+  bays(E, 131.5, [['d', 55], ['g', 65.5], ['b', 76], ['s', 87]]);
+  bays(W, 84.5, [['s', 54], ['g', 63], ['d', 90]]);
   bays(N, 48.5, [['d', 92], ['g', 125.5]]);
   bays(S, 95.5, [['d', 94.5], ['d', 112], ['d', 122]], 5.2, 5.6);
   bays(E, 131.5, [['d', 60], ['d', 82]], 5.2, 5.6);
@@ -786,23 +790,23 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
   bays(W, 102, [['b', -71]]);
   bays(E, 126, [['d', -71]]);
   // Great Farm: a ground row, a low row under the galleries and a high row near the roof.
-  bays(S, 37.5, [['d', 92], ['g', 128.5], ['d', 137], ['b', 146.5], ['d', 156]]);
-  bays(N, -61.5, [['d', 92], ['g', 134], ['d', 143], ['b', 152.5], ['g', 162]]);
+  bays(S, 37.5, [['d', 92], ['g', 128.5], ['s', 137], ['b', 146.5], ['f', 156]]);
+  bays(N, -61.5, [['f', 92], ['d', 143], ['b', 152.5], ['g', 162]]); // the water wheel stands at x 133
   for (const [yaw, face] of [[W, 84.5], [E, 167.5]] as const) {
     bays(yaw, face, [['g', 33.8], ['b', -55.8]]);
     bays(yaw, face, [['d', -19], ['b', -9], ['d', 1]], 4.4);
-    bays(yaw, face, [['d', -54], ['d', -20], ['d', 2], ['d', 30]], 5.2, 6.4);
+    bays(yaw, face, [['f', -54], ['d', -20], ['f', 2], ['s', 30]], 5.2, 6.4);
   }
-  bays(S, 37.5, [['d', 92], ['d', 110], ['d', 128], ['b', 147], ['d', 162]], 5.2, 6.4);
-  bays(N, -61.5, [['d', 92], ['d', 110], ['b', 130], ['d', 148], ['d', 162]], 5.2, 6.4);
+  bays(S, 37.5, [['f', 92], ['d', 110], ['f', 128], ['b', 147], ['s', 162]], 5.2, 6.4);
+  bays(N, -61.5, [['d', 92], ['f', 110], ['b', 130], ['s', 148], ['f', 162]], 5.2, 6.4);
   // Pump Hall.
   bays(W, 84.5, [['d', -88], ['b', -100], ['g', -112], ['d', -124]]);
-  bays(E, 151.5, [['d', -90], ['g', -101], ['b', -114], ['d', -130], ['d', -143]]);
-  bays(N, -151.5, [['d', 92], ['g', 103], ['b', 114], ['d', 125], ['g', 137]]);
+  bays(E, 151.5, [['d', -90], ['b', -114], ['f', -130], ['d', -143]]);
+  bays(N, -151.5, [['d', 92], ['g', 103], ['g', 137]]);
   bays(S, -80.5, [['d', 93], ['g', 136], ['d', 145.5]]);
   bays(W, 84.5, [['d', -94], ['d', -118]], 5.2, 5.6);
-  bays(E, 151.5, [['d', -96], ['d', -124]], 5.2, 5.6);
-  bays(N, -151.5, [['d', 96], ['d', 118], ['d', 140]], 5.2, 5.6);
+  bays(E, 151.5, [['f', -124]], 5.2, 5.6);
+  bays(N, -151.5, [['f', 96], ['f', 140]], 5.2, 5.6);
 
   // Ceiling: girders wrapped in roots and duct runs, end to end across each hall (no colliders, 2.4 m deep).
   const ceiling = (z: number, x0: number, x1: number, roof: number): void => {
@@ -826,6 +830,32 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
   // Freight lift frame just inside the stair door ("down to level -3"); the posts collide, the passage is open.
   dress('lift_cage', 86.6, 78, 7, null, W);
   for (const [i, z] of [75.8, 80.2].entries()) box(`col_vault_lift_${i}`, 86.6, 2.5, z, 1.2, 5, 0.8, 'invisible');
+  // Hall landmarks: the cracked seed dome (nursery), the irrigation wheel and two lamp rigs (farm), the valve
+  // manifolds standing in floodwater (pumps). Rigs hang from the roof, their undersides well above the galleries.
+  dress('seed_dome', 111, 76, 4.4, CYL(4.4, 2.6));
+  for (const [x, z] of [[93.5, 93], [123, 70], [87, 63]] as const) dress('germination_tanks', x, z, 2.8, BOXC(2, 2.8, 1.7), x > 100 ? E : W);
+  dress('irrigation_wheel', 133, -56.2, 8, BOXC(8, 3, 4));
+  for (const z of [12, -42]) dress('lamp_rig', 126, z, 4.5, null, z, 8.5);
+  dress('pump_manifold', 120, -150, 7, BOXC(11.3, 7, 2), N);
+  dress('pump_manifold', 150.2, -101, 6, BOXC(9.7, 6, 1.8), E);
+  vaultPatch('flood_n', 'water', 120, -144.5, 18, 9, 0.018);
+  vaultPatch('flood_e', 'water', 146, -101, 7, 13, 0.019);
+  for (const [x, z, yaw] of [[87, -104, W], [148.5, -134, E], [93, -83, S], [141, -83, S], [110.5, -149.5, N], [130, -149.5, N]] as const) {
+    dress('standpipe_cluster', x, z, 4.2, BOXC(1.7, 4.2, 1), yaw);
+  }
+  // Open airlocks just inside the stair (below the yard gate) and before gate_vault_x. The models are sunk so
+  // the sill is flush; the colliders are the two jambs and the swung door leaf, leaving a 2.6 m way through.
+  const airlock = (id: string, x: number, z: number, dir: 1 | -1): void => {
+    dress('vault_airlock', x, z, 6, null, (dir * Math.PI) / 2, -0.45);
+    // local (x, z) of the model -> world, for yaw +-90 degrees
+    const at = (part: string, lx: number, lz: number, w: number, d: number): void =>
+      void box(`col_vault_airlock_${id}_${part}`, x + dir * lz, 2.75, z - dir * lx, d, 5.5, w, 'invisible');
+    at('a', -3.2, -1.55, 2.6, 1.3);
+    at('b', 3, -1.55, 3.1, 1.3);
+    at('leaf', -2.4, 0.45, 2.2, 2.7);
+  };
+  airlock('stair', 39.5, 79.3, -1);
+  airlock('exit', 46.5, -144.9, 1);
   // Pump Hall centrepiece and machinery.
   dress('pump_turbine', 134, -120, 7.5, CYL(6, 3.3));
   for (const [x, z, yaw] of [[90, -118, W], [145, -112, E], [139, -146, 0]] as const) dress('drain_grate_pump', x, z, 2.4, BOXC(4.6, 2, 1.6), yaw);

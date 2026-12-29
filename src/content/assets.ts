@@ -162,6 +162,9 @@ export const ASSETS: Record<string, AssetEntry> = {
   ...meshyProps({ great_root: 12.8, wall_duct_bay: 5.2, planting_bed: 1.3, gallery_girder: 1.8, lab_bench: 1.8, lift_cage: 6, support_column: 13, specimen_vat: 3.6 }),
   ...meshyProps({ pump_turbine: 7.5, lumen_pod_cluster: 1.3, wall_grow_bay: 5.2, seed_lock_arch: 4.6, wall_vine_growth: 7, hanging_vines: 4, cryo_seed_unit: 2.3, crop_patch: 1 }),
   ...meshyProps({ wall_breach_bay: 5.2, root_mound: 1, ceiling_debris: 1.3, overgrown_rack_tall: 3.2, ceiling_beam_roots: 2.4, ceiling_duct_cluster: 2.4, drain_grate_pump: 2.4 }),
+  // Hall landmarks and variants (same manifest). The airlock opens along Z, front +Z.
+  ...meshyProps({ seed_dome: 4.4, irrigation_wheel: 8, pump_manifold: 6, vault_airlock: 6, lamp_rig: 3.6, germination_tanks: 2.8 }),
+  ...meshyProps({ grow_rack_wilted: 2.6, wall_fan_bay: 5.2, wall_seed_bay: 5.2, ruptured_tank: 3.4, standpipe_cluster: 4.2 }),
   'audio.music.vaults': { id: 'audio.music.vaults', file: 'audio/music/hydroponic_vaults.ogg', kind: 'audio' },
   'audio.music.cinder': { id: 'audio.music.cinder', file: 'audio/music/cinder_flats.ogg', kind: 'audio' },
 };

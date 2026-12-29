@@ -68,3 +68,12 @@ describe('the Vaults corridors', () => {
     expect(core).not.toContain('ashfall.props.control_terminal');
   });
 });
+
+describe('the Vaults hall landmarks', () => {
+  it('are branch-only', () => {
+    const { core } = assetSetsFor(REFINERY);
+    for (const n of ['seed_dome', 'irrigation_wheel', 'pump_manifold', 'vault_airlock', 'lamp_rig', 'germination_tanks', 'grow_rack_wilted', 'wall_fan_bay', 'wall_seed_bay', 'ruptured_tank', 'standpipe_cluster']) {
+      expect(core).not.toContain(`meshy.props.${n}`);
+    }
+  });
+});
