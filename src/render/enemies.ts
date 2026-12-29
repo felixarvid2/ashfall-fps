@@ -72,7 +72,7 @@ const WALKER_SKINS: { asset: string; height: number }[] = [
 const PRIEST = { asset: 'meshy.enemies.smelter_priest', height: 2.0 };
 
 /** Sector looks mixed into the walkers that first appear inside that arena: `share` percent of them. */
-const SECTOR_SKINS: { arena: string; asset: string; share: number }[] = [
+export const SECTOR_SKINS: { arena: string; asset: string; share: number }[] = [
   { arena: 'cinder', asset: 'meshy.enemies.cinder_walker', share: 65 },
   { arena: 'slag', asset: 'meshy.enemies.slag_walker', share: 45 },
 ];

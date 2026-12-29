@@ -3,7 +3,7 @@ import { ASSETS } from '../content/assets';
 import { ENCOUNTERS } from '../content/encounters';
 import type { LevelDef } from '../content/levelTypes';
 import { deriveAssetSets, type AssetSets } from './assetSets';
-import { ENEMY_CFG, enemyCfg } from './enemies';
+import { ENEMY_CFG, SECTOR_SKINS, enemyCfg } from './enemies';
 
 export function assetSetsFor(level: LevelDef): AssetSets {
   const kinds = new Map<string, string[]>();
@@ -14,5 +14,8 @@ export function assetSetsFor(level: LevelDef): AssetSets {
     kinds.set(kind, [...assets]);
   }
   const ids = Object.keys(ASSETS).filter((id) => ASSETS[id].kind !== 'audio');
-  return deriveAssetSets(level, Object.values(ENCOUNTERS), kinds, ids);
+  // Sector skins are chosen by spawn position, so they belong to their arena, not to every walker.
+  const sectorSkins = (kind: string, arena: string) =>
+    kind === 'walker' ? SECTOR_SKINS.filter((s) => s.arena === arena).map((s) => s.asset) : [];
+  return deriveAssetSets(level, Object.values(ENCOUNTERS), kinds, ids, sectorSkins);
 }

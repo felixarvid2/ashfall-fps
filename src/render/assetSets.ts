@@ -36,6 +36,8 @@ export function deriveAssetSets(
   /** Enemy kind -> every asset an instance of it may use (skins included). */
   kindAssets: ReadonlyMap<string, readonly string[]>,
   ids: readonly string[],
+  /** Extra assets a kind uses only in one arena (e.g. sector skins picked by spawn position). */
+  arenaKindAssets?: (kind: string, arena: string) => readonly string[],
 ): AssetSets {
   const branchArenas = new Set((level.branches ?? []).flatMap((g) => [...g.arenas]));
   const users = new Map<string, Set<string>>();
@@ -59,7 +61,7 @@ export function deriveAssetSets(
   for (const e of encounters) {
     const kinds = new Set([...e.waves.flatMap((w) => w.groups.map((g) => g.kind)), ...(e.calls ?? []).map((g) => g.kind)]);
     for (const k of kinds)
-      for (const asset of kindAssets.get(k) ?? []) {
+      for (const asset of [...(kindAssets.get(k) ?? []), ...(arenaKindAssets?.(k, e.arena) ?? [])]) {
         enemyAssets.add(asset);
         use(asset, e.arena);
       }
