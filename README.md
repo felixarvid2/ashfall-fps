@@ -202,10 +202,10 @@ The following has not been verified here:
 7. **Scene cost (software GL, 1280x720, enemies cleared).** Static props are instanced per asset and LOD with per-instance culling (`src/render/propBatch.ts`).
    | View | Draw calls before / after | Triangles before / after |
    |---|---|---|
-   | Great Farm from the nursery door | 519 / 182 | 1.37M / 0.60M |
-   | Seed Nursery | 681 / 328 | 1.50M / 0.72M |
-   | Pump Hall | 130 / 85 | 0.39M / 0.26M |
-   | Cinder Flats, looking north-west | 246 / 127 | 0.58M / 0.55M |
+   | Great Farm from the nursery door | 519 / 189 | 1.37M / 0.63M |
+   | Seed Nursery | 681 / 336 | 1.50M / 0.63M |
+   | Pump Hall | 130 / 87 | 0.39M / 0.27M |
+   | Cinder Flats, looking north-west | 246 / 134 | 0.58M / 0.62M |
 
    Real-GPU frame times are still unmeasured. `lumen_growth`, `cable_bundle`, `damaged_radio` and several Ashfall props still have LODs that the renderer rejects (UV mismatch), so they draw at full detail; `node scripts/meshy/optimize.mjs --lods-only <glb>` can rebuild them.
 8. **Cinder Flats polish.**

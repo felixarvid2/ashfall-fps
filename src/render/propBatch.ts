@@ -14,6 +14,8 @@ const HAZE_CULL = 110;
 const HAZE_CULL_SIZE = 4;
 /** The sun's shadow box is ±26 m around the camera: instances further off than this never reach it. */
 const SHADOW_REACH = 45;
+/** Casters this close (less for low ones) stay in the buffers off screen: their shadow can still be on it. */
+const CASTER_KEEP = 24;
 
 interface Item {
   x: number;
@@ -152,9 +154,9 @@ export class PropBatcher {
         let level = -1;
         if (it.indoor || !this.sealed) {
           this.cull.copy(it.sphere);
-          // off-screen casters still throw shadows into view
-          if (b.castShadow) this.cull.radius += Math.min(6, it.h);
-          if (this.frustum.intersectsSphere(this.cull)) {
+          // a caster close by may throw its shadow into view from off screen: the sun pass needs it drawn
+          const caster = b.castShadow && Math.hypot(it.x - c.x, it.z - c.z) - it.sphere.radius < Math.min(CASTER_KEEP, 4 + it.h * 3);
+          if (caster || this.frustum.intersectsSphere(this.cull)) {
             // long interior pieces (bays, girders) keep their detail by their near end
             const d = Math.max(0, Math.hypot(it.x - c.x, it.y - c.y, it.z - c.z) - (it.indoor ? it.sphere.radius * 0.5 : 0));
             const want = this.lodFor(it, d);
