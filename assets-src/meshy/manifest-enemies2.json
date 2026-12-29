@@ -83,5 +83,59 @@
     ],
     "credits": 56,
     "notes": "quadruped rig"
+  },
+  {
+    "id": "meshy.enemies.vault_matriarch",
+    "file": "meshy/enemies/vault_matriarch.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 4.2,
+    "tris": 20000,
+    "bytes": 1110784,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Heavy_Hammer_Swing",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Vault Matriarch (Vaults mini-boss)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c7-1a14-779e-9714-a937392f248d",
+      "01a2c1ca-50d6-709a-a28a-f2650ad451a2",
+      "01a2c1cb-8469-70ca-837e-9d94cfea949b",
+      "01a2c1cd-b81f-700d-8c6a-c0954fd62603"
+    ],
+    "credits": 59,
+    "notes": "eruption: Charged_Ground_Slam; call: Chest_Pound_Taunt"
+  },
+  {
+    "id": "meshy.enemies.pyre_colossus",
+    "file": "meshy/enemies/pyre_colossus.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 4.2,
+    "tris": 20000,
+    "bytes": 1060036,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Charged_Spell_Cast",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Pyre Colossus (relay boss pool)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c7-1f9b-76da-ab97-816525dffe1b",
+      "01a2c1ca-5a26-7778-9aad-10650bf83980",
+      "01a2c1cb-9632-7104-9ff2-d4546637050b",
+      "01a2c1cd-baf8-700d-804e-2efd9e8a963d"
+    ],
+    "credits": 59,
+    "notes": "shock: Charged_Ground_Slam; call: Chest_Pound_Taunt"
   }
 ]
