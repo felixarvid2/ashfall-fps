@@ -615,5 +615,313 @@
     ],
     "credits": 18,
     "notes": ""
+  },
+  {
+    "id": "meshy.props.seed_dome",
+    "file": "meshy/props/seed_dome.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/seed_dome_lod1.glb",
+      "meshy/props/seed_dome_lod2.glb"
+    ],
+    "heightMeters": 4.4,
+    "sizeMeters": [
+      5.27,
+      4.4,
+      5.27
+    ],
+    "tris": 20000,
+    "bytes": 905196,
+    "textureMax": 1024,
+    "forward": "+z",
+    "role": "Seed Nursery landmark: cracked germination dome",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c28b-6aa2-7737-ad9e-baf1e05566d1",
+      "01a2c28c-8bd6-704d-86f9-d935fac1d6e7"
+    ],
+    "credits": 36,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.irrigation_wheel",
+    "file": "meshy/props/irrigation_wheel.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/irrigation_wheel_lod1.glb",
+      "meshy/props/irrigation_wheel_lod2.glb"
+    ],
+    "heightMeters": 8,
+    "sizeMeters": [
+      8.07,
+      8,
+      5.6
+    ],
+    "tris": 20000,
+    "bytes": 1075628,
+    "textureMax": 1024,
+    "forward": "+z",
+    "role": "Great Farm landmark: irrigation water wheel",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c28b-6e31-7590-af14-d3df8945f566",
+      "01a2c28c-9420-77bc-a19f-fc4b3a0b97ae"
+    ],
+    "credits": 36,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.pump_manifold",
+    "file": "meshy/props/pump_manifold.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/pump_manifold_lod1.glb",
+      "meshy/props/pump_manifold_lod2.glb"
+    ],
+    "heightMeters": 6,
+    "sizeMeters": [
+      9.7,
+      6,
+      1.74
+    ],
+    "tris": 20000,
+    "bytes": 1165032,
+    "textureMax": 1024,
+    "forward": "+z",
+    "role": "Pump Hall landmark: valve and pump manifold wall",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c28b-70e0-7062-97be-da4577522a2b",
+      "01a2c28c-9d08-70c0-aa4f-21f5ecebb1ba"
+    ],
+    "credits": 36,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.vault_airlock",
+    "file": "meshy/props/vault_airlock.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/vault_airlock_lod1.glb",
+      "meshy/props/vault_airlock_lod2.glb"
+    ],
+    "heightMeters": 6,
+    "sizeMeters": [
+      9.06,
+      6,
+      4.56
+    ],
+    "tris": 20000,
+    "bytes": 1052756,
+    "textureMax": 1024,
+    "forward": "+z",
+    "role": "open airlock set piece in the stair and exit corridors",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c28b-73d6-723e-add0-214be9fb7313",
+      "01a2c28d-5e14-760d-a50b-b5aaca17b485"
+    ],
+    "credits": 36,
+    "notes": "mesh X scaled 1.7 before optimize (wider opening)"
+  },
+  {
+    "id": "meshy.props.grow_rack_wilted",
+    "file": "meshy/props/grow_rack_wilted.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/grow_rack_wilted_lod1.glb",
+      "meshy/props/grow_rack_wilted_lod2.glb"
+    ],
+    "heightMeters": 2.6,
+    "sizeMeters": [
+      1.32,
+      2.6,
+      0.67
+    ],
+    "tris": 9455,
+    "bytes": 262096,
+    "textureMax": 512,
+    "forward": "+z",
+    "role": "grow rack variant: failed crop",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5",
+    "tasks": [
+      "01a2c28b-e445-730b-bd7a-5023233df027",
+      "01a2c28d-6732-7207-bef5-6ba3fddf7cd8"
+    ],
+    "credits": 18,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.wall_fan_bay",
+    "file": "meshy/props/wall_fan_bay.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/wall_fan_bay_lod1.glb",
+      "meshy/props/wall_fan_bay_lod2.glb"
+    ],
+    "heightMeters": 5.2,
+    "sizeMeters": [
+      5.95,
+      5.2,
+      1.68
+    ],
+    "tris": 6590,
+    "bytes": 150676,
+    "textureMax": 512,
+    "forward": "+z",
+    "role": "wall bay variant: extractor fan",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5",
+    "tasks": [
+      "01a2c28b-e770-73bc-888b-7355ba7c2003",
+      "01a2c28d-6e48-70ef-a015-d54889c8d2d1"
+    ],
+    "credits": 18,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.wall_seed_bay",
+    "file": "meshy/props/wall_seed_bay.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/wall_seed_bay_lod1.glb",
+      "meshy/props/wall_seed_bay_lod2.glb"
+    ],
+    "heightMeters": 5.2,
+    "sizeMeters": [
+      5.17,
+      5.2,
+      1.63
+    ],
+    "tris": 7668,
+    "bytes": 235608,
+    "textureMax": 512,
+    "forward": "+z",
+    "role": "wall bay variant: seed drawers",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5",
+    "tasks": [
+      "01a2c28b-ea89-7105-8403-52ff15d49658",
+      "01a2c28d-76c4-751f-b09b-90bd4b57e302"
+    ],
+    "credits": 18,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.ruptured_tank",
+    "file": "meshy/props/ruptured_tank.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/ruptured_tank_lod1.glb",
+      "meshy/props/ruptured_tank_lod2.glb"
+    ],
+    "heightMeters": 3.4,
+    "sizeMeters": [
+      1.61,
+      3.4,
+      1.75
+    ],
+    "tris": 8147,
+    "bytes": 263440,
+    "textureMax": 512,
+    "forward": "+z",
+    "role": "irrigation tank variant: split open",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5",
+    "tasks": [
+      "01a2c28c-a42d-7240-bd62-ee9b63ffb393",
+      "01a2c28d-7d63-75fd-8448-f3ff12b886fc"
+    ],
+    "credits": 18,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.lamp_rig",
+    "file": "meshy/props/lamp_rig.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/lamp_rig_lod1.glb",
+      "meshy/props/lamp_rig_lod2.glb"
+    ],
+    "heightMeters": 3.6,
+    "sizeMeters": [
+      3.43,
+      3.6,
+      3.27
+    ],
+    "tris": 10290,
+    "bytes": 272144,
+    "textureMax": 512,
+    "forward": "+z",
+    "role": "hanging ring grow-lamp rig over the Great Farm aisle",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5",
+    "tasks": [
+      "01a2c28c-a726-75b9-8aa0-a9c73ec733bf",
+      "01a2c28d-8475-7770-90a1-10e72e2b7c41"
+    ],
+    "credits": 18,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.germination_tanks",
+    "file": "meshy/props/germination_tanks.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/germination_tanks_lod1.glb",
+      "meshy/props/germination_tanks_lod2.glb"
+    ],
+    "heightMeters": 2.8,
+    "sizeMeters": [
+      1.99,
+      2.8,
+      1.71
+    ],
+    "tris": 9667,
+    "bytes": 261636,
+    "textureMax": 512,
+    "forward": "+z",
+    "role": "Nursery germination tank cluster",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5",
+    "tasks": [
+      "01a2c28c-aa40-762d-adbf-105b924f0973",
+      "01a2c28d-8b42-77a8-81a9-dd0695a6f207"
+    ],
+    "credits": 18,
+    "notes": ""
+  },
+  {
+    "id": "meshy.props.standpipe_cluster",
+    "file": "meshy/props/standpipe_cluster.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/standpipe_cluster_lod1.glb",
+      "meshy/props/standpipe_cluster_lod2.glb"
+    ],
+    "heightMeters": 4.2,
+    "sizeMeters": [
+      1.69,
+      4.2,
+      0.87
+    ],
+    "tris": 7111,
+    "bytes": 237084,
+    "textureMax": 512,
+    "forward": "+z",
+    "role": "Pump Hall pipe riser cluster",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5",
+    "tasks": [
+      "01a2c28c-ad46-73e1-97e8-8ba249050880",
+      "01a2c28d-927d-7510-8093-b7e89536b249"
+    ],
+    "credits": 18,
+    "notes": "concept cropped to remove a background beam"
   }
 ]
