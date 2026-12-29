@@ -1,0 +1,87 @@
+[
+  {
+    "id": "meshy.enemies.vine_stalker",
+    "file": "meshy/enemies/vine_stalker.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.95,
+    "tris": 6500,
+    "bytes": 1038440,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "run_fast_3_inplace",
+      "run": "run_fast_3_inplace",
+      "attack": "Left_Slash",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Vine Stalker (Vaults ambusher)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c5-d69f-7353-9c44-34d4adebdc9a",
+      "01a2c1c7-5033-7522-bd1a-6f1af4e2b99a",
+      "01a2c1ca-61f3-71df-b13e-012c9d0d9153",
+      "01a2c1ca-f6ec-76ab-945b-9f98eccb8632"
+    ],
+    "credits": 59,
+    "notes": "dormant pose: CrouchLookAroundBow"
+  },
+  {
+    "id": "meshy.enemies.spore_carrier",
+    "file": "meshy/enemies/spore_carrier.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.9,
+    "tris": 6500,
+    "bytes": 801280,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Chest_Pound_Taunt",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Spore Carrier (area denial)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c5-dd0f-7467-8fe7-c9697f94f306",
+      "01a2c1c7-58ac-711c-9499-3190eee0f5d8",
+      "01a2c1ca-7599-71a6-a409-4045670c5758",
+      "01a2c1ca-f97f-762e-a97f-26cfd92a0e9a"
+    ],
+    "credits": 56,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.root_hound",
+    "file": "meshy/enemies/root_hound.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.15,
+    "tris": 6500,
+    "bytes": 1009016,
+    "forward": "+z",
+    "clips": {
+      "idle": "wolf_idle_fight",
+      "walk": "wolf_walk_forward",
+      "run": "wolf_run_fight_forward",
+      "attack": "wolf_jump_start",
+      "death": "wolf_dead"
+    },
+    "role": "Root Hound (snaring pack runner)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c5-e387-7157-9cd9-f057e001e59d",
+      "01a2c1c7-6144-758b-bc1a-875dc41c74a3",
+      "01a2c1ca-8724-72d6-a120-22e89ec41f46",
+      "01a2c1ca-fc3d-72a5-99c2-b0bfff658358"
+    ],
+    "credits": 56,
+    "notes": "quadruped rig"
+  }
+]
