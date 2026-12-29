@@ -396,3 +396,11 @@
   .hud-sector small { font-size: 11px; }
   .hud-sector b { font-size: 21px; }
 }
+
+/* Settings on the artifact pane: the two columns must fit 800 px. */
+@media (max-width: 900px) {
+  .sw-settings { gap: 4px 24px; }
+  .sw-set { grid-template-columns: 1fr minmax(60px, 90px) 46px; gap: 8px; font-size: 15px; }
+  .sw-set.toggle { grid-template-columns: 1fr auto; }
+  .sw-set .val { font-size: 14px; }
+}

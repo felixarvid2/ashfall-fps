@@ -80,6 +80,7 @@ export class Fx {
   private flashScale = 1;
   /** Bosses currently in their attack state (start-of-blow effects fire once). */
   private bossBlows = new Set<number>();
+  private bossBlowTime = 0;
 
   constructor(private assets: AssetLibrary) {
     this.geoCone = new THREE.ConeGeometry(0.45, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
@@ -449,7 +450,10 @@ export class Fx {
     this.smoke.update(dt);
     this.beams.update(dt, cam.position);
     this.lightCands.length = 0;
-    this.updateBossBlows(frame.enemies, dt);
+    // Sim time, so the breath stops with the sim (pause, draft, results).
+    const simDt = Math.max(0, Math.min(0.1, frame.time - this.bossBlowTime));
+    this.bossBlowTime = frame.time;
+    this.updateBossBlows(frame.enemies, simDt);
     for (const f of this.flashes) {
       if (f.life <= 0) continue;
       f.life -= dt;

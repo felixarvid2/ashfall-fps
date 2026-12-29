@@ -432,6 +432,26 @@ describe('racks on the real level', () => {
     expect(kinds).toContain('weapon_rivet_lance');
   });
 
+  it('the yard rack comes early enough for the Array covenant at reward 2 and an upgrade at reward 3', async () => {
+    live = await Run.create({ level: REFINERY, seed: 'RACK-3', starter: 'coil_carbine', skipTo: 'slag' }, DEFAULT_FACTORIES);
+    const run = live;
+    const rack = REFINERY.racks!.find((r) => r.weapon === 'induction_array')!;
+    run.player.pos = { x: rack.pos.x, y: rack.pos.y, z: rack.pos.z + 1.5 };
+    run.player.prevPos = { ...run.player.pos };
+    run.step(BASE);
+    run.step({ ...BASE, interactPressed: true });
+    expect(run.weapons.mains).toContain('induction_array');
+    const open = (reward: number) => {
+      (run as unknown as { openDraft(r: number, a: string): void }).openDraft(reward, 'slag');
+      return run.draft!.offer;
+    };
+    const second = open(2);
+    const i = second.options.findIndex((o) => o.id === 'array_covenant');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(run.draftPick(second.offerId, i).ok).toBe(true);
+    expect(open(3).options.some((o) => getCard(o.id)?.requiresPact === 'induction_array')).toBe(true);
+  });
+
   it.each([
     ['slag', 'furnace_lobber'],
     ['cinder', 'rivet_lance'],
