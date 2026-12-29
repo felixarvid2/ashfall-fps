@@ -8,7 +8,8 @@ import { initPhysics, PhysicsWorld } from '../physics/world';
 import { GameRenderer } from '../render';
 
 import { createAudioSystem } from '../audio';
-import type { AudioSystem, SfxId } from '../audio/types';
+import type { AudioSystem, MusicId, SfxId } from '../audio/types';
+import { musicTrackAt } from './music';
 import { Ui } from '../ui';
 import { loadProfile, saveProfile, recordRunEnd } from '../profile/profile';
 import type { Profile, ResultsView, RunSetup, Settings, UiActions } from '../ui/types';
@@ -67,6 +68,9 @@ export function parseDevParams(search: string): DevParams {
   return { give, boss, active: !!(give || boss || seed || loadout || skipTo || autostart || nolock || stress || bot), seed, loadout, skipTo, branch, autostart, nolock, stress, bot, turbo: Math.max(0, Math.min(240, Number(q.get('turbo') ?? 0) || 0)), assist: q.get('assist') === '1' };
 }
 
+/** The menu keeps the refinery track as a quiet bed. */
+const MENU_MUSIC_LEVEL = 0.4;
+
 type Mode = 'loading' | 'menu' | 'playing' | 'draft' | 'paused' | 'resume' | 'resuming' | 'results';
 
 const ENEMY_AUDIO_TELL: Record<string, SfxId> = {
@@ -116,6 +120,7 @@ export class Game {
   private raf = 0;
   private debugOn = false;
   private intensity = 0;
+  private musicTrack: MusicId | null = null;
   private inspectOpen = false;
   private disposed = false;
   devBot: Bot | null = null;
@@ -195,7 +200,7 @@ export class Game {
 
   private applySettings(s: Settings): void {
     this.input.configure(s);
-    this.audio.setVolumes(s.masterVolume, s.sfxVolume, s.ambienceVolume);
+    this.audio.setVolumes(s.masterVolume, s.sfxVolume, s.ambienceVolume, s.musicVolume);
     this.renderer.applySettings(s);
   }
 
@@ -290,6 +295,8 @@ export class Game {
     this.ui.hideOverlays();
     this.ui.setHudVisible(true);
     this.audio.startAmbience();
+    this.musicTrack = null;
+    this.updateMusic(this.run);
     this.devBot = this.dev.bot ? new Bot(this.dev.bot, this.input.yaw, this.dev.branch ?? (this.dev.skipTo === 'cinder' || this.dev.skipTo === 'vaults' ? this.dev.skipTo : 'slag')) : null;
     if (this.devBot) this.devBot.assistOn = this.dev.assist;
     if (this.devBot && this.dev.skipTo) this.devBot.syncTo(run);
@@ -315,6 +322,7 @@ export class Game {
     this.endRun();
     this.renderer.resetRun();
     this.audio.stopAll();
+    this.audio.setMusic('refinery', MENU_MUSIC_LEVEL);
     this.mode = 'menu';
     this.ui.setHudVisible(false);
     this.ui.showMenu(this.profile);
@@ -422,7 +430,13 @@ export class Game {
       kills: run.kills,
       unlockedNow,
     };
+    this.audio.setMusic(null);
     this.ui.showResults(view);
+  }
+
+  private updateMusic(run: Run): void {
+    this.musicTrack = musicTrackAt(this.level, run.player.pos, this.musicTrack);
+    this.audio.setMusic(this.musicTrack);
   }
 
   // -- frame loop ----------------------------------------------------------
@@ -485,6 +499,7 @@ export class Game {
     const target = Math.min(1, run.enemies.liveCount() / 12);
     this.intensity += (target - this.intensity) * Math.min(1, dt * 1.5);
     this.audio.setIntensity(this.intensity);
+    if (this.mode !== 'results') this.updateMusic(run);
 
     this.ui.updateHud(buildHud(run, settings, this.input.yaw, window.innerWidth, enemies));
     if (this.debugOn) {

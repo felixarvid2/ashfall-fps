@@ -77,6 +77,7 @@ const SLIDERS: SliderDef[] = [
   { key: 'masterVolume', label: 'Master volume', min: 0, max: 1, step: 0.01, fmt: pct },
   { key: 'sfxVolume', label: 'SFX volume', min: 0, max: 1, step: 0.01, fmt: pct },
   { key: 'ambienceVolume', label: 'Ambience volume', min: 0, max: 1, step: 0.01, fmt: pct },
+  { key: 'musicVolume', label: 'Music volume', min: 0, max: 1, step: 0.01, fmt: pct },
   { key: 'cameraBob', label: 'Camera bob', min: 0, max: 1, step: 0.01, fmt: pct },
   { key: 'screenShake', label: 'Screen shake', min: 0, max: 1, step: 0.01, fmt: pct },
   { key: 'flashIntensity', label: 'Flash intensity', min: 0, max: 1, step: 0.01, fmt: pct },

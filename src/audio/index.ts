@@ -1,6 +1,7 @@
 import type { Vec3 } from '../sim/types';
 import { assetUrl } from '../content/assetTypes';
-import type { AudioSystem, PlayOptions, SfxId } from './types';
+import { ASSETS } from '../content/assets';
+import type { AudioSystem, MusicId, PlayOptions, SfxId } from './types';
 import { SFX, SFX_IDS, renderSfx, type SfxDef } from './sfxDesign';
 
 export { SFX_IDS } from './sfxDesign';
@@ -12,12 +13,24 @@ const MIN_GAP = 0.025;
 const CULL_DIST = 110;
 const BED_LEVEL = 0.6;
 const TENSION_LEVEL = 0.25;
+const MUSIC_FADE = 2;
+/** Fraction of the music level taken away at full combat intensity. */
+const MUSIC_DUCK = 0.3;
 
 interface Graph {
   ctx: AudioContext;
   master: GainNode;
   sfxBus: GainNode;
   ambBus: GainNode;
+  musicBus: GainNode;
+  /** Combat ducking, between the decks and the music bus. */
+  musicDuck: GainNode;
+}
+
+interface Deck {
+  track: MusicId;
+  src: AudioBufferSourceNode;
+  gain: GainNode;
 }
 
 interface Voice {
@@ -41,7 +54,12 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 class AudioEngine implements AudioSystem {
   private graph: Graph | null = null;
   private unavailable = false;
-  private vols = { master: 0.8, sfx: 0.9, amb: 0.7 };
+  private vols = { master: 0.8, sfx: 0.9, amb: 0.7, music: 0.5 };
+  private musicWant: { track: MusicId; level: number } | null = null;
+  private deck: Deck | null = null;
+  /** Decks still fading out. */
+  private fading = new Set<Deck>();
+  private musicBuffers = new Map<MusicId, Promise<AudioBuffer | null>>();
   /** Oldest first. */
   private voices: Voice[] = [];
   private bank = new Map<SfxId, AudioBuffer[]>();
@@ -82,7 +100,12 @@ class AudioEngine implements AudioSystem {
       const ambBus = ctx.createGain();
       ambBus.gain.value = this.vols.amb;
       ambBus.connect(master);
-      this.graph = { ctx, master, sfxBus, ambBus };
+      const musicBus = ctx.createGain();
+      musicBus.gain.value = this.vols.music;
+      musicBus.connect(master);
+      const musicDuck = ctx.createGain();
+      musicDuck.connect(musicBus);
+      this.graph = { ctx, master, sfxBus, ambBus, musicBus, musicDuck };
       return this.graph;
     } catch {
       this.unavailable = true;
@@ -108,6 +131,104 @@ class AudioEngine implements AudioSystem {
       this.prerenderStarted = true;
       void this.renderAll();
     }
+    this.applyMusic();
+  }
+
+  setMusic(track: MusicId | null, level = 1): void {
+    const want = this.musicWant;
+    if (track === null ? want === null : want?.track === track && want.level === level) return;
+    this.musicWant = track === null ? null : { track, level: clamp01(level) };
+    this.applyMusic();
+  }
+
+  private fade(g: Graph, p: AudioParam, to: number): void {
+    const t = g.ctx.currentTime;
+    p.cancelScheduledValues(t);
+    p.setValueAtTime(p.value, t);
+    p.linearRampToValueAtTime(to, t + MUSIC_FADE);
+  }
+
+  private fadeOutDeck(g: Graph): void {
+    const d = this.deck;
+    if (!d) return;
+    this.deck = null;
+    this.fading.add(d);
+    this.fade(g, d.gain.gain, 0);
+    d.src.onended = () => {
+      this.fading.delete(d);
+      d.gain.disconnect();
+    };
+    d.src.stop(g.ctx.currentTime + MUSIC_FADE + 0.05);
+  }
+
+  /** Brings the decks in line with `musicWant`. Only acts once `resume()` has built the graph. */
+  private applyMusic(): void {
+    const g = this.graph;
+    if (!g) return;
+    const want = this.musicWant;
+    try {
+      if (this.deck && this.deck.track === want?.track) {
+        this.fade(g, this.deck.gain.gain, want.level);
+        return;
+      }
+      this.fadeOutDeck(g);
+    } catch {
+      return; // music is optional
+    }
+    if (want) void this.startDeck(g, want.track);
+  }
+
+  private loadMusic(g: Graph, track: MusicId): Promise<AudioBuffer | null> {
+    let p = this.musicBuffers.get(track);
+    if (!p) {
+      p = (async () => {
+        try {
+          const res = await fetch(assetUrl(ASSETS[`audio.music.${track}`]!.file));
+          return res.ok ? await g.ctx.decodeAudioData(await res.arrayBuffer()) : null;
+        } catch {
+          return null;
+        }
+      })();
+      this.musicBuffers.set(track, p);
+    }
+    return p;
+  }
+
+  private async startDeck(g: Graph, track: MusicId): Promise<void> {
+    const buf = await this.loadMusic(g, track);
+    const want = this.musicWant;
+    // The request may have changed (or been served by a parallel call) while this one loaded.
+    if (!buf || want?.track !== track || this.deck) return;
+    try {
+      const src = g.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const gain = g.ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(gain);
+      gain.connect(g.musicDuck);
+      src.start();
+      this.deck = { track, src, gain };
+      this.fade(g, gain.gain, want.level);
+      if (import.meta.env?.DEV) console.debug(`[music] ${track}`);
+    } catch {
+      /* music is optional */
+    }
+  }
+
+  private stopMusic(): void {
+    this.musicWant = null;
+    for (const d of [this.deck, ...this.fading]) {
+      if (!d) continue;
+      try {
+        d.src.stop();
+      } catch {
+        /* already stopped */
+      }
+      d.gain.disconnect();
+    }
+    this.deck = null;
+    this.fading.clear();
   }
 
   private async renderAll(): Promise<void> {
@@ -281,13 +402,14 @@ class AudioEngine implements AudioSystem {
     l.upZ.value = 0;
   }
 
-  setVolumes(master: number, sfx: number, ambience: number): void {
-    this.vols = { master: clamp01(master), sfx: clamp01(sfx), amb: clamp01(ambience) };
+  setVolumes(master: number, sfx: number, ambience: number, music = this.vols.music): void {
+    this.vols = { master: clamp01(master), sfx: clamp01(sfx), amb: clamp01(ambience), music: clamp01(music) };
     const g = this.graph;
     if (!g) return;
     this.ramp(g, g.master.gain, this.vols.master, 0.05);
     this.ramp(g, g.sfxBus.gain, this.vols.sfx, 0.05);
     this.ramp(g, g.ambBus.gain, this.vols.amb, 0.05);
+    this.ramp(g, g.musicBus.gain, this.vols.music, 0.05);
   }
 
   /** Brown noise loop used by the rumble layer and the fallback bed. */
@@ -446,6 +568,7 @@ class AudioEngine implements AudioSystem {
 
   stopAll(): void {
     for (const v of this.voices.slice()) this.stopVoice(v);
+    this.stopMusic();
     const amb = this.amb;
     if (amb) {
       for (const s of amb.sources) {
@@ -466,6 +589,7 @@ class AudioEngine implements AudioSystem {
   setIntensity(v: number): void {
     this.intensity = clamp01(v);
     const g = this.graph;
+    if (g) this.ramp(g, g.musicDuck.gain, 1 - MUSIC_DUCK * this.intensity, 0.3);
     const amb = this.amb;
     if (!g || !amb) return;
     this.ramp(g, amb.bed.gain, BED_LEVEL * (1 - 0.25 * this.intensity), 0.3);

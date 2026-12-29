@@ -7,6 +7,7 @@ export interface Settings {
   masterVolume: number; // 0..1
   sfxVolume: number;
   ambienceVolume: number;
+  musicVolume: number;
   cameraBob: number; // 0..1
   screenShake: number; // 0..1
   flashIntensity: number; // 0..1

@@ -20,6 +20,9 @@ export type SfxId =
   | 'vent_warn' | 'vent_burst' | 'wave_warn' | 'encounter_clear' | 'radio_blip'
   | 'ui_hover' | 'ui_select' | 'ui_reroll' | 'ui_open' | 'relay_hum' | 'relay_down';
 
+/** Looping soundtrack, one per region (`audio.music.*` in the asset registry). */
+export type MusicId = 'refinery' | 'cinder' | 'vaults';
+
 export interface PlayOptions {
   /** World position for 3D panning/attenuation; omit for UI / first-person sounds. */
   pos?: Vec3;
@@ -34,10 +37,15 @@ export interface AudioSystem {
   play(id: SfxId, opts?: PlayOptions): void;
   /** Camera position + forward each frame. */
   setListener(pos: Vec3, forward: Vec3): void;
-  setVolumes(master: number, sfx: number, ambience: number): void;
+  setVolumes(master: number, sfx: number, ambience: number, music?: number): void;
+  /**
+   * Crossfades to a looping track (null fades out). `level` scales it, e.g. a quiet bed on the menu.
+   * Cheap to call every frame; before the first `resume()` it only remembers the request.
+   */
+  setMusic(track: MusicId | null, level?: number): void;
   /** Loops `public/assets/audio/amb/industrial.ogg` (or a fallback drone). */
   startAmbience(): void;
   stopAll(): void;
-  /** 0..1 combat intensity; ducks ambience, raises the tension layer. */
+  /** 0..1 combat intensity; ducks ambience and music, raises the tension layer. */
   setIntensity(v: number): void;
 }

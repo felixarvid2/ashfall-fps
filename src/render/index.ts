@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS: Settings = {
   masterVolume: 1,
   sfxVolume: 1,
   ambienceVolume: 1,
+  musicVolume: 1,
   cameraBob: 1,
   screenShake: 1,
   flashIntensity: 1,
