@@ -836,8 +836,8 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
   for (const [x, z] of [[93.5, 93], [123, 70], [87, 63]] as const) dress('germination_tanks', x, z, 2.8, BOXC(2, 2.8, 1.7), x > 100 ? E : W);
   dress('irrigation_wheel', 133, -56.2, 8, BOXC(8, 3, 4));
   for (const z of [12, -42]) dress('lamp_rig', 126, z, 4.5, null, z, 8.5);
-  dress('pump_manifold', 120, -150, 7, BOXC(11.3, 7, 2), N);
-  dress('pump_manifold', 150.2, -101, 6, BOXC(9.7, 6, 1.8), E);
+  dress('pump_manifold', 120, -150.95, 7, BOXC(11.3, 7, 2), N);
+  dress('pump_manifold', 150.6, -101, 6, BOXC(9.7, 6, 1.8), E);
   vaultPatch('flood_n', 'water', 120, -144.5, 18, 9, 0.018);
   vaultPatch('flood_e', 'water', 146, -101, 7, 13, 0.019);
   for (const [x, z, yaw] of [[87, -104, W], [148.5, -134, E], [93, -83, S], [141, -83, S], [110.5, -149.5, N], [130, -149.5, N]] as const) {
