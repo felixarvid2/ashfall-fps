@@ -218,7 +218,10 @@ export interface DamageEvent {
   point: Vec3;
 }
 
-export type EnemyKind = 'walker' | 'hound' | 'drone' | 'loader' | 'bloater' | 'slagborn' | 'crawler';
+export type EnemyKind =
+  | 'walker' | 'hound' | 'drone' | 'loader' | 'bloater' | 'slagborn' | 'crawler'
+  // Hydroponic Vaults natives and the new bosses (profiles in content/enemies.ts)
+  | 'vine_stalker' | 'spore_carrier' | 'root_hound' | 'matriarch' | 'colossus';
 
 export type EnemyState =
   | 'spawning'

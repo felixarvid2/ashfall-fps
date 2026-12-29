@@ -295,7 +295,200 @@ export const CRAWLER: CrawlerProfile = {
   emergeRing: [7, 15],
 };
 
-export const ENEMIES = { walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN, crawler: CRAWLER } as const;
+/**
+ * Vine Stalker (Hydroponic Vaults): an ambusher. After spawning it lies DORMANT in the overgrowth (sim state
+ * 'flank') until the player comes within `wakeRange`, it is hit, or `dormant` runs out; then it sprints in,
+ * rears back (the tell), lunges, and breaks away before trying again.
+ */
+export interface StalkerProfile extends BaseProfile {
+  kind: 'vine_stalker';
+  runSpeed: number;
+  wakeRange: number;
+  dormant: [number, number];
+  lungeRange: number;
+  windup: number;
+  lungeSpeed: number;
+  lungeTime: number;
+  lungeReach: number;
+  damage: number;
+  recover: number;
+  retreatTime: number;
+}
+
+/** A lingering damage volume left on the ground (spore cloud, burning slag). */
+export interface ZoneDef {
+  radius: number;
+  duration: number;
+  /** Seconds before it starts to hurt (it is visibly forming). */
+  arm: number;
+  dps: number;
+}
+
+export interface CarrierProfile extends BaseProfile {
+  kind: 'spore_carrier';
+  speed: number;
+  /** Seconds between spore vents (only while the player is within `ventRange`). */
+  ventEvery: number;
+  ventRange: number;
+  /** Swell tell before a vent. */
+  windup: number;
+  cloud: ZoneDef;
+}
+
+export interface RootHoundProfile extends BaseProfile {
+  kind: 'root_hound';
+  runSpeed: number;
+  biteRange: number;
+  windup: number;
+  lungeSpeed: number;
+  lungeTime: number;
+  lungeReach: number;
+  damage: number;
+  recover: number;
+  /** A landed bite slows the player to `rootMul` of move speed for `rootTime` seconds... */
+  rootTime: number;
+  rootMul: number;
+  /** ...and cannot root again (any hound) for this long afterwards. */
+  rootGuard: number;
+}
+
+interface BossProfileBase extends BaseProfile {
+  walkSpeed: number;
+  attackDelay: number;
+  /** Damage multiplier while the core is exposed (recovery after an attack). */
+  coreMul: number;
+  call: { windup: number; recover: number; thresholds: number[]; adds: number[] };
+}
+
+export interface MatriarchProfile extends BossProfileBase {
+  kind: 'matriarch';
+  /** Vine lane: a straight strip toward the player's locked position. */
+  sweep: { range: number; halfWidth: number; windup: number; duration: number; damage: number; recover: number };
+  /** Root eruption field: one circle on the player plus `count - 1` around them. */
+  eruption: { range: number; windup: number; count: number; radius: number; spread: [number, number]; damage: number; recover: number; duration: number };
+}
+
+export interface ColossusProfile extends BossProfileBase {
+  kind: 'colossus';
+  /** Flame breath cone that leaves burning slag behind. */
+  wave: { range: number; halfArcDeg: number; windup: number; duration: number; damage: number; recover: number; patches: number; patch: ZoneDef };
+  /** Ground slam: a ring expands from the Colossus; jump over it or dash through it. */
+  shock: { windup: number; duration: number; speed: number; maxRadius: number; damage: number; recover: number; impactRadius: number; clearHeight: number };
+}
+
+export const VINE_STALKER: StalkerProfile = {
+  kind: 'vine_stalker',
+  name: 'Vine Stalker',
+  hp: 45,
+  radius: 0.45,
+  height: 1.95,
+  heavy: false,
+  pushResist: 0.9,
+  cost: 2,
+  threat: 2,
+  spawnTime: 0.5,
+  runSpeed: 6.4,
+  wakeRange: 13,
+  dormant: [2.5, 7],
+  lungeRange: 6.5,
+  windup: 0.65,
+  lungeSpeed: 15,
+  lungeTime: 0.42,
+  lungeReach: 1.6,
+  damage: 13,
+  recover: 0.45,
+  retreatTime: 1.3,
+};
+
+export const SPORE_CARRIER: CarrierProfile = {
+  kind: 'spore_carrier',
+  name: 'Spore Carrier',
+  hp: 90,
+  radius: 0.65,
+  height: 1.9,
+  heavy: false,
+  pushResist: 0.6,
+  cost: 4,
+  threat: 4,
+  spawnTime: 0.6,
+  speed: 1.5,
+  ventEvery: 7,
+  ventRange: 16,
+  windup: 0.9,
+  cloud: { radius: 3.2, duration: 6, arm: 0.7, dps: 9 },
+};
+
+export const ROOT_HOUND: RootHoundProfile = {
+  kind: 'root_hound',
+  name: 'Root Hound',
+  hp: 50,
+  radius: 0.5,
+  height: 1.1,
+  heavy: false,
+  pushResist: 0.7,
+  cost: 2,
+  threat: 2,
+  spawnTime: 0.4,
+  runSpeed: 6.8,
+  biteRange: 3.2,
+  windup: 0.5,
+  lungeSpeed: 11,
+  lungeTime: 0.3,
+  lungeReach: 1.5,
+  damage: 8,
+  recover: 0.8,
+  rootTime: 0.8,
+  rootMul: 0.35,
+  rootGuard: 2.2,
+};
+
+export const MATRIARCH: MatriarchProfile = {
+  kind: 'matriarch',
+  name: 'Vault Matriarch',
+  hp: 1500,
+  radius: 1.5,
+  height: 4.2,
+  heavy: true,
+  pushResist: 0,
+  cost: 20,
+  threat: 20,
+  spawnTime: 1.6,
+  walkSpeed: 1.5,
+  attackDelay: 0.9,
+  coreMul: 2,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [4, 5] },
+  sweep: { range: 18, halfWidth: 1.7, windup: 1.3, duration: 0.45, damage: 28, recover: 2.6 },
+  eruption: { range: 30, windup: 1.5, count: 7, radius: 2, spread: [2.8, 6.5], damage: 24, recover: 2.8, duration: 0.4 },
+};
+
+export const COLOSSUS: ColossusProfile = {
+  kind: 'colossus',
+  name: 'Pyre Colossus',
+  hp: 2400,
+  radius: 1.5,
+  height: 4.2,
+  heavy: true,
+  pushResist: 0,
+  cost: 20,
+  threat: 20,
+  spawnTime: 1.4,
+  walkSpeed: 2.1,
+  attackDelay: 0.9,
+  coreMul: 2,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [6, 8] },
+  wave: { range: 13, halfArcDeg: 30, windup: 1.2, duration: 0.6, damage: 24, recover: 2.4, patches: 3, patch: { radius: 1.9, duration: 4, arm: 0.5, dps: 12 } },
+  shock: { windup: 1.35, duration: 0.3, speed: 11, maxRadius: 20, damage: 30, recover: 2.8, impactRadius: 4, clearHeight: 0.4 },
+};
+
+export const BOSS_KINDS = ['loader', 'matriarch', 'colossus'] as const;
+export function isBoss(kind: EnemyKind): boolean {
+  return kind === 'loader' || kind === 'matriarch' || kind === 'colossus';
+}
+
+export const ENEMIES = {
+  walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN, crawler: CRAWLER,
+  vine_stalker: VINE_STALKER, spore_carrier: SPORE_CARRIER, root_hound: ROOT_HOUND, matriarch: MATRIARCH, colossus: COLOSSUS,
+} as const;
 
 export type AnyEnemyProfile = (typeof ENEMIES)[EnemyKind];
 

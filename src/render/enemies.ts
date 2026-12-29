@@ -35,6 +35,12 @@ export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
   slagborn: { asset: 'meshy.enemies.slagborn', height: 2.4, yawOffset: PI, tell: 0xff9030, head: 2.6, radius: 0.8 },
   // Lumen Crawler: quadruped, rig ~1.0 m tall x 1.9 m long, forward +Z (like the hound). Green Lumen tell.
   crawler: { asset: 'meshy.enemies.lumen_crawler', height: 0.8, yawOffset: PI, tell: 0x7dff6a, head: 0.8, radius: 0.7 },
+  // Hydroponic Vaults natives and new bosses
+  vine_stalker: { asset: 'meshy.enemies.vine_stalker', height: 1.95, yawOffset: PI, tell: 0xd8ff40, head: 2.0, radius: 0.5 },
+  spore_carrier: { asset: 'meshy.enemies.spore_carrier', height: 1.9, yawOffset: PI, tell: 0xc8e040, head: 2.1, radius: 0.7 },
+  root_hound: { asset: 'meshy.enemies.root_hound', height: 1.3, yawOffset: PI, tell: 0x60ff90, head: 1.3, radius: 0.7 },
+  matriarch: { asset: 'meshy.enemies.vault_matriarch', height: 4.2, yawOffset: PI, tell: 0xa0ff50, head: 4.4, radius: 1.8 },
+  colossus: { asset: 'meshy.enemies.pyre_colossus', height: 4.2, yawOffset: PI, tell: 0xff6a18, head: 4.4, radius: 1.6 },
 };
 /** Walker skins, picked deterministically by enemy id (priest is the ~10% elite look). */
 const WALKER_SKINS: { asset: string; height: number }[] = [
