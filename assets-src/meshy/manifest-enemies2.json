@@ -137,5 +137,63 @@
     ],
     "credits": 59,
     "notes": "shock: Charged_Ground_Slam; call: Chest_Pound_Taunt"
+  },
+  {
+    "id": "meshy.enemies.cinder_walker",
+    "file": "meshy/enemies/cinder_walker.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.75,
+    "tris": 6500,
+    "bytes": 854968,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "run": "Run_02",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Ash-crusted walker skin (Cinder Flats)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1cf-fc2e-7043-b75e-264961a46447",
+      "01a2c1d2-39bb-755c-8c5d-714a7d8a36c4",
+      "01a2c1d7-f535-7008-ad38-35effaf05c69",
+      "01a2c1dd-333f-7486-b499-4204c8191053"
+    ],
+    "credits": 59,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.slag_walker",
+    "file": "meshy/enemies/slag_walker.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.75,
+    "tris": 6500,
+    "bytes": 816544,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "run": "Run_02",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Molten slag walker skin (Slag Fields)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1d0-09a0-770b-a3ab-2cbe869c5c8f",
+      "01a2c1d2-41c7-7388-9f18-6d1c8203b878",
+      "01a2c1d8-0a23-7735-b5dd-ba2d0da1cc45",
+      "01a2c1dd-35cc-71a0-8914-57046637165c"
+    ],
+    "credits": 59,
+    "notes": ""
   }
 ]
