@@ -223,6 +223,44 @@ export const CARDS: CardDef[] = [
     text: 'A tether kill restores {charge} charge.',
     group: 'ammo', affectsWeapons: true,
   },
+  {
+    id: 'caster_covenant', name: 'Shear Covenant', rarity: 'rare', scope: 'pact', maxRank: 1,
+    requires: [], pactWeapon: 'shear_caster', modifiers: [], effects: [fx('pact', { damageBonus: 0.1 })],
+    text: 'Commit to the Shear Caster and unlock its exclusive cards. +{damageBonus%}% damage with the caster.',
+    drawback: 'Your other main weapon is surrendered for this run.', group: 'pact', affectsWeapons: true,
+  },
+  {
+    id: 'flywheel', name: 'Flywheel', rarity: 'uncommon', scope: 'caster_pact', maxRank: 1,
+    requires: [], requiresPact: 'shear_caster', modifiers: [], effects: [fx('flywheel', { bounces: 3 })],
+    text: 'Saw blades ricochet {bounces} more times before they are spent.',
+    group: 'proc', affectsWeapons: true,
+  },
+  {
+    id: 'honed_rim', name: 'Honed Rim', rarity: 'rare', scope: 'caster_pact', maxRank: 1,
+    requires: [], requiresPact: 'shear_caster', modifiers: [], effects: [fx('honed_rim', { gain: 0.15 })],
+    text: 'Blades gain {gain%}% damage with every ricochet instead of losing it.',
+    group: 'damage', affectsWeapons: true,
+  },
+  {
+    id: 'harpoon_covenant', name: 'Winch Covenant', rarity: 'rare', scope: 'pact', maxRank: 1,
+    requires: [], pactWeapon: 'tow_harpoon', modifiers: [], effects: [fx('pact', { damageBonus: 0.1 })],
+    text: 'Commit to the Tow Harpoon and unlock its exclusive cards. +{damageBonus%}% damage with the harpoon.',
+    drawback: 'Your other main weapon is surrendered for this run.', group: 'pact', affectsWeapons: true,
+  },
+  {
+    id: 'barbed_line', name: 'Barbed Line', rarity: 'uncommon', scope: 'harpoon_pact', maxRank: 1,
+    requires: [], requiresPact: 'tow_harpoon', modifiers: [],
+    effects: [fx('barbed_line', { dps: 22, seconds: 3, tick: 0.5 })],
+    text: 'A hooked enemy bleeds {dps} damage per second for {seconds} s.',
+    group: 'damage', affectsWeapons: true,
+  },
+  {
+    id: 'wrecking_tow', name: 'Wrecking Tow', rarity: 'rare', scope: 'harpoon_pact', maxRank: 1,
+    requires: [], requiresPact: 'tow_harpoon', modifiers: [],
+    effects: [fx('wrecking_tow', { damage: 40, radius: 3.5, maxTargets: 4, stagger: 1 })],
+    text: 'Hooking an enemy rips the line through its neighbours: {damage} damage and a stagger to up to {maxTargets} enemies within {radius} m.',
+    group: 'proc', affectsWeapons: true,
+  },
 ];
 
 const BY_ID = new Map(CARDS.map((c) => [c.id, c]));
@@ -269,4 +307,6 @@ export const DEBUG_LOADOUTS: Record<string, string[]> = {
   'array-purge': ['array_covenant', 'white_hot', 'purge_coil'],
   'lobber-tar': ['lobber_covenant', 'tar_jacket', 'afterburn'],
   'splicer-graft': ['splicer_covenant', 'branching_graft', 'siphon_graft'],
+  'caster-wheel': ['caster_covenant', 'flywheel', 'honed_rim'],
+  'harpoon-barb': ['harpoon_covenant', 'barbed_line', 'wrecking_tow'],
 };

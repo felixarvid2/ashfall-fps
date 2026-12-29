@@ -12,7 +12,7 @@ const arc = (s: CardState) => computeWeaponStats(WEAPONS.arc_scattergun, s);
 describe('catalog', () => {
   it('has unique ids and fully filled text', () => {
     expect(new Set(CARDS.map((c) => c.id)).size).toBe(CARDS.length);
-    expect(CARDS.length).toBe(32);
+    expect(CARDS.length).toBe(38);
     for (const c of CARDS) {
       expect(cardText(c)).not.toMatch(/[{}]/);
       expect(cardDrawback(c) ?? '').not.toMatch(/[{}]/);

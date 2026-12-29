@@ -5,8 +5,9 @@
  * An asset is branch-only when EVERY use of it is inside a branch arena:
  * - a prop placed inside the `bounds` (x/z) of branch arenas and of no other arena;
  * - an enemy asset whose kinds only appear in branch arenas' encounters.
+ * - the weapon on a rack standing in a branch arena (the viewmodel fills in if it is granted earlier).
  * Everything else is core: textures, landmarks (seen from everywhere), props outside every arena
- * (corridors), and anything only referenced from code (weapons, pickups, racks, ...).
+ * (corridors), and anything only referenced from code (starter weapons, pickups, rack lockers, ...).
  */
 
 export interface AreaLevel {
@@ -14,6 +15,8 @@ export interface AreaLevel {
   props: readonly { asset: string; pos: { x: number; z: number } }[];
   landmarks: readonly { asset: string }[];
   branches?: readonly { arenas: readonly string[] }[];
+  /** Weapon racks: a rack's gun travels with the arena it stands in. */
+  racks?: readonly { arena: string; weapon: string }[];
 }
 
 export interface AreaEncounter {
@@ -58,6 +61,7 @@ export function deriveAssetSets(
     if (!inside.length) pinned.add(p.asset);
     for (const a of inside) use(p.asset, a.id);
   }
+  for (const r of level.racks ?? []) use(`meshy.weapons.${r.weapon}`, r.arena);
   for (const e of encounters) {
     const kinds = new Set([...e.waves.flatMap((w) => w.groups.map((g) => g.kind)), ...(e.calls ?? []).map((g) => g.kind)]);
     for (const k of kinds)

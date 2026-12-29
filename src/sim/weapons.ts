@@ -79,7 +79,7 @@ interface WState {
   held: boolean;
 }
 
-const NO_TRAITS: WeaponTraits = { recapture: null, hot: null, stick: false, burn: null, extraLinks: 0, siphon: 0 };
+const NO_TRAITS: WeaponTraits = { recapture: null, hot: null, stick: false, burn: null, extraLinks: 0, siphon: 0, extraBounces: 0, bounceMul: null, bleed: null, wreck: null };
 
 /** A heat canister in flight, lying on its fuse, or stuck to an enemy. */
 export interface Canister {
@@ -103,6 +103,27 @@ interface Pool {
   pos: Vec3;
   radius: number;
   left: number;
+  acc: number;
+}
+
+/** A saw disc in flight. */
+export interface Disc {
+  id: number;
+  shotId: number;
+  pos: Vec3;
+  vel: Vec3;
+  age: number;
+  /** Ricochets made so far. */
+  bounces: number;
+  /** Enemies this blade has already cut. */
+  hit: Set<number>;
+}
+/** An enemy on the end of a harpoon line: still being dragged, and/or bleeding. */
+interface Hook {
+  id: number;
+  shotId: number;
+  reel: number;
+  bleed: number;
   acc: number;
 }
 
@@ -157,12 +178,17 @@ export class WeaponSystem {
   readonly canisters: Canister[] = [];
   readonly pools: Pool[] = [];
   private nextCanisterId = 1;
+  readonly discs: Disc[] = [];
+  private hooks: Hook[] = [];
+  private nextDiscId = 1;
+  private feet: Vec3 = { x: 0, y: 0, z: 0 };
 
   constructor(private deps: WeaponDeps, starter: MainWeaponId) {
     const mk = (): WState => ({ owned: false, locked: false, mag: 0, reserve: 0, nextFire: 0, held: false });
     this.st = {
       coil_carbine: mk(), arc_scattergun: mk(), service_emitter: mk(),
       rivet_lance: mk(), induction_array: mk(), furnace_lobber: mk(), lumen_splicer: mk(),
+      shear_caster: mk(), tow_harpoon: mk(),
     };
     this.mains = [starter];
     this.current = starter;
@@ -384,6 +410,7 @@ export class WeaponSystem {
 
   /** Drops a held charge, an unfinished vent and the tether. */
   cancelActions(): void {
+    for (const k of this.hooks) k.reel = 0;
     this.chargeT = 0;
     this.ventLeft = 0;
     this.links = [];
@@ -479,10 +506,13 @@ export class WeaponSystem {
     if (this.kick < 1e-4) this.kick = 0;
 
     this.eye = view.eye;
+    this.feet = view.eye;
     this.stepHeat(dt);
     this.stepRegen(dt);
     this.stepCanisters(dt);
     this.stepPools(dt);
+    this.stepDiscs(dt);
+    this.stepHooks(dt);
 
     // Emitter recharges whenever it is not being fired this very tick.
     const em = WEAPONS.service_emitter;
@@ -535,6 +565,8 @@ export class WeaponSystem {
     this.fireBuffer = 0;
     if (def.tether) this.tetherTick(view);
     else if (def.lob) this.lob(view);
+    else if (def.disc) this.throwDisc(view);
+    else if (def.harpoon) this.harpoon(view);
     else this.fire(w, view);
   }
 
@@ -807,6 +839,180 @@ export class WeaponSystem {
       }
       if (p.left <= EPS || !burn) this.pools.splice(i, 1);
     }
+  }
+
+  // -- shared by the projectile and harpoon weapons ---------------------------
+
+  /** Aim basis, muzzle, and the point under the crosshair (first enemy, else world, else `range`). */
+  private aimFrom(w: WeaponId, view: WeaponView, range: number) {
+    const yaw = view.yaw + this.recoilYaw;
+    const pitch = clamp(view.pitch + this.recoilPitch, -1.55, 1.55);
+    const basis = basisOf(yaw, pitch);
+    const fwd = basis.forward;
+    const muzzle = cameraToWorld(view.eye, basis, MUZZLE_OFFSET[w]);
+    const toMuzzle = sub(muzzle, view.eye);
+    const barrel = this.deps.phys.raycast(view.eye, normalize(toMuzzle), Math.hypot(toMuzzle.x, toMuzzle.y, toMuzzle.z));
+    const wall = this.deps.phys.raycast(view.eye, fwd, range);
+    const foe = barrel ? undefined : this.deps.enemies.raycast(view.eye, fwd, wall ? wall.dist : range, 1)[0];
+    const far = { x: view.eye.x + fwd.x * range, y: view.eye.y + fwd.y * range, z: view.eye.z + fwd.z * range };
+    return { basis, muzzle, barrel, wall, foe, point: foe?.point ?? wall?.point ?? far };
+  }
+
+  private spend(w: MainWeaponId): number {
+    const def = WEAPONS[w];
+    const s = this.st[w];
+    s.nextFire = Math.max(s.nextFire, this.time - 1 / 60) + this.deps.stats(w).fireInterval;
+    s.mag -= 1;
+    const rc = def.recoil;
+    this.recoilPitch += (rc.pitch * Math.PI) / 180;
+    this.recoilYaw += ((this.deps.rng.next() * 2 - 1) * rc.yawJitter * Math.PI) / 180;
+    this.kick = 1;
+    this.sinceShot = 0;
+    return ++this.shotCounter;
+  }
+
+  // -- shear caster ------------------------------------------------------------
+
+  private throwDisc(view: WeaponView): void {
+    const w = 'shear_caster';
+    const d = WEAPONS[w].disc!;
+    const aim = this.aimFrom(w, view, 40);
+    // Barrel tucked into geometry: the blade starts at the eye instead.
+    const start = aim.barrel ? { ...view.eye } : aim.muzzle;
+    const dir = normalize(sub(aim.point, start));
+    const shotId = this.spend(w);
+    this.discs.push({ id: this.nextDiscId++, shotId, pos: { ...start }, vel: { x: dir.x * d.speed, y: dir.y * d.speed, z: dir.z * d.speed }, age: 0, bounces: 0, hit: new Set() });
+    this.deps.emit({ type: 'shot', shotId, weapon: w, origin: aim.muzzle, dir: aim.basis.forward, hits: [] });
+  }
+
+  private stepDiscs(dt: number): void {
+    const d = WEAPONS.shear_caster.disc!;
+    for (let i = this.discs.length - 1; i >= 0; i--) {
+      const b = this.discs[i]!;
+      b.age += dt;
+      if (b.age >= d.life || !this.flyDisc(b, dt)) this.discs.splice(i, 1);
+    }
+  }
+
+  /** Moves one blade; false once it is spent. */
+  private flyDisc(b: Disc, dt: number): boolean {
+    const d = WEAPONS.shear_caster.disc!;
+    const traits = this.traits();
+    const max = d.bounces + traits.extraBounces;
+    const len = d.speed * dt;
+    const dir = normalize(b.vel);
+    const wall = this.deps.phys.raycast(b.pos, dir, len + 0.1);
+    const reach = wall ? wall.dist : len;
+    const foe = this.deps.enemies.raycast(b.pos, dir, reach, 4).find((h) => !b.hit.has(h.enemy));
+    const world = this.deps.world();
+    const turn = (to: Vec3) => {
+      const v = normalize(sub(to, b.pos));
+      b.vel = { x: v.x * d.speed, y: v.y * d.speed, z: v.z * d.speed };
+    };
+    const next = () => world.enemiesInRadius(b.pos, d.seekRange).find((e) => e.alive && !b.hit.has(e.id) && world.lineOfSight(b.pos, e.center));
+    if (foe) {
+      b.pos = { ...foe.point };
+      b.hit.add(foe.enemy);
+      const mul = (traits.bounceMul ?? d.bounceMul) ** b.bounces;
+      this.deps.cards.resolveTargets?.('shear_caster', b.shotId, { ...b.pos }, [{ id: foe.enemy, mul, dist: 0 }], world);
+      this.deps.emit({ type: 'impact', weapon: 'shear_caster', point: { ...b.pos }, normal: { x: -dir.x, y: -dir.y, z: -dir.z }, surface: 'enemy' });
+      if (++b.bounces > max) return false;
+      const e = next();
+      if (e) turn(e.center);
+      return true;
+    }
+    if (!wall) {
+      b.pos = add(b.pos, { x: dir.x * len, y: dir.y * len, z: dir.z * len });
+      return true;
+    }
+    const n = wall.normal;
+    b.pos = { x: wall.point.x + n.x * 0.15, y: wall.point.y + n.y * 0.15, z: wall.point.z + n.z * 0.15 };
+    this.deps.emit({ type: 'impact', weapon: 'shear_caster', point: wall.point, normal: n, surface: 'world' });
+    if (++b.bounces > max) return false;
+    const dot = b.vel.x * n.x + b.vel.y * n.y + b.vel.z * n.z;
+    b.vel = { x: b.vel.x - 2 * dot * n.x, y: b.vel.y - 2 * dot * n.y, z: b.vel.z - 2 * dot * n.z };
+    // Off a surface the blade turns for a target on the open side of it.
+    const e = next();
+    if (e && (e.center.x - b.pos.x) * n.x + (e.center.y - b.pos.y) * n.y + (e.center.z - b.pos.z) * n.z > 0) turn(e.center);
+    return true;
+  }
+
+  // -- tow harpoon ---------------------------------------------------------------
+
+  private harpoon(view: WeaponView): void {
+    const w = 'tow_harpoon';
+    const def = WEAPONS[w];
+    const h = def.harpoon!;
+    const stats = this.deps.stats(w);
+    const aim = this.aimFrom(w, view, stats.rangeMax);
+    const shotId = this.spend(w);
+    const world = this.deps.world();
+    const target = aim.foe ? world.getEnemy(aim.foe.enemy) : undefined;
+    this.deps.emit({ type: 'shot', shotId, weapon: w, origin: aim.muzzle, dir: aim.basis.forward, hits: [aim.barrel ? aim.barrel.point : aim.point] });
+    if (!target?.alive) {
+      const wall = aim.barrel ?? aim.wall;
+      if (wall) this.deps.emit({ type: 'impact', weapon: w, point: wall.point, normal: wall.normal, surface: 'world' });
+      return;
+    }
+    this.deps.cards.resolveTargets?.(w, shotId, { ...view.eye }, [{ id: target.id, mul: target.heavy ? h.heavyMul : 1, dist: aim.foe!.dist }], world);
+    this.deps.emit({ type: 'impact', weapon: w, point: aim.point, normal: { x: -aim.basis.forward.x, y: 0, z: -aim.basis.forward.z }, surface: 'enemy' });
+    const traits = this.traits();
+    const wreck = traits.wreck;
+    if (wreck) {
+      const near = world
+        .enemiesInRadius(target.center, wreck.radius)
+        .filter((e) => e.alive && e.id !== target.id && world.lineOfSight(target.center, e.center))
+        .slice(0, wreck.maxTargets);
+      if (near.length > 0) this.deps.emit({ type: 'burst', pos: { ...target.center }, radius: wreck.radius, origin: 'burst' });
+      for (const e of near) {
+        world.damageEnemy(e.id, wreck.damage * (1 + stats.damageBonus), 'burst', shotId, w, e.center);
+        world.staggerEnemy(e.id, wreck.stagger);
+      }
+    }
+    if (!world.getEnemy(target.id)?.alive) return;
+    if (!target.heavy) world.staggerEnemy(target.id, h.pinSeconds);
+    // Hooking the same body again restarts its drag and bleed instead of stacking them.
+    this.hooks = this.hooks.filter((k) => k.id !== target.id);
+    this.hooks.push({ id: target.id, shotId, reel: target.heavy ? 0 : h.reelSeconds, bleed: traits.bleed?.seconds ?? 0, acc: 0 });
+  }
+
+  private stepHooks(dt: number): void {
+    const h = WEAPONS.tow_harpoon.harpoon!;
+    const world = this.deps.world();
+    const bleed = this.hooks.length ? this.traits().bleed : null;
+    for (let i = this.hooks.length - 1; i >= 0; i--) {
+      const k = this.hooks[i]!;
+      const e = world.getEnemy(k.id);
+      if (!e?.alive) {
+        this.hooks.splice(i, 1);
+        continue;
+      }
+      if (k.reel > 0) {
+        k.reel -= dt;
+        const dx = this.feet.x - e.pos.x;
+        const dz = this.feet.z - e.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d <= h.minPullDist) k.reel = 0;
+        else world.pushEnemy(k.id, { x: dx / d, y: 0, z: dz / d }, h.pull);
+      }
+      if (k.bleed > 0 && bleed) {
+        k.bleed -= dt;
+        k.acc += dt;
+        if (k.acc >= bleed.tick - EPS) {
+          k.acc -= bleed.tick;
+          world.damageEnemy(k.id, bleed.dps * bleed.tick * (1 + this.deps.stats('tow_harpoon').damageBonus), 'burst', k.shotId, 'tow_harpoon', e.center);
+        }
+      }
+      if (k.reel <= 0 && (k.bleed <= EPS || !bleed)) this.hooks.splice(i, 1);
+    }
+  }
+
+  /** Centre of the enemy currently being reeled in (the cable is drawn to it). */
+  cablePoint(): Vec3 | null {
+    if (this.current !== 'tow_harpoon') return null;
+    const k = this.hooks.find((q) => q.reel > 0);
+    const e = k ? this.deps.world().getEnemy(k.id) : undefined;
+    return e?.alive ? { ...e.center } : null;
   }
 
   private fire(w: WeaponId, view: WeaponView, charge?: number): void {

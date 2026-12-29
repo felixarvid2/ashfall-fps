@@ -147,6 +147,8 @@ export class Bot {
   private racksDone = new Set<number>();
   /** Swap in the mid-run rack weapons: null = decided by the run seed (the same seed always does the same). */
   takeRacks: boolean | null = null;
+  /** Which weapon to take where an arena has two racks (null = whichever comes first). */
+  rackWish: MainWeaponId | null = null;
   /** Free medkits / ammo crates standing in for a human's better play (dev + autoplay tests). */
   assistOn = false;
   private medkits = 12;
@@ -356,10 +358,14 @@ export class Bot {
     if (has('lumen_splicer') && d !== null && d < 10.5) return 'lumen_splicer';
     // A taken rack weapon is the one to use; the carbine covers what it cannot reach.
     if (has('furnace_lobber') && d !== null && d > 6 && d < 24 && (w.current === 'furnace_lobber' || pack >= 2)) return 'furnace_lobber';
+    // The caster clears packs (blades hop between bodies); the harpoon is for what is left standing.
+    if (has('shear_caster') && (d === null || d < 26)) return 'shear_caster';
+    // One bolt at a time: with the carbine in hand the harpoon only hooks what is still far off.
+    if (has('tow_harpoon') && (!has('coil_carbine') || (d !== null && d > (w.current === 'tow_harpoon' ? 9 : 13) && d < 28))) return 'tow_harpoon';
     if (has('induction_array') && (d === null || d < 24) && !(w.overheated && !w.canVent())) return 'induction_array';
     // Slow to cycle: the lance takes the long shots when the carbine is also in hand.
     if (has('rivet_lance') && (!has('coil_carbine') || (d !== null && d > (w.current === 'rivet_lance' ? 14 : 18)))) return 'rivet_lance';
-    const others = (['coil_carbine', 'induction_array', 'furnace_lobber', 'lumen_splicer'] as const).filter(has);
+    const others = (['coil_carbine', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon'] as const).filter(has);
     if (has('arc_scattergun') && (others.length === 0 || (d !== null && d < (w.current === 'arc_scattergun' ? 10 : 7)))) return 'arc_scattergun';
     return others[0] ?? 'service_emitter';
   }
@@ -373,7 +379,7 @@ export class Bot {
     if (!(this.takeRacks ?? hashString(`${run.seed}|bot-racks`) % 3 === 0)) return false;
     const i = run.racks.findIndex(
       (r, k) =>
-        r.weapon !== null && !this.racksDone.has(k) && !w.owns(r.weapon) && dist2(p.x, p.z, r.pos.x, r.pos.z) < 22 &&
+        r.weapon !== null && !this.racksDone.has(k) && !w.owns(r.weapon) && this.wishes(run, k) && dist2(p.x, p.z, r.pos.x, r.pos.z) < 22 &&
         // Waist height, so it only sets off when the walk there is clear (the yard conveyor blocks it from the east).
         Math.abs(r.pos.y - p.y) < 2 && run.phys.lineOfSight({ x: p.x, y: p.y + 0.6, z: p.z }, { x: r.pos.x, y: r.pos.y + 0.6, z: r.pos.z }),
     );
@@ -393,9 +399,25 @@ export class Bot {
       else out.slot2 = true;
     } else if (this.tick % 10 === 0) {
       out.interactPressed = true;
-      this.racksDone.add(i);
+      this.rackVisited(run, i);
     }
     return true;
+  }
+
+  /** Where the wished weapon's arena has other racks, those are walked past. */
+  private wishes(run: Run, k: number): boolean {
+    const racks = run.level.racks ?? [];
+    const wish = racks.find((r) => r.weapon === this.rackWish);
+    return !wish || racks[k]?.arena !== wish.arena || run.racks[k]?.weapon === this.rackWish;
+  }
+
+  /** One rack per arena: its other racks are not worth swapping the new gun for. */
+  private rackVisited(run: Run, i: number): void {
+    const arena = run.level.racks?.[i]?.arena;
+    run.level.racks?.forEach((r, k) => {
+      if (r.arena === arena) this.racksDone.add(k);
+    });
+    this.racksDone.add(i);
   }
 
   private travel(run: Run, out: Partial<InputSample> & { yaw: number; pitch: number }): void {
@@ -492,8 +514,8 @@ export class Bot {
   }
 }
 
-const RANGE: Record<WeaponId, number> = { coil_carbine: 55, arc_scattergun: 15, service_emitter: 25, rivet_lance: 60, induction_array: 24, furnace_lobber: 24, lumen_splicer: 10.5 };
-const PREF: Record<WeaponId, number> = { coil_carbine: 14, arc_scattergun: 5, service_emitter: 14, rivet_lance: 16, induction_array: 11, furnace_lobber: 13, lumen_splicer: 6 };
+const RANGE: Record<WeaponId, number> = { coil_carbine: 55, arc_scattergun: 15, service_emitter: 25, rivet_lance: 60, induction_array: 24, furnace_lobber: 24, lumen_splicer: 10.5, shear_caster: 28, tow_harpoon: 28 };
+const PREF: Record<WeaponId, number> = { coil_carbine: 14, arc_scattergun: 5, service_emitter: 14, rivet_lance: 16, induction_array: 11, furnace_lobber: 13, lumen_splicer: 6, shear_caster: 10, tow_harpoon: 11 };
 
 /** Launch pitch that drops a canister `dy` above the eye at horizontal distance `x` (low arc). */
 function lobPitch(x: number, dy: number): number {

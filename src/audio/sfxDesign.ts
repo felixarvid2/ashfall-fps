@@ -324,6 +324,56 @@ export const SFX: Record<SfxId, SfxDef> = {
     s.tone('sine', 330, 660, 0.1, 0.09, { attack: 0.2, release: 0.25 });
   }),
 
+  // Shear Caster: a motor snap and a blade that sings as it leaves.
+  caster_fire: d(0.55, 1, 3, (s) => {
+    s.noise(0, 0.55, { release: 0.04, filter: { type: 'bandpass', f0: 2400, q: 1.5 } });
+    s.tone('sine', 170, 60, 0, 0.55, { release: 0.14 });
+    s.tone('sawtooth', 1500, 2300, 0.01, 0.12, { release: 0.4, filter: { type: 'bandpass', f0: 3200, q: 6 } });
+    s.tone('sine', 2950, 2870, 0.01, 0.07, { release: 0.45 });
+  }, 2, 0.05),
+  caster_reload: d(1.3, 1, 2, (s) => {
+    s.noise(0.04, 0.5, { release: 0.05, filter: { type: 'bandpass', f0: 900, q: 3 } });
+    for (const t of [0.3, 0.45, 0.6, 0.75]) s.tone('sine', 2500, 2420, t, 0.12, { release: 0.1 });
+    s.tone('sawtooth', 90, 420, 0.85, 0.16, { attack: 0.2, release: 0.2, filter: { type: 'lowpass', f0: 1600 } });
+  }),
+  caster_empty: d(0.25, 1, 3, (s) => {
+    s.tone('sawtooth', 380, 140, 0, 0.14, { release: 0.18, filter: { type: 'lowpass', f0: 1800 } });
+    s.noise(0, 0.35, { release: 0.015, filter: { type: 'highpass', f0: 3000 } });
+  }),
+  caster_equip: d(0.55, 1, 2, (s) => {
+    s.tone('sawtooth', 120, 520, 0, 0.14, { attack: 0.25, release: 0.2, filter: { type: 'lowpass', f0: 2000 } });
+    s.noise(0.3, 0.45, { release: 0.04, filter: { type: 'bandpass', f0: 2600, q: 3 } });
+  }),
+  disc_ricochet: d(0.35, 0, 4, (s) => {
+    s.tone('sine', 3300, 2500, 0, 0.2, { release: 0.28 });
+    s.tone('sine', 1900, 1750, 0, 0.12, { release: 0.2 });
+    s.noise(0, 0.45, { release: 0.03, filter: { type: 'highpass', f0: 3000 } });
+  }, 3, 0.12),
+  // Tow Harpoon: pneumatic punch, then the cable ripping off the drum.
+  harpoon_fire: d(0.6, 1, 3, (s) => {
+    s.tone('sine', 140, 42, 0, 0.75, { release: 0.22 });
+    s.noise(0, 0.6, { release: 0.09, filter: { type: 'lowpass', f0: 2400, f1: 500 } });
+    for (let i = 0; i < 9; i++) s.noise(0.05 + i * 0.028, 0.22, { release: 0.012, filter: { type: 'bandpass', f0: 2800, q: 6 } });
+  }, 2, 0.04),
+  harpoon_reload: d(1.4, 1, 2, (s) => {
+    for (let i = 0; i < 12; i++) s.noise(0.05 + i * 0.065, 0.3, { release: 0.015, filter: { type: 'bandpass', f0: 1500, q: 7 } });
+    s.tone('square', 240, 150, 1.0, 0.18, { release: 0.1, filter: { type: 'lowpass', f0: 1500 } });
+    s.noise(1.18, 0.55, { release: 0.07, filter: { type: 'bandpass', f0: 900, q: 2 } });
+  }),
+  harpoon_empty: d(0.2, 1, 3, (s) => {
+    s.noise(0, 0.4, { release: 0.05, filter: { type: 'highpass', f0: 2500, f1: 1200 } });
+    s.tone('triangle', 200, 120, 0, 0.2, { release: 0.1 });
+  }),
+  harpoon_equip: d(0.55, 1, 2, (s) => {
+    for (let i = 0; i < 6; i++) s.noise(0.04 * i, 0.25, { release: 0.015, filter: { type: 'bandpass', f0: 1700, q: 6 } });
+    s.tone('sine', 190, 120, 0.3, 0.3, { release: 0.15 });
+  }),
+  harpoon_impact: d(0.4, 0, 4, (s) => {
+    s.tone('triangle', 260, 110, 0, 0.5, { release: 0.18 });
+    s.noise(0, 0.6, { release: 0.05, filter: { type: 'bandpass', f0: 1100, q: 1.5 } });
+    s.tone('sine', 1500, 1460, 0, 0.1, { release: 0.3 });
+  }, 3, 0.07),
+
   // --- Impacts ------------------------------------------------------------
   impact_world: d(0.1, 0, 6, (s) => {
     s.noise(0, 0.6, { release: 0.06, filter: { type: 'bandpass', f0: 1400, q: 2 } });

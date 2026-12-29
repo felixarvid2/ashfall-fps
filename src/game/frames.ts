@@ -62,6 +62,8 @@ export function buildRenderFrame(run: Run, alpha: number, view: ViewState, setti
       tethering: w.linkCount > 0,
     },
     tethers: w.tetherPoints(),
+    discs: w.discs.map((d) => ({ id: d.id, pos: d.pos, vel: d.vel })),
+    cable: w.cablePoint(),
     canisters: w.canisters.map((c) => ({
       id: c.id,
       pos: c.pos,

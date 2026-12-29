@@ -8,7 +8,7 @@ import { cardDrawback, cardText, fillTemplate } from './text';
 
 const SHORT: Record<string, string> = {
   coil_carbine: 'Carbine', arc_scattergun: 'Scattergun', rivet_lance: 'Lance',
-  induction_array: 'Array', furnace_lobber: 'Lobber', lumen_splicer: 'Splicer',
+  induction_array: 'Array', furnace_lobber: 'Lobber', lumen_splicer: 'Splicer', shear_caster: 'Caster', tow_harpoon: 'Harpoon',
 };
 
 function scopeLabel(c: CardDef): string {
@@ -23,6 +23,8 @@ function scopeLabel(c: CardDef): string {
     case 'array_pact': return 'Array Covenant';
     case 'lobber_pact': return 'Furnace Covenant';
     case 'splicer_pact': return 'Lumen Covenant';
+    case 'caster_pact': return 'Shear Covenant';
+    case 'harpoon_pact': return 'Winch Covenant';
   }
 }
 

@@ -87,6 +87,8 @@ export class CardRuntime {
     const rr = p('recoil_recapture');
     const wh = p('white_hot');
     const ab = p('afterburn');
+    const bl = p('barbed_line');
+    const wt = p('wrecking_tow');
     return {
       recapture: rr ? { recoveryMul: 1 - (rr.recoveryCut ?? 0), refund: rr.refund ?? 0 } : null,
       hot: wh ? { threshold: wh.threshold ?? 1, bonus: wh.bonus ?? 0 } : null,
@@ -94,6 +96,10 @@ export class CardRuntime {
       burn: ab ? { dps: ab.dps ?? 0, radius: ab.radius ?? 0, seconds: ab.seconds ?? 0, maxTargets: ab.maxTargets ?? 0, tick: ab.tick ?? 0.5 } : null,
       extraLinks: p('branching_graft')?.links ?? 0,
       siphon: p('siphon_graft')?.charge ?? 0,
+      extraBounces: p('flywheel')?.bounces ?? 0,
+      bounceMul: this.has('honed_rim') ? 1 + (paramsOf('honed_rim', 'honed_rim').gain ?? 0) : null,
+      bleed: bl ? { dps: bl.dps ?? 0, seconds: bl.seconds ?? 0, tick: bl.tick ?? 0.5 } : null,
+      wreck: wt ? { damage: wt.damage ?? 0, radius: wt.radius ?? 0, maxTargets: wt.maxTargets ?? 0, stagger: wt.stagger ?? 0 } : null,
     };
   }
 

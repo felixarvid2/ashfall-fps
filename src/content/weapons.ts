@@ -10,6 +10,8 @@ import type { PlayerStats, WeaponDef, WeaponId, MainWeaponId, AmmoType } from '.
  *  - Induction Array: ~100 dps across a 9° fan, ~3 s of fire before overheating.
  *  - Furnace Lobber: 140 at the centre of a 4.2 m blast, delayed by the fuse.
  *  - Lumen Splicer: 60 dps on the first target, 42 on each chained one, within 11 m.
+ *  - Shear Caster: a 62 damage blade that ricochets four times (-15% each), blade to body or off walls.
+ *  - Tow Harpoon: 42 per bolt, drags and pins light enemies; 2x on anything too heavy to move.
  */
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   coil_carbine: {
@@ -163,6 +165,56 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     audio: { fire: 'splicer_fire', reload: 'splicer_equip', empty: 'splicer_empty', impact: 'impact_world', equip: 'splicer_equip' },
     fx: { tracerColor: 0x6dff7a, flashColor: 0x8cff98, tracerWidth: 0.05, tracerLife: 0.08 },
   },
+  shear_caster: {
+    id: 'shear_caster',
+    name: 'Shear Caster',
+    slot: 'main',
+    fireModel: 'disc',
+    automatic: false,
+    ammo: 'saw_discs',
+    damage: 62,
+    pellets: 1,
+    spreadDeg: 0.4,
+    rangeEffective: 60,
+    rangeMax: 70,
+    falloffMinMul: 1,
+    fireInterval: 0.55,
+    capacity: 6,
+    reloadTime: 1.9,
+    reserveMax: 36,
+    startReserve: 24,
+    equipTime: 0.4,
+    disc: { speed: 30, life: 2.2, bounces: 4, bounceMul: 0.85, seekRange: 10 },
+    recoil: { pitch: 2.2, yawJitter: 0.4, recover: 0.14, kickBack: 0.1 },
+    sockets: 2,
+    audio: { fire: 'caster_fire', reload: 'caster_reload', empty: 'caster_empty', impact: 'disc_ricochet', equip: 'caster_equip' },
+    fx: { tracerColor: 0xffc860, flashColor: 0xffd890, tracerWidth: 0.04, tracerLife: 0.08 },
+  },
+  tow_harpoon: {
+    id: 'tow_harpoon',
+    name: 'Tow Harpoon',
+    slot: 'main',
+    fireModel: 'harpoon',
+    automatic: false,
+    ammo: 'gaff_bolts',
+    damage: 42,
+    pellets: 1,
+    spreadDeg: 0,
+    rangeEffective: 30,
+    rangeMax: 30,
+    falloffMinMul: 1,
+    fireInterval: 0.8,
+    capacity: 4,
+    reloadTime: 2.0,
+    reserveMax: 32,
+    startReserve: 20,
+    equipTime: 0.45,
+    harpoon: { pull: 1.6, reelSeconds: 0.55, pinSeconds: 1.3, heavyMul: 2, minPullDist: 3.5 },
+    recoil: { pitch: 2.8, yawJitter: 0.3, recover: 0.16, kickBack: 0.13 },
+    sockets: 2,
+    audio: { fire: 'harpoon_fire', reload: 'harpoon_reload', empty: 'harpoon_empty', impact: 'harpoon_impact', equip: 'harpoon_equip' },
+    fx: { tracerColor: 0xd8c8a8, flashColor: 0xffe8c0, tracerWidth: 0.045, tracerLife: 0.22 },
+  },
   service_emitter: {
     id: 'service_emitter',
     name: 'Service Emitter',
@@ -191,10 +243,10 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 };
 
 /** Coil and arc stay first: iteration order feeds the drop rolls. */
-export const MAIN_WEAPONS: MainWeaponId[] = ['coil_carbine', 'arc_scattergun', 'rivet_lance', 'induction_array', 'furnace_lobber', 'lumen_splicer'];
+export const MAIN_WEAPONS: MainWeaponId[] = ['coil_carbine', 'arc_scattergun', 'rivet_lance', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon'];
 
 /** Weapons found on the mid-run racks (their covenants are offered at reward 2/3). */
-export const RACK_WEAPONS: MainWeaponId[] = ['rivet_lance', 'induction_array', 'furnace_lobber', 'lumen_splicer'];
+export const RACK_WEAPONS: MainWeaponId[] = ['rivet_lance', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon'];
 
 export const AMMO_LABEL: Record<AmmoType, string> = {
   coil_cells: 'COIL CELLS',
@@ -203,6 +255,8 @@ export const AMMO_LABEL: Record<AmmoType, string> = {
   array_cells: 'INDUCTION CELLS',
   heat_canisters: 'HEAT CANISTERS',
   lumen_charge: 'LUMEN CHARGE',
+  saw_discs: 'SAW DISCS',
+  gaff_bolts: 'GAFF BOLTS',
 };
 
 export const AMMO_OF: Record<MainWeaponId, AmmoType> = {
@@ -212,10 +266,12 @@ export const AMMO_OF: Record<MainWeaponId, AmmoType> = {
   induction_array: 'array_cells',
   furnace_lobber: 'heat_canisters',
   lumen_splicer: 'lumen_charge',
+  shear_caster: 'saw_discs',
+  tow_harpoon: 'gaff_bolts',
 };
 
 /** Ammo pickup sizes (before Salvage Funnel). */
-export const AMMO_PICKUP: Record<AmmoType, number> = { coil_cells: 60, arc_charges: 10, lance_rivets: 8, array_cells: 45, heat_canisters: 5, lumen_charge: 90 };
+export const AMMO_PICKUP: Record<AmmoType, number> = { coil_cells: 60, arc_charges: 10, lance_rivets: 8, array_cells: 45, heat_canisters: 5, lumen_charge: 90, saw_discs: 8, gaff_bolts: 6 };
 
 /** World pickup kind carrying each ammo type. */
 export const AMMO_PICKUP_KIND = {
@@ -225,6 +281,8 @@ export const AMMO_PICKUP_KIND = {
   array_cells: 'ammo_cell',
   heat_canisters: 'ammo_canister',
   lumen_charge: 'ammo_lumen',
+  saw_discs: 'ammo_disc',
+  gaff_bolts: 'ammo_gaff',
 } as const satisfies Record<AmmoType, string>;
 
 export const AMMO_OF_PICKUP: Record<string, AmmoType> = Object.fromEntries(
@@ -232,7 +290,7 @@ export const AMMO_OF_PICKUP: Record<string, AmmoType> = Object.fromEntries(
 );
 
 /** Relative worth of one round, in coil cells (drives pact / replacement redirection). */
-export const AMMO_WORTH: Record<AmmoType, number> = { coil_cells: 1, arc_charges: 5, lance_rivets: 7, array_cells: 1.5, heat_canisters: 10, lumen_charge: 0.6 };
+export const AMMO_WORTH: Record<AmmoType, number> = { coil_cells: 1, arc_charges: 5, lance_rivets: 7, array_cells: 1.5, heat_canisters: 10, lumen_charge: 0.6, saw_discs: 7, gaff_bolts: 8 };
 
 /** Rounds of `to` one round of `from` turns into. */
 export function ammoConversion(from: AmmoType, to: AmmoType): number {

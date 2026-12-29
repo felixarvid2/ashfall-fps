@@ -14,6 +14,8 @@ export type SfxId =
   | 'array_fire' | 'array_reload' | 'array_empty' | 'array_equip' | 'array_vent' | 'array_overheat'
   | 'lobber_fire' | 'lobber_reload' | 'lobber_empty' | 'lobber_equip' | 'lobber_blast' | 'canister_clunk'
   | 'splicer_fire' | 'splicer_empty' | 'splicer_equip'
+  | 'caster_fire' | 'caster_reload' | 'caster_empty' | 'caster_equip' | 'disc_ricochet'
+  | 'harpoon_fire' | 'harpoon_reload' | 'harpoon_empty' | 'harpoon_equip' | 'harpoon_impact'
   | 'arc_proc' | 'burst_proc' | 'backwash_proc' | 'ion_tag'
   | 'player_hurt' | 'player_die' | 'footstep' | 'jump' | 'land' | 'dash'
   | 'pickup_ammo' | 'pickup_health' | 'pickup_salvage' | 'pickup_weapon'

@@ -137,6 +137,11 @@ export class AssetLibrary {
   /** Assets that may be missing when the level is built (branch-only, not enemies). */
   private deferrable = new Set<string>();
 
+  /** Fetch an entry now (a weapon granted before its branch set arrived). Idempotent. */
+  request(id: string): void {
+    if (ASSETS[id]) void this.loadAsset(id);
+  }
+
   /** Fetch one registry entry with its LODs; idempotent. Never rejects. */
   private loadAsset(id: string): Promise<void> {
     let job = this.jobs.get(id);

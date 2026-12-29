@@ -456,11 +456,14 @@ describe('racks on the real level', () => {
     ['slag', 'furnace_lobber'],
     ['cinder', 'rivet_lance'],
     ['vaults', 'lumen_splicer'],
+    ['slag', 'shear_caster'],
+    ['cinder', 'tow_harpoon'],
   ] as const)('the autoplayer takes the %s rack weapon and fights with it', async (branch, weapon) => {
     live = await Run.create({ level: REFINERY, seed: 'AUTOPLAY-1', starter: 'coil_carbine' }, DEFAULT_FACTORIES);
     const run = live;
     const bot = new Bot('none', REFINERY.playerStart.yaw, branch);
     bot.takeRacks = true;
+    bot.rackWish = weapon;
     bot.assistOn = true;
     run.start();
     const fired = new Set<string>();

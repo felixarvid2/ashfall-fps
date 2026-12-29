@@ -14,6 +14,8 @@ export const MUZZLE_OFFSET: Record<WeaponId, Vec3> = {
   induction_array: { x: 0.22, y: -0.18, z: -0.78 },
   furnace_lobber: { x: 0.22, y: -0.17, z: -0.76 },
   lumen_splicer: { x: 0.21, y: -0.17, z: -0.76 },
+  shear_caster: { x: 0.2, y: -0.2, z: -0.78 },
+  tow_harpoon: { x: 0.2, y: -0.18, z: -0.9 },
 };
 
 export interface ViewmodelState {
@@ -98,6 +100,10 @@ export interface RenderFrame {
   tethers?: Vec3[];
   /** Burning pools left by canisters (Afterburn). */
   pools?: { id: number; pos: Vec3; radius: number }[];
+  /** Shear Caster blades in flight. */
+  discs?: { id: number; pos: Vec3; vel: Vec3 }[];
+  /** Tow Harpoon: the enemy being reeled in (the cable is drawn from the muzzle). */
+  cable?: Vec3 | null;
   /** Screen flash 0..1 (damage) and color. */
   flash: { amount: number; color: number };
 }

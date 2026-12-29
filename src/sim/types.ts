@@ -28,7 +28,9 @@ export type MainWeaponId =
   | 'rivet_lance'
   | 'induction_array'
   | 'furnace_lobber'
-  | 'lumen_splicer';
+  | 'lumen_splicer'
+  | 'shear_caster'
+  | 'tow_harpoon';
 export type WeaponId = MainWeaponId | 'service_emitter';
 export type AmmoType =
   | 'coil_cells'
@@ -36,10 +38,12 @@ export type AmmoType =
   | 'lance_rivets'
   | 'array_cells'
   | 'heat_canisters'
-  | 'lumen_charge';
+  | 'lumen_charge'
+  | 'saw_discs'
+  | 'gaff_bolts';
 
-/** 'charge' = hold/release line shot, 'stream' = heat-limited pulses, 'lob' = fused canisters, 'tether' = chaining links. */
-export type FireModel = 'hitscan' | 'pellets' | 'charge' | 'stream' | 'lob' | 'tether';
+/** 'charge' = hold/release line shot, 'stream' = heat-limited pulses, 'lob' = fused canisters, 'tether' = chaining links, 'disc' = ricocheting saw blades, 'harpoon' = winch that drags or anchors. */
+export type FireModel = 'hitscan' | 'pellets' | 'charge' | 'stream' | 'lob' | 'tether' | 'disc' | 'harpoon';
 
 export interface ChargeDef {
   /** Seconds of holding fire for a full charge. */
@@ -97,6 +101,30 @@ export interface TetherDef {
   regenDelay: number;
 }
 
+export interface DiscDef {
+  speed: number;
+  /** Seconds a blade stays in the air. */
+  life: number;
+  /** Ricochets (off surfaces or from body to body) before the blade is spent. */
+  bounces: number;
+  /** Damage multiplier applied per ricochet already made. */
+  bounceMul: number;
+  /** How far a blade will turn towards the next enemy after a hit. */
+  seekRange: number;
+}
+
+export interface HarpoonDef {
+  /** Impulse (m/s) added every tick while reeling a light target towards the player. */
+  pull: number;
+  reelSeconds: number;
+  /** Seconds a dragged light target is pinned. */
+  pinSeconds: number;
+  /** Damage multiplier on targets too heavy to move. */
+  heavyMul: number;
+  /** Light targets closer than this are pinned but not dragged. */
+  minPullDist: number;
+}
+
 export interface RecoilDef {
   /** Camera kick per shot, degrees. */
   pitch: number;
@@ -136,6 +164,8 @@ export interface WeaponDef {
   heat?: HeatDef;
   lob?: LobDef;
   tether?: TetherDef;
+  disc?: DiscDef;
+  harpoon?: HarpoonDef;
   /** Base shot damage card procs scale from, for weapons whose single pulse is tiny (default: `damage`). */
   procDamage?: number;
   /** Emitter only: charge regen per second and capacity. */
@@ -196,7 +226,9 @@ export type CardScope =
   | 'lance_pact'
   | 'array_pact'
   | 'lobber_pact'
-  | 'splicer_pact';
+  | 'splicer_pact'
+  | 'caster_pact'
+  | 'harpoon_pact';
 
 export type StatKey =
   | 'damageBonus' // additive, +0.10 per rank
@@ -238,7 +270,11 @@ export type TriggerKind =
   | 'tar_jacket' // lobber: canisters stick to enemies
   | 'afterburn' // lobber: blasts leave burning pools
   | 'branching_graft' // splicer: more links
-  | 'siphon_graft'; // splicer: kills restore charge
+  | 'siphon_graft' // splicer: kills restore charge
+  | 'flywheel' // caster: more ricochets
+  | 'honed_rim' // caster: ricochets gain damage instead of losing it
+  | 'barbed_line' // harpoon: hooked targets bleed
+  | 'wrecking_tow'; // harpoon: the drag flattens neighbours
 
 export interface TriggeredEffect {
   kind: TriggerKind;
@@ -432,6 +468,12 @@ export interface WeaponTraits {
   extraLinks: number;
   /** Charge restored per tether kill. */
   siphon: number;
+  /** Saw discs: extra ricochets, and the per-ricochet multiplier that replaces the base one. */
+  extraBounces: number;
+  bounceMul: number | null;
+  /** Harpoon pact upgrades. */
+  bleed: { dps: number; seconds: number; tick: number } | null;
+  wreck: { damage: number; radius: number; maxTargets: number; stagger: number } | null;
 }
 
 /** What a trigger pull looks like after cards (asked right before tracing). */

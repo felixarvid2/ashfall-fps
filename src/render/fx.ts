@@ -31,6 +31,8 @@ interface PickupObj {
   baseY: number;
   seen: boolean;
   kind: string;
+  /** Rack weapon still shown as a stand-in box. */
+  placeholder?: boolean;
 }
 interface CanisterObj {
   group: THREE.Group;
@@ -55,6 +57,9 @@ export class Fx {
   readonly beams = new BeamPool(56);
   /** Rebuilt every frame: the splicer's live tethers. */
   private readonly tethers = new BeamPool(16);
+  private readonly cable = new BeamPool(2);
+  private discs = new Map<number, THREE.Group>();
+  private geoDisc = makeSawBlade();
   private canisters = new Map<number, CanisterObj>();
   private geoCan = new THREE.CylinderGeometry(0.09, 0.09, 0.26, 10).rotateX(Math.PI / 2);
   private geoBand = new THREE.CylinderGeometry(0.098, 0.098, 0.07, 10).rotateX(Math.PI / 2);
@@ -87,7 +92,7 @@ export class Fx {
     const soft = makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.5)');
     this.sparks = new ParticleSystem(520, soft, { additive: true, drag: 0.15 });
     this.smoke = new ParticleSystem(180, makeGlowTexture('rgba(255,255,255,0.7)', 'rgba(255,255,255,0.4)'), { additive: false, drag: 0.6 });
-    this.group.add(this.sparks.points, this.smoke.points, this.beams.mesh, this.tethers.mesh);
+    this.group.add(this.sparks.points, this.smoke.points, this.beams.mesh, this.tethers.mesh, this.cable.mesh);
     for (let i = 0; i < 3; i++) {
       const l = new THREE.PointLight(0xff8a30, 0, 14, 1.6);
       this.lights.push(l);
@@ -119,6 +124,9 @@ export class Fx {
     this.smoke.clear();
     this.beams.clear();
     this.tethers.clear();
+    this.cable.clear();
+    for (const d of this.discs.values()) this.group.remove(d);
+    this.discs.clear();
     for (const c of this.canisters.values()) this.group.remove(c.group, c.ring);
     this.canisters.clear();
     for (const f of this.flashes) {
@@ -339,6 +347,20 @@ export class Fx {
       this.addLightFlash(muzzle, 0xff8a30, 0.08, 1.2);
       return;
     }
+    if (ev.weapon === 'shear_caster') {
+      // The blade is drawn from frame state; here only the sparks off the guide jaw.
+      for (let i = 0; i < 8; i++) this.sparks.emit(muzzle.x, muzzle.y, muzzle.z, dir.x * rnd(2, 6) + rnd(-2, 2), rnd(-1, 1.5), dir.z * rnd(2, 6) + rnd(-2, 2), rnd(0.1, 0.25), 1, 0.7, 0.3, 1, 0.035, 0.006, 6);
+      this.addLightFlash(muzzle, 0xffc070, 0.07, 1);
+      return;
+    }
+    if (ev.weapon === 'tow_harpoon') {
+      const e = v3(ev.hits[0]!);
+      this.beams.spawn('line', muzzle, e, { width: 0.03, color: 0xd8c8a8, life: 0.3, alpha: 0.9 });
+      this.beams.spawn('line', muzzle, e, { width: 0.09, color: 0xffa050, life: 0.12, alpha: 0.45 });
+      for (let i = 0; i < 4; i++) this.smoke.emit(muzzle.x, muzzle.y, muzzle.z, dir.x * rnd(1, 2) + rnd(-0.4, 0.4), rnd(0, 0.5), dir.z * rnd(1, 2) + rnd(-0.4, 0.4), 0.45, 0.6, 0.58, 0.55, 0.35, 0.06, 0.35);
+      this.addLightFlash(muzzle, 0xffd8a0, 0.08, 1.2);
+      return;
+    }
     if (ev.weapon === 'lumen_splicer') {
       for (const h of ev.hits) this.sparks.emit(h.x, h.y, h.z, rnd(-1.5, 1.5), rnd(0, 2), rnd(-1.5, 1.5), rnd(0.12, 0.3), 0.45, 1, 0.5, 0.9, 0.05, 0.01, 4);
       return;
@@ -485,6 +507,8 @@ export class Fx {
     this.updateFireballs(frame.projectiles, dt, cam);
     this.updateCanisters(frame.canisters ?? [], dt, cam);
     this.updateTethers(frame.tethers ?? [], cam);
+    this.updateCable(frame.cable ?? null, cam);
+    this.updateDiscs(frame.discs ?? [], dt, cam);
     this.updatePools(frame.pools ?? [], dt, cam);
     this.updatePickups(frame.pickups, frame.time);
   }
@@ -599,6 +623,41 @@ export class Fx {
     }
   }
 
+  /** Tow Harpoon: the taut line to whatever is being reeled in. */
+  private updateCable(to: Vec3 | null, cam: THREE.Camera): void {
+    this.cable.clear();
+    if (!to) return;
+    const from = this.muzzle('tow_harpoon').clone();
+    this.cable.spawn('line', from, v3(to), { width: 0.028, color: 0xd8c8a8, life: 1 });
+    this.cable.update(0, cam.position);
+  }
+
+  private updateDiscs(list: NonNullable<RenderFrame['discs']>, dt: number, cam: THREE.Camera): void {
+    const seen = new Set<number>();
+    for (const s of list) {
+      seen.add(s.id);
+      let o = this.discs.get(s.id);
+      if (!o) {
+        o = new THREE.Group();
+        const blade = new THREE.Mesh(this.geoDisc, new THREE.MeshStandardMaterial({ color: 0xb8b0a8, metalness: 0.9, roughness: 0.3, emissive: 0x8a4a10, emissiveIntensity: 0.9 }));
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55, fog: false }));
+        glow.scale.setScalar(0.8);
+        o.add(blade, glow);
+        this.group.add(o);
+        this.discs.set(s.id, o);
+      }
+      o.position.set(s.pos.x, s.pos.y, s.pos.z);
+      o.children[0]!.rotation.y += dt * 38;
+      this.sparks.emit(s.pos.x, s.pos.y, s.pos.z, rnd(-0.6, 0.6), rnd(-0.4, 0.6), rnd(-0.6, 0.6), rnd(0.1, 0.24), 1, 0.65, 0.25, 0.8, 0.05, 0.008, 3);
+      this.lightCands.push({ p: o.position, c: 0xffa040, i: 0.45, d: cam.position.distanceToSquared(o.position) - 60 });
+    }
+    for (const [id, o] of this.discs) {
+      if (seen.has(id)) continue;
+      this.group.remove(o);
+      this.discs.delete(id);
+    }
+  }
+
   private updatePools(list: NonNullable<RenderFrame['pools']>, dt: number, cam: THREE.Camera): void {
     for (const p of list) {
       let n = dt * 30;
@@ -649,6 +708,8 @@ export class Fx {
     else if (kind === 'ammo_rivet') t = this.meshyPickup('meshy.pickups.coil_cell', 0.42, 0xe8f0ff);
     else if (kind === 'ammo_cell') t = this.meshyPickup('meshy.pickups.arc_charge', 0.36, 0xb060ff);
     else if (kind === 'ammo_canister') t = this.meshyPickup('meshy.pickups.coil_cell', 0.4, 0xff4010);
+    else if (kind === 'ammo_disc') t = this.meshyPickup('meshy.pickups.coil_cell', 0.4, 0xffd040);
+    else if (kind === 'ammo_gaff') t = this.meshyPickup('meshy.pickups.coil_cell', 0.42, 0xc8a878);
     else if (kind === 'ammo_lumen') t = this.meshyPickup('meshy.pickups.arc_charge', 0.36, 0x40ff50);
     else if (kind === 'health') t = this.meshyPickup('meshy.pickups.health_kit', 0.3, 0x40ffd0);
     else if (kind === 'salvage') t = this.meshyPickup('meshy.pickups.salvage', 0.35, 0xffb040);
@@ -669,7 +730,13 @@ export class Fx {
         gun.rotation.z = 0.3;
         g.add(gun);
         gun.position.y = 0.2;
-      } else g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.15), new THREE.MeshStandardMaterial({ color: 0x888888 })));
+      } else {
+        // Not loaded yet: ask for it, and do not cache the stand-in.
+        this.assets.request(id);
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.15), new THREE.MeshStandardMaterial({ color: 0x888888 })));
+        g.userData.placeholder = true;
+        return g;
+      }
       t = g;
     } else {
       t = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), new THREE.MeshStandardMaterial({ color: 0xff00ff, emissive: 0xff00ff }));
@@ -685,6 +752,8 @@ export class Fx {
     if (kind === 'ammo_cell') return 0xb070ff;
     if (kind === 'ammo_canister') return 0xff5018;
     if (kind === 'ammo_lumen') return 0x50ff60;
+    if (kind === 'ammo_disc') return 0xffd040;
+    if (kind === 'ammo_gaff') return 0xc8a878;
     if (kind === 'health') return 0xff5050;
     if (kind === 'salvage') return 0xffc040;
     if (kind === 'armor') return 0x60a0ff;
@@ -698,19 +767,21 @@ export class Fx {
     for (const pk of list) {
       let o = this.pickups.get(pk.id);
       // A loadout change can turn a top-up into another ammo type: rebuild it.
-      if (o && o.kind !== pk.kind) {
+      // A rack weapon whose model arrives with its branch is rebuilt once it is there.
+      if (o && (o.kind !== pk.kind || (o.placeholder && this.assets.has(`meshy.weapons.${pk.kind.slice('weapon_'.length)}`)))) {
         this.group.remove(o.group);
         o = undefined;
       }
       if (!o) {
         const group = new THREE.Group();
-        group.add(this.pickupTemplate(pk.kind).clone(true));
+        const model = this.pickupTemplate(pk.kind).clone(true);
+        group.add(model);
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: this.pickupColor(pk.kind), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55, fog: false }));
         glow.scale.setScalar(0.9);
         glow.position.y = 0.2;
         group.add(glow);
         this.group.add(group);
-        o = { group, glow, spin: Math.random() * 6, baseY: pk.pos.y, seen: true, kind: pk.kind };
+        o = { group, glow, spin: Math.random() * 6, baseY: pk.pos.y, seen: true, kind: pk.kind, placeholder: model.userData.placeholder === true };
         this.pickups.set(pk.id, o);
       }
       o.seen = true;
@@ -729,4 +800,20 @@ export class Fx {
   dispose(): void {
     this.reset();
   }
+}
+
+/** A toothed saw blade, lying flat. */
+function makeSawBlade(): THREE.BufferGeometry {
+  const teeth = 14;
+  const shape = new THREE.Shape();
+  for (let i = 0; i <= teeth * 2; i++) {
+    const a = (i / (teeth * 2)) * Math.PI * 2;
+    const r = i % 2 === 0 ? 0.24 : 0.18;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, 0.045, 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+  return new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: false }).rotateX(Math.PI / 2);
 }

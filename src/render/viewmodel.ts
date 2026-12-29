@@ -22,11 +22,13 @@ const look = (name: string, length: number, color: number, flash: number, flashT
 const LOOK: Record<WeaponId, Look> = {
   coil_carbine: look('coil_carbine', 0.62, 0xffa030, 0.34),
   arc_scattergun: look('arc_scattergun', 0.6, 0x70c8ff, 0.4, 0.09),
-  service_emitter: look('service_emitter', 0.3, 0x8affc8, 0.2, 0.05, 0.12, -0.4),
+  service_emitter: look('service_emitter', 0.34, 0x8affc8, 0.2, 0.05, 0.12, 0),
   rivet_lance: look('rivet_lance', 0.82, 0xffe0b0, 0.55, 0.11, 0.06),
   induction_array: look('induction_array', 0.62, 0xb48cff, 0.2, 0.05),
   furnace_lobber: look('furnace_lobber', 0.6, 0xff6a20, 0.36, 0.08),
   lumen_splicer: look('lumen_splicer', 0.6, 0x6dff7a, 0.16, 0.12),
+  shear_caster: look('shear_caster', 0.52, 0xffc060, 0.3, 0.07),
+  tow_harpoon: look('tow_harpoon', 0.7, 0xffd8a0, 0.34, 0.08, 0.06),
 };
 const WEAPON_IDS = Object.keys(LOOK) as WeaponId[];
 const STEAM = 10;
@@ -45,6 +47,8 @@ interface Rig {
   cellBase: THREE.Vector3;
   glow?: THREE.Sprite;
   ring?: THREE.Mesh;
+  /** Built from the stand-in box because the model had not arrived. */
+  placeholder: boolean;
 }
 
 export class Viewmodel {
@@ -215,7 +219,7 @@ export class Viewmodel {
     orient.position.set(t.x - this.tmp.x, t.y - this.tmp.y, t.z - this.tmp.z);
     root.updateMatrixWorld(true);
 
-    const rig: Rig = { id, root, pose, muzzle, pivot, mats, cellBase: new THREE.Vector3() };
+    const rig: Rig = { id, root, pose, muzzle, pivot, mats, cellBase: new THREE.Vector3(), placeholder: !src };
     this.addCell(rig, id);
     // cold-chamber / charge glow at the muzzle tip
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture(), color: id === 'arc_scattergun' ? 0x90d0ff : id === 'coil_carbine' || id === 'service_emitter' ? 0xffb050 : LOOK[id].color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
@@ -223,6 +227,22 @@ export class Viewmodel {
     glow.renderOrder = 19;
     muzzle.add(glow);
     rig.glow = glow;
+    return rig;
+  }
+
+  /** Branch weapons load with their branch: swap the stand-in for the model once it is there. */
+  private rebuild(old: Rig): Rig {
+    const asset = LOOK[old.id].asset;
+    if (!this.assets.has(asset)) {
+      this.assets.request(asset);
+      return old;
+    }
+    this.scene.remove(old.root);
+    if (old.cell) this.scene.remove(old.cell, old.cell2!);
+    const rig = this.buildGun(old.id);
+    rig.root.visible = old.root.visible;
+    this.scene.add(rig.root);
+    this.rigs.set(old.id, rig);
     return rig;
   }
 
@@ -244,8 +264,9 @@ export class Viewmodel {
       r.root.visible = on;
       if (!on && r.cell) r.cell.visible = r.cell2!.visible = false;
     }
-    const rig = this.rigs.get(vm.weapon);
+    let rig = this.rigs.get(vm.weapon);
     if (!rig) return;
+    if (rig.placeholder) rig = this.rebuild(rig);
     const root = rig.root;
 
     // bob (grounded movement) + idle breathing

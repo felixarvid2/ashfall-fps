@@ -19,7 +19,7 @@ export const CARD_ART_IDS: ReadonlySet<string> = new Set([
   'ion_primer', 'mass_driver', 'quick_swap_coupler', 'reactive_liner', 'repulsion_chamber',
   'rupture_relay', 'salvage_funnel', 'step_assist',
   'lance_covenant', 'line_breaker', 'recoil_recapture', 'array_covenant', 'white_hot', 'purge_coil',
-  'lobber_covenant', 'tar_jacket', 'afterburn', 'splicer_covenant', 'branching_graft', 'siphon_graft',
+  'lobber_covenant', 'tar_jacket', 'afterburn', 'splicer_covenant', 'branching_graft', 'siphon_graft', 'caster_covenant', 'flywheel', 'honed_rim', 'harpoon_covenant', 'barbed_line', 'wrecking_tow',
 ]);
 
 export function cardArtUrl(id: string): string | null {

@@ -100,6 +100,8 @@ export type PickupKind =
   | 'ammo_cell'
   | 'ammo_canister'
   | 'ammo_lumen'
+  | 'ammo_disc'
+  | 'ammo_gaff'
   | 'health'
   | 'salvage'
   | 'armor';
