@@ -156,6 +156,8 @@ Total Meshy spend for that expansion was 2165 credits. Its later-content art (fo
 
 All four milestones are implemented: movement, weapons and import, horde encounters, the roguelite run, and refinery and weapon art. The Meshy asset expansion (2026-11-30) is integrated.
 
+Every branch ends on its own mini-boss. The Slag Fields have the shielded Slag Brute and the Crucible Sow, which pours burning pools. The Cinder Flats have the long-range Ash Lancer and the Dune Bombard, which walks a mortar barrage after you (2026-12-29).
+
 The following was run and checked on 2026-11-30:
 
 - `npm ci`, `npm run typecheck`, `npm test` (18 files, 198 tests) and `npm run build` all pass.

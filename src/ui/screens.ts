@@ -25,6 +25,26 @@ const CODEX: { img: string; name: string; note: string }[] = [
     name: 'Vault Matriarch',
     note: 'The Vaults grew a mother. Step off the vine lane and root circles, then shoot the open core.',
   },
+  {
+    img: 'ui/codex_slag_brute.webp',
+    name: 'Slag Brute',
+    note: 'A foundry hand behind a furnace door. Flank it for the back vent, or punish it after it charges.',
+  },
+  {
+    img: 'ui/codex_crucible_sow.webp',
+    name: 'Crucible Sow',
+    note: 'She pours the Slag Fields onto you. Keep off the marked circles; hit her while the crucible cools.',
+  },
+  {
+    img: 'ui/codex_ash_lancer.webp',
+    name: 'Ash Lancer',
+    note: 'A marksman on the open ash. Step off its line once it turns red, or hit it hard before then.',
+  },
+  {
+    img: 'ui/codex_dune_bombard.webp',
+    name: 'Dune Bombard',
+    note: 'Shells walk after you. Keep moving, jump its breech ring, shoot the core while it reloads.',
+  },
 ];
 
 /** Compact "Field notes" strip for the main menu. */
@@ -39,6 +59,7 @@ function buildCodex(): HTMLElement {
     img.loading = 'lazy';
     img.decoding = 'async';
     img.src = artUrl(c.img);
+    f.title = c.note;
     const txt = el('figcaption', undefined, undefined, f);
     el('b', undefined, c.name, txt);
     el('span', undefined, c.note, txt);

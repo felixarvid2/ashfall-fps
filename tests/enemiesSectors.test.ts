@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ASH_BOMBARD, ASH_LANCER, CRUCIBLE_SOW, isBoss, SLAG_BRUTE } from '../src/content/enemies';
 import { ENCOUNTERS, waveMaxCost } from '../src/content/encounters';
 import { REFINERY } from '../src/content/level';
+import { assetSetsFor } from '../src/render/areaAssets';
 import { Rng } from '../src/core/rng';
 import { Director } from '../src/sim/director';
 import { EnemyManager, FakePhysics, type PlayerTarget } from '../src/sim/enemies';
@@ -191,4 +192,16 @@ describe('Slag and Cinder finales', () => {
     expect(events.some((e) => e.type === 'encounter_clear')).toBe(true);
   });
 
+});
+
+describe('lazy loading of the sector units', () => {
+  it('keeps them out of the boot set, each with its own branch', () => {
+    const sets = assetSetsFor(REFINERY);
+    for (const [arena, ids] of [['slag', ['slag_brute', 'crucible_sow']], ['cinder', ['ash_lancer', 'ash_bombard']]] as const) {
+      for (const id of ids) {
+        expect(sets.branch.get(arena), id).toContain(`meshy.enemies.${id}`);
+        expect(sets.core).not.toContain(`meshy.enemies.${id}`);
+      }
+    }
+  });
 });

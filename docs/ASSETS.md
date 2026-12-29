@@ -306,3 +306,15 @@ The two OFL licence files are shipped alongside the fonts: `public/assets/fonts/
 - **Ashfall copies, commit `2841758`**, byte-for-byte: `textures/ground/{vault_soil,lab_tiles,fungal_moss,root_mat,overgrown_asphalt}.webp`, `audio/music/hydroponic_vaults.ogg` (`lumen_infested.webp` was already shipped and is identical at this commit).
 - **Ashfall props, commit `2841758`**, run through `scripts/meshy/optimize.mjs --max 512` (textures resized, LODs rebuilt): `props/{spore_nest,spore_feeder,stim_pylon,pipe_section,control_terminal,coolant_valve,emergency_light}.glb`. Meshy text-to-3D by Ashfall; Meshy terms, plan-dependent (verify). Heights from Ashfall `assets/manifest.json`.
 - **Meshy later kit** promoted to `meshy/props/{grow_rack,irrigation_tank,vault_door,infested_planter,lamp_array}.glb` (+ LODs), textures at 512 px. Task ids in `assets-src/meshy/manifest-later2.json` / `manifest-final.json`.
+
+## Slag Fields and Cinder Flats enemies (2026-12-29)
+Meshy (tag `enemies2`): concept with nano-banana-2 text-to-image, mesh with meshy-7.5 image-to-3d (textured, remeshed), biped rig and animation; `scripts/meshy/optimize.mjs --max 1024`. Meshy terms, plan-dependent (verify). Task ids and clip names: `assets-src/meshy/manifest-enemies2.json`; concepts in `assets-src/meshy/concepts/`.
+
+| File (`public/assets/meshy/`) | In game | Tris | Credits |
+|---|---|---|---|
+| `enemies/slag_brute.glb` | Slag Brute (its door shield is built in code) | 6.5k | 56 |
+| `enemies/ash_lancer.glb` | Ash Lancer | 6.5k | 56 |
+| `enemies/crucible_sow.glb` | Crucible Sow (Slag Fields mini-boss) | 20k | 59 |
+| `enemies/ash_bombard.glb` | Dune Bombard (Cinder Flats mini-boss) | 20k | 59 |
+| `ui/codex_{slag_brute,crucible_sow,ash_lancer,dune_bombard}.webp` | Field notes art: nano-banana text-to-image (tag `art2d_c`), cropped to 1024x765 | - | 12 |
+

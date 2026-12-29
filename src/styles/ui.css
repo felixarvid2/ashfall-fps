@@ -299,6 +299,12 @@
 .sw-codex-item span { color: var(--dim); }
 /* Four entries: on short screens the strip keeps portraits and names so the menu title stays on screen. */
 @media (max-height: 860px) { .sw-codex { margin-top: 16px; } .sw-codex-item span { display: none; } .sw-codex-item img { width: 64px; height: 46px !important; } .sw-codex-item b { font-size: 16px; } }
+/* Eight entries: four across, portrait over name; the note is the tile's tooltip. */
+.sw-codex-row { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.sw-codex-item { flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; pointer-events: auto; }
+.sw-codex .sw-codex-item img { width: 100%; height: clamp(40px, 9vh, 80px) !important; }
+.sw-codex .sw-codex-item b { font-size: 15px; letter-spacing: 0.03em; }
+.sw-codex .sw-codex-item span { display: none; }
 
 /* ---------- draft card art ---------- */
 .sw-card .art { position: relative; flex: none; height: clamp(90px, 16vh, 170px); overflow: hidden; background: #140f0c; }
