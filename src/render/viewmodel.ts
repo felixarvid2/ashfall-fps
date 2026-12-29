@@ -32,6 +32,16 @@ const LOOK: Record<WeaponId, Look> = {
 };
 const WEAPON_IDS = Object.keys(LOOK) as WeaponId[];
 const STEAM = 10;
+/**
+ * HUD safe zone: the ammo block owns the lower right corner. Every viewmodel is shrunk about its muzzle
+ * until, at 16:9 and full kick, nothing in the lower part of the screen reaches past SAFE_X (0..1 across).
+ */
+const SAFE_X = 0.83;
+const SAFE_Y = 0.6;
+const MIN_FIT = 0.6;
+/** Viewmodel kick: metres per metre of the weapon's kickBack, and muzzle climb in radians. */
+const KICK_BACK = 1.1;
+const KICK_PITCH = 0.06;
 
 interface Rig {
   id: WeaponId;
@@ -126,6 +136,44 @@ export class Viewmodel {
     return new THREE.Vector3(m.x - 0.02, m.y + 0.03, m.z + (id === 'service_emitter' ? 0.12 : 0.4));
   }
 
+  /** Largest scale (about the muzzle) that keeps the gun out of the HUD corner. */
+  private safeFit(id: WeaponId, root: THREE.Group, pivot: THREE.Vector3): number {
+    const pts: THREE.Vector3[] = [];
+    root.updateMatrixWorld(true);
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const pos = m.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+    });
+    const muzzle = new THREE.Vector3().copy(MUZZLE_OFFSET[id]);
+    const tanY = Math.tan((this.camera.fov * Math.PI) / 360);
+    const tanX = (tanY * 16) / 9;
+    const kickBack = WEAPONS[id].recoil.kickBack * KICK_BACK;
+    const axis = new THREE.Vector3(1, 0, 0);
+    const q = new THREE.Vector3();
+    const clear = (s: number): boolean => pts.every((p) => {
+      for (const kick of [0, 1]) {
+        q.copy(p).sub(muzzle).multiplyScalar(s).add(muzzle).sub(pivot).applyAxisAngle(axis, kick * KICK_PITCH).add(pivot);
+        q.z += kick * kickBack;
+        if (q.z > -0.05) continue;
+        const x = (q.x / (-q.z * tanX) + 1) / 2;
+        const y = (1 - q.y / (-q.z * tanY)) / 2;
+        if (x > SAFE_X && y > SAFE_Y && y < 1) return false;
+      }
+      return true;
+    });
+    if (clear(1)) return 1;
+    let lo = MIN_FIT;
+    let hi = 1;
+    for (let i = 0; i < 7; i++) {
+      const mid = (lo + hi) / 2;
+      if (clear(mid)) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  }
+
   private addCell(rig: Rig, id: WeaponId): void {
     const mat = new THREE.MeshStandardMaterial({ color: 0x2a2622, emissive: LOOK[id].color, emissiveIntensity: 1.6, metalness: 0.6, roughness: 0.35 });
     const geo = new THREE.BoxGeometry(0.045, 0.05, 0.13);
@@ -213,11 +261,20 @@ export class Viewmodel {
     // model muzzle points -X; rotate so -X -> -Z
     orient.rotation.set(toe.pitch, -Math.PI / 2 + toe.yaw, 0, 'YXZ');
     // align the Muzzle anchor to MUZZLE_OFFSET
-    root.updateMatrixWorld(true);
-    muzzle.getWorldPosition(this.tmp);
-    const t = MUZZLE_OFFSET[id];
-    orient.position.set(t.x - this.tmp.x, t.y - this.tmp.y, t.z - this.tmp.z);
-    root.updateMatrixWorld(true);
+    const align = (): void => {
+      orient.position.set(0, 0, 0);
+      root.updateMatrixWorld(true);
+      muzzle.getWorldPosition(this.tmp);
+      const t = MUZZLE_OFFSET[id];
+      orient.position.set(t.x - this.tmp.x, t.y - this.tmp.y, t.z - this.tmp.z);
+      root.updateMatrixWorld(true);
+    };
+    align();
+    const fit = this.safeFit(id, root, pivot);
+    if (fit < 1) {
+      orient.scale.multiplyScalar(fit);
+      align();
+    }
 
     const rig: Rig = { id, root, pose, muzzle, pivot, mats, cellBase: new THREE.Vector3(), placeholder: !src };
     this.addCell(rig, id);
@@ -288,7 +345,7 @@ export class Viewmodel {
     // recoil
     this.kickSm += (vm.kick - this.kickSm) * Math.min(1, dt * 30);
     const def = WEAPONS[vm.weapon];
-    const kickBack = def.recoil.kickBack * 1.6;
+    const kickBack = def.recoil.kickBack * KICK_BACK;
     const kick = this.kickSm;
 
     // raise / lower
@@ -322,7 +379,7 @@ export class Viewmodel {
     root.position.x += buzz + shake - dump * 0.03;
     root.position.y += buzz * 0.5 - dump * 0.04;
     root.rotation.set(
-      kick * 0.09 - rsE * 0.9 + tilt * 0.18 + this.swayY * 1.2 * sway + by * 1.5 + this.slap * 0.05 + dump * 0.22 + charge * 0.03,
+      kick * KICK_PITCH - rsE * 0.9 + tilt * 0.18 + this.swayY * 1.2 * sway + by * 1.5 + this.slap * 0.05 + dump * 0.22 + charge * 0.03,
       -this.swayX * 1.6 * sway + this.dashBlend * 0.18 + tilt * 0.25 + bx * 1.2 + dump * 0.12,
       tilt * 0.55 + this.swayX * 0.9 * sway + this.dashBlend * 0.12 - bx * 1.5 + dump * 0.9,
       'YXZ',
@@ -340,13 +397,13 @@ export class Viewmodel {
         if (r > 0.1 && r < 0.5) {
           const t = (r - 0.1) / 0.4;
           old.visible = true;
-          old.position.set(base.x + off.x + t * 0.14, base.y + off.y - t * t * 0.34 + t * 0.02, base.z + off.z + t * 0.05);
+          old.position.set(base.x + off.x + t * 0.04, base.y + off.y - t * t * 0.34 + t * 0.02, base.z + off.z + t * 0.05);
           old.rotation.set(t * 2.2, t * 1.4, t * 3);
         } else old.visible = false;
         if (r > 0.42 && r < 0.74) {
           const t = smooth((r - 0.42) / 0.3);
           neu.visible = true;
-          neu.position.set(base.x + off.x + (1 - t) * 0.16, base.y + off.y - (1 - t) * 0.1, base.z + off.z + (1 - t) * 0.02);
+          neu.position.set(base.x + off.x + (1 - t) * 0.05, base.y + off.y - (1 - t) * 0.1, base.z + off.z + (1 - t) * 0.02);
           neu.rotation.set((1 - t) * 0.9, (1 - t) * -0.5, 0);
           (neu.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.6 + (r > 0.7 ? 3 : 0);
         } else neu.visible = false;

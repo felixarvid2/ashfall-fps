@@ -7,15 +7,15 @@ import type { EnemyKind, EnemyState, Vec3, WeaponId } from '../sim/types';
  * `Muzzle` anchor lands here.
  */
 export const MUZZLE_OFFSET: Record<WeaponId, Vec3> = {
-  coil_carbine: { x: 0.2, y: -0.16, z: -0.78 },
-  arc_scattergun: { x: 0.22, y: -0.19, z: -0.72 },
-  service_emitter: { x: 0.19, y: -0.14, z: -0.76 },
-  rivet_lance: { x: 0.21, y: -0.17, z: -0.92 },
-  induction_array: { x: 0.22, y: -0.18, z: -0.78 },
-  furnace_lobber: { x: 0.22, y: -0.17, z: -0.76 },
-  lumen_splicer: { x: 0.21, y: -0.17, z: -0.76 },
-  shear_caster: { x: 0.2, y: -0.2, z: -0.78 },
-  tow_harpoon: { x: 0.2, y: -0.18, z: -0.9 },
+  coil_carbine: { x: 0.155, y: -0.16, z: -0.78 },
+  arc_scattergun: { x: 0.175, y: -0.19, z: -0.72 },
+  service_emitter: { x: 0.145, y: -0.14, z: -0.76 },
+  rivet_lance: { x: 0.165, y: -0.17, z: -0.92 },
+  induction_array: { x: 0.175, y: -0.18, z: -0.78 },
+  furnace_lobber: { x: 0.175, y: -0.17, z: -0.76 },
+  lumen_splicer: { x: 0.165, y: -0.17, z: -0.76 },
+  shear_caster: { x: 0.155, y: -0.2, z: -0.78 },
+  tow_harpoon: { x: 0.155, y: -0.18, z: -0.9 },
 };
 
 export interface ViewmodelState {

@@ -222,13 +222,14 @@
 .hud-dash.ready .pip i { background: var(--lumen); }
 .hud-dash.ready { color: var(--lumen); }
 
-.hud-ammo { right: 48px; bottom: 44px; text-align: right; min-width: 340px; }
-.hud-ammo .wn { font-size: 24px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
-.hud-ammo .mag { font-family: var(--mono); font-size: 92px; line-height: 0.95; }
+/* The ammo block stays a narrow corner column: the viewmodel is fitted to stay left of it (render/viewmodel.ts). */
+.hud-ammo { right: 40px; bottom: 36px; text-align: right; }
+.hud-ammo .wn { font-size: 21px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
+.hud-ammo .mag { font-family: var(--mono); font-size: 80px; line-height: 0.95; }
 .hud-ammo .mag small { font-size: 36px; color: var(--dim); }
 .hud-ammo .res { font-family: var(--mono); font-size: 26px; color: var(--dim); }
 .hud-ammo .res b { color: var(--text); font-weight: 400; }
-.hud-ammo .al { font-size: 15px; letter-spacing: 0.22em; color: var(--dim); text-transform: uppercase; }
+.hud-ammo .al { font-size: 13px; letter-spacing: 0.12em; color: var(--dim); text-transform: uppercase; }
 .hud-ammo.empty .mag { color: var(--danger); }
 .hud-ammo .chips { display: flex; justify-content: flex-end; gap: 8px; min-height: 30px; margin-bottom: 4px; }
 .hud-chip { font-family: var(--mono); font-size: 20px; padding: 1px 10px; border: 1px solid var(--lumen); color: var(--lumen); background: rgba(159,212,58,0.1); }
@@ -236,11 +237,12 @@
 .hud-chip.idle { border-color: var(--faint); color: var(--faint); background: rgba(0,0,0,0.3); }
 .hud-lowammo { color: var(--danger); font-weight: 700; letter-spacing: 0.24em; font-size: 20px; animation: sw-pulse 0.7s infinite; min-height: 24px; }
 .hud-backup { margin-top: 8px; display: flex; gap: 10px; justify-content: flex-end; align-items: center; font-size: 14px; letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
-.hud-backup .hud-bar { width: 140px; margin: 0; height: 8px; }
+.hud-backup .hud-bar { width: 72px; margin: 0; height: 8px; }
 .hud-backup .hud-bar i { background: var(--lumen); }
 .hud-backup.full { color: var(--lumen); }
 
-.hud-slots { left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; gap: 10px; }
+/* Weapon slots stack above the health block: the lower right belongs to the viewmodel. */
+.hud-slots { left: 48px; bottom: 196px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .hud-slot { min-width: 150px; padding: 6px 14px; background: rgba(12,9,7,0.7); border: 1px solid #4b3a30; font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); display: flex; gap: 10px; align-items: baseline; }
 .hud-slot .k { font-family: var(--mono); color: var(--faint); }
 .hud-slot.active { border-color: var(--orange); color: var(--text); background: rgba(60,28,12,0.7); }
@@ -356,15 +358,20 @@
 /* ---------- HUD on narrow and small viewports (must stay last: it overrides the blocks above) ---------- */
 @media (max-width: 1500px) {
   .hud-health { left: 24px; width: 300px; }
-  .hud-ammo { right: 24px; min-width: 260px; }
-  .hud-slots { gap: 6px; }
+  .hud-ammo { right: 20px; bottom: 24px; }
+  .hud-ammo .wn { font-size: 17px; letter-spacing: 0.08em; }
+  .hud-ammo .res { font-size: 19px; }
+  .hud-ammo .al { font-size: 12px; }
+  .hud-backup { font-size: 12px; gap: 6px; }
+  .hud-slots { left: 24px; bottom: 180px; }
+  .hud-slots { gap: 4px; }
   .hud-slot { min-width: 0; padding: 5px 9px; gap: 7px; font-size: 14px; letter-spacing: 0.08em; white-space: nowrap; }
   .hud-slot .sur { display: none; }
 }
 @media (max-height: 800px) {
   .hud-sub { bottom: 164px; width: min(47vw, 720px); }
   .hud-prompt { top: calc(50% + 70px); }
-  .hud-sector { top: 300px; height: 130px; }
+  .hud-sector { top: 270px; height: 120px; }
 }
 @media (max-width: 1100px), (max-height: 640px) {
   .hud-sub { bottom: clamp(92px, 18vh, 150px); }
@@ -376,18 +383,18 @@
   .hud-health .hud-bar { height: 8px; }
   .hud-dash { font-size: 11px; margin-top: 6px; gap: 6px; }
   .hud-dash .pip { width: 60px; height: 6px; }
-  .hud-ammo { right: 12px; bottom: 12px; min-width: 0; width: 180px; }
+  .hud-ammo { right: 10px; bottom: 10px; }
   .hud-ammo .chips { min-height: 20px; margin-bottom: 2px; }
   .hud-chip { font-size: 12px; padding: 0 6px; }
-  .hud-ammo .wn { font-size: 14px; letter-spacing: 0.1em; }
+  .hud-ammo .wn { font-size: 13px; letter-spacing: 0.04em; }
   .hud-ammo .mag { font-size: 44px; }
   .hud-ammo .mag small { font-size: 20px; }
   .hud-ammo .res { font-size: 15px; }
   .hud-ammo .al { font-size: 11px; }
   .hud-lowammo { font-size: 12px; min-height: 16px; }
   .hud-backup { font-size: 10px; margin-top: 4px; gap: 6px; }
-  .hud-backup .hud-bar { width: 70px; height: 6px; }
-  .hud-slots { bottom: 12px; gap: 4px; }
+  .hud-backup .hud-bar { width: 44px; height: 6px; }
+  .hud-slots { left: 12px; bottom: 108px; gap: 3px; }
   .hud-slot { font-size: 11px; padding: 4px 6px; gap: 5px; letter-spacing: 0.03em; }
   .hud-top { top: 10px; width: min(900px, calc(100vw - 240px)); }
   .hud-obj { font-size: 17px; letter-spacing: 0.08em; }
