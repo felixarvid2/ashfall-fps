@@ -3,7 +3,7 @@ import { GameRenderer } from './index';
 import type { EnemyRenderState, RenderFrame, ViewmodelState } from './types';
 import type { LevelDef, BoxDef } from '../content/levelTypes';
 import { REFINERY } from '../content/level';
-import { CINDER_LOOK } from './atmosphere';
+import { CINDER_LOOK, VAULTS_LOOK } from './atmosphere';
 import { ASSETS } from '../content/assets';
 import type { EnemyKind, EnemyState, GameEvent, WeaponId } from '../sim/types';
 
@@ -117,6 +117,47 @@ function makeCinderLevel(): LevelDef {
   };
 }
 
+/** ?level=vaults: a roofed hall (with entry corridor) using the Vaults surfaces, VAULTS_LOOK and a spore vent. */
+function makeVaultsLevel(): LevelDef {
+  const base = makeLevel();
+  const boxes: BoxDef[] = [
+    box(0, -1, 0, 60, 1, 60, 'slag'),
+    box(60, -1, 0, 60, 1, 48, 'tiles'),
+    box(48, -0.99, -10, 20, 1, 14, 'soil'),
+    box(72, -0.99, -10, 20, 1, 14, 'moss'),
+    box(72, -0.98, 12, 20, 1, 12, 'roots'),
+    box(46, -0.98, 12, 16, 1, 12, 'overgrown'),
+    box(60, -0.97, 2, 40, 1, 2, 'grate'),
+    box(60, -0.9, 6, 40, 1, 4, 'water'),
+    box(60, 10, 0, 60, 0.8, 48, 'vault_roof'),
+    box(60, 0, -24, 60, 10, 1, 'vault_wall'),
+    box(60, 0, 24, 60, 10, 1, 'vault_wall'),
+    box(90, 0, 0, 1, 10, 48, 'vault_wall'),
+    box(30, 0, -14, 1, 10, 20, 'vault_wall'),
+    box(30, 0, 14, 1, 10, 20, 'vault_wall'),
+    box(60, 5.2, -20, 56, 0.4, 7, 'vault_roof'),
+  ];
+  return {
+    ...base,
+    name: 'Vaults test',
+    boxes,
+    props: [
+      { asset: 'meshy.props.grow_rack', pos: v(56, 0, -12), yaw: 0.2 },
+      { asset: 'meshy.props.grow_rack', pos: v(62, 0, -12) },
+      { asset: 'meshy.props.irrigation_tank', pos: v(72, 0, -5) },
+      { asset: 'meshy.props.infested_planter', pos: v(52, 0, -3) },
+      { asset: 'meshy.props.infested_planter', pos: v(66, 0, 12) },
+      { asset: 'meshy.props.lamp_array', pos: v(58, 6, 0) },
+      { asset: 'meshy.props.vault_door', pos: v(89, 0, 0), yaw: -Math.PI / 2 },
+    ],
+    landmarks: [{ asset: 'prop.the_pillar', pos: v(0, 0, -180) }],
+    hazards: [{ id: 'spore1', kind: 'spore_vent', pos: v(46, 0, 0), radius: 3, period: 8, warn: 1.5, active: 2.5, offset: 0, damagePerSec: 12 }],
+    signs: [],
+    zones: [{ id: 'vaults', min: v(30, -5, -25), max: v(91, 12, 25), blend: 6, ...VAULTS_LOOK }],
+    bounds: { min: v(-80, -5, -80), max: v(120, 30, 80) },
+  };
+}
+
 const KINDS: EnemyKind[] = ['walker', 'hound', 'drone', 'walker', 'walker', 'hound', 'loader'];
 
 function fakeEnemies(t: number, n: number): EnemyRenderState[] {
@@ -179,7 +220,7 @@ async function main() {
   await r.load((f, label) => {
     hud.textContent = `loading ${(f * 100).toFixed(0)}% ${label}`;
   });
-  const level = params.get('level') === 'real' ? REFINERY : params.get('level') === 'cinder' ? makeCinderLevel() : makeLevel();
+  const level = params.get('level') === 'real' ? REFINERY : params.get('level') === 'cinder' ? makeCinderLevel() : params.get('level') === 'vaults' ? makeVaultsLevel() : makeLevel();
   r.buildLevel(level);
   r.resize(innerWidth, innerHeight);
   addEventListener('resize', () => r.resize(innerWidth, innerHeight));

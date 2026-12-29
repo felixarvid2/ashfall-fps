@@ -53,6 +53,25 @@ export const CINDER_LOOK = {
   particleDensity: 1.5,
 } as const;
 
+/**
+ * Suggested Hydroponic Vaults zone look (interior). Source: Ashfall src/data/zones/hydroponicVaults.ts
+ * (fog #0d1a13 / 0.022, ambient #4e6e5c, moon #a8e0bc, particles #8aff6a), lifted to a lamp-lit green-white
+ * haze; no sun indoors, the sky dome is fog-coloured so any gap reads as haze. Use a short `blend` (≈6 m).
+ */
+export const VAULTS_LOOK = {
+  fogColor: 0x23463a,
+  fogDensity: 0.016,
+  ambientColor: 0xb4e4c8,
+  ambientIntensity: 1.5,
+  sunColor: 0xa8e0bc,
+  sunIntensity: 0,
+  skyTop: 0x23463a,
+  skyHorizon: 0x23463a,
+  particleColor: 0x8aff6a,
+  particleDensity: 1,
+  interior: true,
+} as const;
+
 /** Fog, lights, sky dome, ash/ember drift; blends toward LevelDef atmosphere zones. */
 
 export class Atmosphere {
@@ -77,10 +96,15 @@ export class Atmosphere {
   private snapNext = true;
   private lastFocus = new THREE.Vector3();
   private stormS = 0;
+  /** Smoothed influence 0..1 of interior zones (spores, no sun-shadow pass, dimmer environment map). */
+  interiorMix = 0;
+  private envBase: number;
+  private spore = new THREE.Color();
   /** Smoothed zone influence 0..1 (max over zones), exposed for other systems. */
   zoneMix = 0;
 
-  constructor(scene: THREE.Scene) {
+  constructor(private scene: THREE.Scene) {
+    this.envBase = scene.environmentIntensity;
     this.bg = new THREE.Color(0x1c1410);
     scene.background = this.bg;
     this.fog = new THREE.FogExp2(0x1c1410, 0.0185);
@@ -154,6 +178,7 @@ export class Atmosphere {
     c.sun.copy(this.base.sun); c.sunI = this.base.sunI;
     c.pCol.copy(this.base.pCol); c.pDen = this.base.pDen;
     let zoneMix = 0;
+    let inside = 0;
     if (this.zones.length) {
       const snap = this.snapNext || focus.distanceToSquared(this.lastFocus) > 30 * 30;
       this.snapNext = false;
@@ -171,6 +196,10 @@ export class Atmosphere {
         this.tmpHor.add(this.tmpC.setHex(z.skyHorizon).multiplyScalar(w));
         sumW += w;
         zoneMix = Math.max(zoneMix, w);
+        if (z.interior) {
+          inside = Math.max(inside, w);
+          this.spore.setHex(z.particleColor);
+        }
       }
       if (sumW > 0) {
         this.skyMat.uniforms.uZTop.value.copy(this.tmpTop).multiplyScalar(1 / sumW);
@@ -179,11 +208,19 @@ export class Atmosphere {
     }
     this.lastFocus.copy(focus);
     this.zoneMix = zoneMix;
+    this.interiorMix = inside;
+    this.scene.environmentIntensity = this.envBase * (1 - 0.3 * inside);
+    // indoors the sun is at zero: skip its shadow pass (one last render keeps the map valid; toggling castShadow would recompile)
+    const shadowOn = inside < 0.99;
+    if (this.sun.shadow.autoUpdate !== shadowOn) {
+      this.sun.shadow.autoUpdate = shadowOn;
+      this.sun.shadow.needsUpdate = true;
+    }
     this.skyMat.uniforms.uZone.value = zoneMix;
 
     // --- storm gusts: thicker, dustier fog, dimmer light; no extra passes
     this.stormS += (Math.min(1, Math.max(0, storm)) - this.stormS) * (1 - Math.exp(-dt * 1.3));
-    const st = this.stormS < 0.003 ? 0 : this.stormS;
+    const st = this.stormS < 0.003 ? 0 : this.stormS * (1 - inside);
     this.skyMat.uniforms.uStorm.value = st;
     if (st > 0) {
       c.fog.lerp(this.stormDust, st * 0.65);
@@ -229,6 +266,12 @@ export class Atmosphere {
     let guard = 0;
     while (this.spawnAcc >= 1 && guard++ < 400) {
       this.spawnAcc -= 1;
+      if (Math.random() < inside) {
+        // spores: slow glowing motes hanging in the humid air
+        const k2 = 0.5 + Math.random() * 0.5;
+        this.ambient.emit(focus.x + (Math.random() - 0.5) * 22, focus.y - 1.4 + Math.random() * 4.5, focus.z + (Math.random() - 0.5) * 22, (Math.random() - 0.5) * 0.3, (Math.random() - 0.4) * 0.16, (Math.random() - 0.5) * 0.3, 5 + Math.random() * 5, this.spore.r * k2, this.spore.g * k2, this.spore.b * k2, 0.75, 0.035 + Math.random() * 0.03, 0.03);
+        continue;
+      }
       const r = 16;
       const x = focus.x + (Math.random() - 0.5) * 2 * r - wx * 0.9 * lifeK;
       const z = focus.z + (Math.random() - 0.5) * 2 * r - wz * 0.9 * lifeK;

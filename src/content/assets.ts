@@ -131,5 +131,15 @@ export const ASSETS: Record<string, AssetEntry> = {
   ...meshyProps({ burnt_hab_module: 2.0, wrecked_crawler_truck: 1.6, ash_dune_rock: 2.5, broken_pylon: 0.88, road_sign_post: 3.0, ash_ridge: 1.0, rock_ridge: 2.2, cliff_face: 5.0, wreck_ribs: 4.0, dead_lumen: 1.5, colonist_cairn: 1.2, guard_rail: 0.75, street_lamp: 5.0, fuel_seam_pipe: 1.0 }),
   // Lumen Crawler: true quadruped, rig ~0.58 w x 1.0 h x 1.86 l, length along +Z (decimated to ~6k tris).
   'meshy.enemies.lumen_crawler': { id: 'meshy.enemies.lumen_crawler', file: 'meshy/enemies/lumen_crawler.glb', kind: 'skinned', heightMeters: 1.0, clips: { idle: 'wolf_idle_fight', walk: 'wolf_walk_forward', run: 'wolf_run_fight_forward', attack: 'wolf_jump_start', death: 'wolf_dead' }, forward: '+z', meshopt: true },
+  // --- Hydroponic Vaults (docs/vaults-weapons-bosses-plan.md) -----------------------------------
+  // Ashfall ground textures and music copied unmodified (commit 2841758); Meshy "later kit" props at 512 px
+  // (heights: assets-src/meshy/manifest-later2.json, lamp_array from manifest-final.json).
+  ...ashfallTex(['vault_soil', 'lab_tiles', 'fungal_moss', 'root_mat', 'overgrown_asphalt']),
+  // Ashfall props (commit 2841758), textures re-encoded at 512 px by scripts/meshy/optimize.mjs.
+  ...ashfallProps({ spore_nest: 1.6, spore_feeder: 2.4, stim_pylon: 2.6, pipe_section: 1.2, control_terminal: 1.6, coolant_valve: 1.4, emergency_light: 3.2 }),
+  ...meshyProps({ vault_door: 3.0, lamp_array: 1.5 }),
+  // no LODs: these three kits' simplified meshes smear their UVs (the renderer would reject them anyway)
+  ...Object.fromEntries(Object.entries(meshyProps({ grow_rack: 2.2, irrigation_tank: 2.5, infested_planter: 0.5 })).map(([id, e]) => [id, { ...e, lods: undefined }])),
+  'audio.music.vaults': { id: 'audio.music.vaults', file: 'audio/music/hydroponic_vaults.ogg', kind: 'audio' },
   'audio.music.cinder': { id: 'audio.music.cinder', file: 'audio/music/cinder_flats.ogg', kind: 'audio' },
 };

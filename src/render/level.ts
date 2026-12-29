@@ -37,10 +37,30 @@ const SURF: Record<Exclude<SurfaceMat, 'invisible'>, SurfDef> = {
   overgrown: { tex: 'ashfall.tex.overgrown_asphalt', fallback: 'tex.concrete', tile: 5, color: 0xaabcac, rough: 0.7, metal: 0 },
   infested: { tex: 'tex.lumen', tile: 5, color: 0xc8ecc8, rough: 0.75, metal: 0 },
   grate: { tex: 'tex.steel_grating', tile: 2, color: 0x8aa096, rough: 0.45, metal: 0.4 },
-  water: { tile: 4, color: 0x2c6a72, rough: 0.08, metal: 0.2 },
+  water: { tile: 4, color: 0x123432, rough: 0.08, metal: 0.2 },
   vault_wall: { tex: 'tex.concrete', tile: 3.5, color: 0x86a292, rough: 0.7, metal: 0.05 },
   vault_roof: { tex: 'tex.steel_plating', tile: 3, color: 0x6c7e76, rough: 0.75, metal: 0.2 },
 };
+
+/** Grow-lamp grid: one strip under every ceiling slab at world x,z = (i + 0.5) * pitch; the interior shader uses the same grid. */
+const LAMP_PITCH = 8;
+/** Surfaces that get the fake grow-light pools (and, for floors, wet puddles). */
+const INTERIOR_FLOORS = new Set<SurfaceMat>(['soil', 'tiles', 'moss', 'roots', 'overgrown', 'infested', 'grate']);
+const INTERIOR_MATS = new Set<SurfaceMat>([...INTERIOR_FLOORS, 'vault_wall', 'vault_roof']);
+/** How wet each floor is (puddle coverage). */
+const WETNESS: Partial<Record<SurfaceMat, number>> = { tiles: 0.55, overgrown: 0.45, grate: 0.3, soil: 0.25, infested: 0.2, moss: 0.1, roots: 0.1 };
+
+const GROW_GLSL = /* glsl */ `
+varying vec3 vGW; varying vec3 vGN;
+float gh(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(gh(i),gh(i+vec2(1,0)),f.x), mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x), f.y); }
+// metres from the nearest lamp strip (3.2 m long along x)
+float lampDist(vec2 xz){ vec2 c = abs(fract(xz / ${LAMP_PITCH.toFixed(1)}) - 0.5) * ${LAMP_PITCH.toFixed(1)}; return length(max(c - vec2(1.5, 0.0), 0.0)); }
+`;
+const GROW_VERT = `#include <project_vertex>
+  vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vGN = normalize(mat3(modelMatrix) * objectNormal);`;
 
 /** Held-on-rack placement of the displayed weapon (rack-local metres). */
 const RACK_GUN_LEN = 0.9;
@@ -81,7 +101,10 @@ function boxGeometry(b: BoxDef, tile: number): THREE.BufferGeometry {
 
 interface VentObj {
   id: string;
-  kind: 'vent' | 'ember_pit';
+  kind: 'vent' | 'ember_pit' | 'spore_vent';
+  /** spore_vent only: swelling pod + radius ring. */
+  pod?: THREE.Mesh;
+  ring?: THREE.MeshBasicMaterial;
   /** ember_pit only: seam shader + low flame sheet + heat glow. */
   seamMat?: THREE.ShaderMaterial;
   glow?: THREE.Sprite;
@@ -134,6 +157,9 @@ export class LevelView {
   private blastGates: { obj: THREE.Object3D; pos: { x: number; y: number; z: number } }[] = [];
   private lamps: { pos: THREE.Vector3; color: number; intensity: number; strobe: boolean; sprite: THREE.Sprite }[] = [];
 
+  private growLamps: THREE.Vector3[] = [];
+  private uTime = { value: 0 };
+
   constructor(private assets: AssetLibrary, private fx: Fx) {}
 
   clear(): void {
@@ -153,6 +179,7 @@ export class LevelView {
     this.shaderMats = [];
     this.landmarkMats.clear();
     this.lamps = [];
+    this.growLamps = [];
     this.dropBeacon = null;
     this.blastGates = [];
     for (const d of this.disposables) d.dispose();
@@ -172,6 +199,8 @@ export class LevelView {
       std.map = this.assets.tex(d.tex) ?? (d.fallback ? this.assets.tex(d.fallback) : null);
     }
     if (m === 'ash') this.dunify(std);
+    if (INTERIOR_MATS.has(m)) this.growLit(std, INTERIOR_FLOORS.has(m) ? (WETNESS[m] ?? 0) : 0);
+    if (m === 'water') this.waterize(std);
     if (d.emissive && this.assets.crackEmissive) {
       std.emissiveMap = this.assets.crackEmissive;
       std.emissive = new THREE.Color(0xffffff);
@@ -218,6 +247,136 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     mat.customProgramCacheKey = () => 'ashdune';
   }
 
+  /**
+   * Interior fill that does not depend on the 3 pooled lights: soft grow-light pools on the lamp grid, and on
+   * floors a world-noise puddle mask (low roughness, darker, with a fake mirrored image of the lamp strips).
+   */
+  private growLit(mat: THREE.MeshStandardMaterial, wet: number): void {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uWet = { value: wet };
+      sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <project_vertex>', GROW_VERT);
+      sh.fragmentShader =
+        'uniform float uWet;\n' +
+        GROW_GLSL +
+        sh.fragmentShader
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `#include <roughnessmap_fragment>
+  float gUp = smoothstep(0.6, 0.95, vGN.y);
+  float puddle = gUp * smoothstep(1.0 - uWet * 0.75, 1.08 - uWet * 0.75, gn(vGW.xz * 0.23) * 0.7 + gn(vGW.xz * 0.71 + 7.3) * 0.3);
+  roughnessFactor = mix(roughnessFactor, 0.06, puddle);
+  diffuseColor.rgb *= 1.0 - 0.45 * puddle;
+  float gSide = 1.0 - smoothstep(0.3, 0.7, abs(vGN.y));
+  if (gSide > 0.01) {
+    // damp walls: broad patches, drip streaks and clumps of algae break up the panel grid
+    float al = (vGW.x + vGW.z);
+    float patchN = gn(vec2(al * 0.16, vGW.y * 0.22)) * 0.7 + gn(vec2(al * 0.9, vGW.y * 1.1)) * 0.3;
+    float streak = smoothstep(0.55, 0.85, gn(vec2(al * 1.7, vGW.y * 0.09 + 11.0)));
+    diffuseColor.rgb *= 1.0 - gSide * (0.42 * smoothstep(0.55, 0.25, patchN) + 0.3 * streak);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 1.1, 0.55), gSide * smoothstep(0.58, 0.82, patchN));
+  }`,
+          )
+          .replace(
+            '#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+  {
+    float ld = lampDist(vGW.xz);
+    float pool = exp(-ld * ld / 5.0);
+    float k = gUp * pool * 0.55 + (1.0 - abs(vGN.y)) * pool * 0.16 + smoothstep(0.6, 0.95, -vGN.y) * (pool * 0.35 + 0.07);
+    totalEmissiveRadiance += diffuseColor.rgb * vec3(0.78, 1.0, 0.8) * k;
+    if (puddle > 0.01) {
+      // mirror the strips: follow the reflected view ray up to a nominal ceiling 7 m above the floor
+      vec3 v = vGW - cameraPosition;
+      vec2 hit = vGW.xz + v.xz * (7.0 / max(-v.y, 0.4));
+      float rd = lampDist(hit);
+      totalEmissiveRadiance += vec3(0.55, 0.85, 0.66) * puddle * exp(-rd * rd * 2.5) * 0.35;
+    }
+  }`,
+          );
+    };
+    mat.customProgramCacheKey = () => 'growlit';
+  }
+
+  /** Irrigation water: translucent, mirror-smooth, rippled by two scrolling sines plus lamp glints. */
+  private waterize(mat: THREE.MeshStandardMaterial): void {
+    mat.transparent = true;
+    mat.opacity = 0.82;
+    mat.depthWrite = false;
+    mat.emissive = new THREE.Color(0x041a18);
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = this.uTime;
+      sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <project_vertex>', GROW_VERT);
+      sh.fragmentShader =
+        'uniform float uTime;\n' +
+        GROW_GLSL +
+        sh.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+  {
+    vec2 q = vGW.xz;
+    vec2 rip = vec2(sin(q.y * 2.1 + uTime * 1.3 + gn(q * 0.6) * 5.0), sin(q.x * 1.7 - uTime * 1.1 + gn(q * 0.8 + 3.0) * 5.0));
+    vec3 v = vGW - cameraPosition;
+    vec2 hit = q + v.xz * (7.0 / max(-v.y, 0.4)) + rip * 0.35;
+    float rd = lampDist(hit);
+    float caust = pow(gn(q * 1.3 + rip * 0.25 + uTime * 0.12), 3.0);
+    totalEmissiveRadiance += vec3(0.5, 0.95, 0.75) * (exp(-rd * rd * 3.0) * 0.38 + caust * 0.1);
+    diffuseColor.rgb *= 0.9 + 0.1 * rip.x * rip.y;
+  }`,
+        );
+    };
+    mat.customProgramCacheKey = () => 'vaultwater';
+  }
+
+  /** Rows of grow-lamp strips under every ceiling slab (mat 'vault_roof'): three merged meshes for the whole level. */
+  private buildGrowLamps(level: LevelDef): void {
+    const strips: THREE.BufferGeometry[] = [], housings: THREE.BufferGeometry[] = [], halos: THREE.BufferGeometry[] = [];
+    for (const b of level.boxes) {
+      if (b.mat !== 'vault_roof' || b.pitch || b.size.y > 2 || Math.min(b.size.x, b.size.z) < 4) continue;
+      const y = b.pos.y - b.size.y / 2;
+      const c = Math.cos(b.yaw ?? 0), sn = Math.sin(b.yaw ?? 0);
+      const r = Math.hypot(b.size.x, b.size.z) / 2;
+      for (let i = Math.floor((b.pos.x - r) / LAMP_PITCH); i <= (b.pos.x + r) / LAMP_PITCH; i++) {
+        for (let k = Math.floor((b.pos.z - r) / LAMP_PITCH); k <= (b.pos.z + r) / LAMP_PITCH; k++) {
+          const x = (i + 0.5) * LAMP_PITCH, z = (k + 0.5) * LAMP_PITCH;
+          const dx = x - b.pos.x, dz = z - b.pos.z;
+          if (Math.abs(dx * c - dz * sn) > b.size.x / 2 - 1.8 || Math.abs(dx * sn + dz * c) > b.size.z / 2 - 0.5) continue;
+          strips.push(new THREE.BoxGeometry(3.2, 0.08, 0.32).translate(x, y - 0.2, z));
+          housings.push(new THREE.BoxGeometry(3.45, 0.14, 0.55).translate(x, y - 0.09, z));
+          halos.push(new THREE.PlaneGeometry(5.4, 2.4).rotateX(Math.PI / 2).translate(x, y - 0.27, z));
+          // the pooled-light candidate hangs low enough to reach the floor in the tall halls
+          this.growLamps.push(new THREE.Vector3(x, Math.min(y - 1.6, 5), z));
+        }
+      }
+    }
+    // suspension cables from each hanging lamp-array prop up to the ceiling above it
+    for (const p of level.props) {
+      if (p.asset !== 'meshy.props.lamp_array') continue;
+      let top = Infinity;
+      for (const b of level.boxes) {
+        const under = b.pos.y - b.size.y / 2;
+        if (b.mat === 'vault_roof' && under > p.pos.y && Math.abs(p.pos.x - b.pos.x) <= b.size.x / 2 && Math.abs(p.pos.z - b.pos.z) <= b.size.z / 2) top = Math.min(top, under);
+      }
+      const from = p.pos.y + (p.height ?? 1.5) * 0.92;
+      if (top === Infinity || top <= from) continue;
+      const c = Math.cos(p.yaw ?? 0), sn = Math.sin(p.yaw ?? 0);
+      for (const side of [-0.5, 0.5]) housings.push(new THREE.BoxGeometry(0.035, top - from, 0.035).translate(p.pos.x + c * side, (top + from) / 2, p.pos.z - sn * side));
+    }
+    if (!strips.length) return;
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe4ffe0).multiplyScalar(2.2) });
+    const body = new THREE.MeshStandardMaterial({ color: 0x1d2a24, roughness: 0.6, metalness: 0.6 });
+    const halo = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0x9dffc0, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.disposables.push(glow, body, halo);
+    for (const [geos, mat] of [[strips, glow], [housings, body], [halos, halo]] as const) {
+      const merged = mergeGeometries(geos, false);
+      for (const g of geos) g.dispose();
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.name = 'level:growlamps';
+      if (mat === halo) mesh.renderOrder = 3;
+      this.group.add(mesh);
+    }
+  }
+
   /** A level-placed prop whose asset matches `re` within `r` metres of `at`, if any. */
   private placedNear(level: LevelDef, re: RegExp, at: { x: number; y: number; z: number }, r: number): PropDef | null {
     for (const p of [...level.props, ...level.landmarks]) {
@@ -231,6 +390,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     this.buildBoxes(level);
     this.buildProps(level);
     this.matchBlastGates();
+    this.buildGrowLamps(level);
     this.buildSigns(level);
     this.buildVents(level);
     this.buildCaches(level);
@@ -271,8 +431,9 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       if (!merged) continue;
       merged.computeBoundingSphere();
       const mesh = new THREE.Mesh(merged, this.material(m as Exclude<SurfaceMat, 'invisible'>));
-      mesh.castShadow = true;
+      mesh.castShadow = m !== 'water';
       mesh.receiveShadow = true;
+      if (m === 'water') mesh.renderOrder = 1;
       mesh.name = `level:${m}`;
       this.group.add(mesh);
     }
@@ -395,6 +556,15 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       sp.position.set(pos.x, pos.y + h * 0.92, pos.z);
       this.group.add(sp);
       this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y + h, pos.z), color: 0xffa020, intensity: 1.0, strobe: true, sprite: sp });
+    } else if (kind === 'lamp_array' || kind === 'grow_rack' || kind === 'infested_planter' || kind === 'irrigation_tank') {
+      // Vaults kit: a soft glow (and, for the hanging lamp arrays, a pooled-light candidate)
+      const lampy = kind === 'lamp_array';
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: lampy ? 0xd8ffe0 : kind === 'irrigation_tank' ? 0x50c8b0 : 0x6dff7a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: lampy ? 0.35 : 0.18 }));
+      sp.scale.setScalar(Math.max(1.4, h * (lampy ? 2.2 : 1.3)));
+      sp.position.set(pos.x, pos.y + h * (lampy ? 0.25 : 0.6), pos.z);
+      this.group.add(sp);
+      this.disposables.push(sp.material);
+      if (lampy) this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y, pos.z), color: 0xd8ffe0, intensity: 1.6, strobe: false, sprite: sp });
     } else if (kind === 'smelter_furnace' || kind === 'slag_heap' || kind === 'vent_grate' || kind === 'lumen_growth' || kind === 'transformer') {
       const col = kind === 'lumen_growth' || kind === 'transformer' ? 0x60ff90 : 0xff7020;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: kind === 'smelter_furnace' ? 0.6 : 0.35, fog: false }));
@@ -428,6 +598,10 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       group.position.set(h.pos.x, h.pos.y, h.pos.z);
       if (h.kind === 'ember_pit') {
         this.buildEmberPit(h, group);
+        continue;
+      }
+      if (h.kind === 'spore_vent') {
+        this.buildSporeVent(h, group);
         continue;
       }
       if (!this.placedNear(level, /vent/, h.pos, 2.5)) {
@@ -510,6 +684,75 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     }
     if (phase === 'active') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.0, v.pos.z).clone(), 0xff6a20, 1.3, camPos);
     else if (phase === 'warn') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.4 + 0.3 * f, camPos);
+  }
+
+  /** Spore vent: a cluster of Lumen pods on a stained patch, with a ring marking the cloud radius. */
+  private buildSporeVent(h: HazardDef, group: THREE.Group): void {
+    const parts: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + h.pos.x;
+      const d = i === 0 ? 0 : 0.55 + 0.15 * (i % 3);
+      const r = i === 0 ? 0.48 : 0.22 + 0.06 * (i % 2);
+      const g = new THREE.IcosahedronGeometry(r, 3);
+      const pa = g.getAttribute('position');
+      const col = new Float32Array(pa.count * 3);
+      for (let k = 0; k < pa.count; k++) {
+        const x = pa.getX(k) / r, y = pa.getY(k) / r, z = pa.getZ(k) / r;
+        // knobbly, ribbed skin: dark husk with brighter seams (same value for coincident vertices)
+        const bump = Math.sin(Math.atan2(z, x) * 5 + i) * 0.09 + Math.sin(x * 9 + i) * Math.sin(y * 8) * Math.sin(z * 9) * 0.14;
+        const open = y > 0.75 ? 1 - (y - 0.75) * 1.4 : 1;
+        pa.setXYZ(k, x * r * (1 + bump), y * r * (1 + bump) * open, z * r * (1 + bump));
+        const v = THREE.MathUtils.clamp(0.45 + bump * 4 + (y > 0.6 ? (y - 0.6) * 1.6 : 0), 0.12, 1.2);
+        col.set([v, v, v], k * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      parts.push(g.scale(1, 1.3, 1).translate(Math.cos(a) * d, r * 0.8, Math.sin(a) * d));
+    }
+    const podGeo = mergeGeometries(parts, false)!;
+    for (const g of parts) g.dispose();
+    const podMat = new THREE.MeshStandardMaterial({ color: 0x4a6234, roughness: 0.4, emissive: 0x3fd822, emissiveIntensity: 0.12, vertexColors: true });
+    // glow follows the vertex shading so the seams light up, not the whole silhouette
+    podMat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb * vColor.rgb;');
+    };
+    podMat.customProgramCacheKey = () => 'sporepod';
+    const pod = new THREE.Mesh(podGeo, podMat);
+    const discMat = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0x6dff4a, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(h.radius * 1.2, 32).rotateX(-Math.PI / 2), discMat);
+    disc.position.y = 0.04;
+    disc.renderOrder = 2;
+    const ringMat = discMat.clone();
+    ringMat.map = null;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(h.radius - 0.14, h.radius, 48).rotateX(-Math.PI / 2), ringMat);
+    ring.position.y = 0.06;
+    ring.renderOrder = 2;
+    group.add(pod, disc, ring);
+    this.disposables.push(podMat, discMat, ringMat);
+    this.group.add(group);
+    this.vents.push({ id: h.id, kind: 'spore_vent', group, disc, discMat, flame: pod, flameMat: podMat as unknown as THREE.ShaderMaterial, pod, ring: ringMat, emberAcc: 0, pos: new THREE.Vector3(h.pos.x, h.pos.y + 0.6, h.pos.z), radius: h.radius, inten: 0 });
+  }
+
+  private updateSporeVent(v: VentObj, phase: 'idle' | 'warn' | 'active', dt: number, time: number, camPos: THREE.Vector3): void {
+    const f = 0.5 + 0.5 * Math.sin(time * 13);
+    // cloud lingers after the burst: inten decays slowly
+    v.inten += ((phase === 'active' ? 1 : 0) - v.inten) * Math.min(1, dt * (phase === 'active' ? 8 : 1.6));
+    const swell = phase === 'warn' ? 1.18 + 0.14 * f : phase === 'active' ? 0.75 : 1 + 0.03 * Math.sin(time * 1.6 + v.pos.x);
+    v.pod!.scale.setScalar(v.pod!.scale.x + (swell - v.pod!.scale.x) * Math.min(1, dt * 9));
+    (v.pod!.material as THREE.MeshStandardMaterial).emissiveIntensity = phase === 'warn' ? 0.5 + 1.3 * f : phase === 'active' ? 1.1 : 0.14;
+    v.discMat.opacity = phase === 'warn' ? 0.3 + 0.3 * f : 0.2 + 0.4 * v.inten;
+    v.ring!.opacity = phase === 'warn' ? 0.35 + 0.55 * f : 0.08 + 0.6 * v.inten;
+    const near = camPos.distanceToSquared(v.pos) < 45 * 45;
+    v.emberAcc = (v.emberAcc ?? 0) + (phase === 'active' ? 30 : phase === 'warn' ? 14 : 2.5) * dt;
+    while (v.emberAcc >= 1) {
+      v.emberAcc -= 1;
+      if (!near) continue;
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * v.radius * 0.9;
+      const x = v.pos.x + Math.cos(a) * r, z = v.pos.z + Math.sin(a) * r;
+      this.fx.sparks.emit(x, v.pos.y - 0.4 + Math.random() * (phase === 'active' ? 1.8 : 0.5), z, (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * (phase === 'warn' ? 1.6 : 0.6), (Math.random() - 0.5) * 0.6, 1 + Math.random(), 0.35, 1, 0.2, 0.9, 0.07, 0.03);
+      if (phase === 'active') this.fx.smoke.emit(x, v.pos.y - 0.2 + Math.random(), z, Math.cos(a) * 0.3, 0.15 + Math.random() * 0.3, Math.sin(a) * 0.3, 1.8 + Math.random() * 0.8, 0.3, 0.62, 0.16, 0.75, 1.5, 3.2);
+    }
+    if (phase !== 'idle') this.fx.requestLight(v.pos, 0x6dff4a, phase === 'active' ? 1.2 : 0.4 + 0.4 * f, camPos);
   }
 
   private updateGateLamps(g: GateObj, isOpen: boolean, frame: RenderFrame, time: number, camPos: THREE.Vector3): void {
@@ -668,9 +911,10 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
 
   // ------------------------------------------------------------ update
   update(frame: RenderFrame, dt: number, camPos: THREE.Vector3): void {
-    void dt;
     const time = frame.time;
     for (const m of this.shaderMats) m.uniforms.uTime.value = time;
+    this.uTime.value = time;
+    for (const p of this.growLamps) if (camPos.distanceToSquared(p) < 24 * 24) this.fx.requestLight(p, 0xd4ffdc, 1.7, camPos, 160);
 
     for (const g of this.gates) {
       let open: boolean | undefined;
@@ -695,6 +939,10 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         continue;
       }
       const phase = h?.phase ?? 'idle';
+      if (v.kind === 'spore_vent') {
+        this.updateSporeVent(v, phase, dt, time, camPos);
+        continue;
+      }
       let targetInt = 0;
       let disc = 0.08;
       if (phase === 'warn') {

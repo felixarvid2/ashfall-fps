@@ -329,8 +329,9 @@ export class Fx {
   }
 
   /** Lets level code (vents) request a pooled light for this frame. */
-  requestLight(p: THREE.Vector3, color: number, intensity: number, camPos: THREE.Vector3): void {
-    this.lightCands.push({ p, c: color, i: intensity, d: camPos.distanceToSquared(p) });
+  requestLight(p: THREE.Vector3, color: number, intensity: number, camPos: THREE.Vector3, bias = 0): void {
+    // bias (m²) lets steady fill lamps yield to transient combat lights
+    this.lightCands.push({ p, c: color, i: intensity, d: camPos.distanceToSquared(p) + bias });
   }
 
   // --------------------------------------------------------- fireballs
