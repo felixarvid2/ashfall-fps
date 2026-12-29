@@ -77,7 +77,7 @@ export class Hud {
   private slots = el('div', 'hud-blk hud-slots', undefined, this.root);
   private slotsKey = '';
 
-  private bannerEl = el('div', 'hud-blk hud-banner', undefined, this.root);
+  private bannerEl = el('div', 'hud-blk hud-banner');
   private bannerTimer = 0;
   private subEl = el('div', 'hud-blk hud-sub', undefined, this.root);
   private subSpeaker = el('b');
@@ -199,6 +199,7 @@ export class Hud {
     const rb = el('div', 'hud-bar', undefined, this.relayBox);
     this.setRelayW = styleSetter(el('i', undefined, undefined, rb), 'transform');
     this.hideRelay = hiddenSetter(this.relayBox);
+    top.appendChild(this.bannerEl);
     const salv = el('div', 'hud-blk hud-salv', undefined, this.root);
     el('small', undefined, 'Salvage', salv);
     this.setSalv = textSetter(el('span', undefined, undefined, salv));
@@ -324,7 +325,8 @@ export class Hud {
         const k = s.id === 'service_emitter' ? 'Q' : String(++n);
         const d = el('div', `hud-slot${s.active ? ' active' : ''}${s.locked ? ' locked' : ''}`, undefined, this.slots);
         el('span', 'k', k, d);
-        el('span', undefined, s.locked ? `${s.name} (surrendered)` : s.name, d);
+        const name = el('span', undefined, s.name, d);
+        if (s.locked) el('span', 'sur', ' (surrendered)', name);
       }
     }
   }

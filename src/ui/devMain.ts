@@ -116,6 +116,19 @@ switch (screen) {
     ui.updateDebug({ frameMs: 6.9, p50: 6.2, p95: 8.1, p99: 11.4, liveEnemies: 24, queuedEnemies: 12, projectiles: 3, seed: 'ASH-4471', wave: '2/4', weapon: 'arc_scattergun', cards: ['hot_cycle', 'ion_primer'], drawCalls: 148, triangles: 212000 });
     if (new URLSearchParams(location.search).get('obj')) ui.banner(hud.objective, 'objective');
     else ui.banner('WAVE 2', 'wave');
+    // ?boss=1: the crowded case (boss bar + phase banner, locked slot, gauge) for overlap checks.
+    if (new URLSearchParams(location.search).get('boss')) {
+      ui.updateHud({
+        ...hud, relayProgress: null, bossHealth: { name: 'Pyre Colossus', frac: 0.55 },
+        gauge: { label: 'HEAT  ·  [R] VENT', value: 0.7, tone: 'heat' }, interactPrompt: null,
+        slots: [
+          { id: 'coil_carbine', name: 'Coil Carbine', locked: true, active: false },
+          { id: 'induction_array', name: 'Induction Array', locked: false, active: true },
+          { id: 'service_emitter', name: 'Service Emitter', locked: false, active: false },
+        ],
+      });
+      ui.banner('PYRE COLOSSUS CALLS REINFORCEMENTS', 'warn');
+    }
     ui.subtitle('DISPATCH', new URLSearchParams(location.search).get('obj') === 'slag' ? 'Swarm closing from the north gate. Keep moving through the slag.' : 'Relay crew, hold the yard until the uplink completes.', 30);
     break;
 }
