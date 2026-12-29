@@ -81,6 +81,8 @@ export interface LoaderProfile extends BaseProfile {
   call: { windup: number; recover: number; thresholds: number[]; adds: number[] };
   /** Damage multiplier while the joint is exposed. */
   jointMul: number;
+  /** Damage multiplier while the joint is covered. */
+  shellMul?: number;
 }
 
 export const WALKER: WalkerProfile = {
@@ -152,7 +154,7 @@ export const DRONE: DroneProfile = {
 export const LOADER: LoaderProfile = {
   kind: 'loader',
   name: 'Cargo Loader',
-  hp: 2200,
+  hp: 4600,
   radius: 1.5,
   height: 3.2,
   heavy: true,
@@ -162,10 +164,11 @@ export const LOADER: LoaderProfile = {
   spawnTime: 1.2,
   walkSpeed: 2.3,
   attackDelay: 0.8,
-  sweep: { range: 8, windup: 1.0, duration: 0.55, arcDeg: 110, hitHalfArcDeg: 16, damage: 30, recover: 2.4 },
-  slam: { range: 12, windup: 1.3, duration: 0.3, radius: 5, damage: 38, recover: 2.8, leadDist: 4.5 },
-  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [6, 8] },
+  sweep: { range: 8, windup: 1.0, duration: 0.55, arcDeg: 110, hitHalfArcDeg: 16, damage: 22, recover: 2.4 },
+  slam: { range: 12, windup: 1.3, duration: 0.3, radius: 5, damage: 28, recover: 2.8, leadDist: 4.5 },
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [7, 8] },
   jointMul: 2,
+  shellMul: 0.6,
 };
 
 export interface BloaterProfile extends BaseProfile {
@@ -447,7 +450,7 @@ export const ROOT_HOUND: RootHoundProfile = {
 export const MATRIARCH: MatriarchProfile = {
   kind: 'matriarch',
   name: 'Vault Matriarch',
-  hp: 1500,
+  hp: 4200,
   radius: 1.5,
   height: 4.2,
   heavy: true,
@@ -458,15 +461,16 @@ export const MATRIARCH: MatriarchProfile = {
   walkSpeed: 1.5,
   attackDelay: 0.9,
   coreMul: 2,
-  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [4, 5] },
-  sweep: { range: 18, halfWidth: 1.7, windup: 1.3, duration: 0.45, damage: 28, recover: 2.6 },
-  eruption: { range: 30, windup: 1.5, count: 7, radius: 2, spread: [2.8, 6.5], damage: 24, recover: 2.8, duration: 0.4 },
+  shellMul: 0.6,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [6, 6] },
+  sweep: { range: 18, halfWidth: 1.7, windup: 1.3, duration: 0.45, damage: 22, recover: 2.6 },
+  eruption: { range: 30, windup: 1.5, count: 7, radius: 2, spread: [2.8, 6.5], damage: 19, recover: 2.8, duration: 0.4 },
 };
 
 export const COLOSSUS: ColossusProfile = {
   kind: 'colossus',
   name: 'Pyre Colossus',
-  hp: 2400,
+  hp: 4600,
   radius: 1.5,
   height: 4.2,
   heavy: true,
@@ -477,9 +481,10 @@ export const COLOSSUS: ColossusProfile = {
   walkSpeed: 2.1,
   attackDelay: 0.9,
   coreMul: 2,
-  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [6, 8] },
-  wave: { range: 13, halfArcDeg: 30, windup: 1.2, duration: 0.6, damage: 24, recover: 2.4, patches: 3, patch: { radius: 1.9, duration: 4, arm: 0.5, dps: 12 } },
-  shock: { windup: 1.35, duration: 0.3, speed: 11, maxRadius: 20, damage: 30, recover: 2.8, impactRadius: 4, clearHeight: 0.4 },
+  shellMul: 0.6,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [7, 8] },
+  wave: { range: 13, halfArcDeg: 30, windup: 1.2, duration: 0.6, damage: 18, recover: 2.4, patches: 3, patch: { radius: 1.9, duration: 4, arm: 0.5, dps: 12 } },
+  shock: { windup: 1.35, duration: 0.3, speed: 11, maxRadius: 20, damage: 23, recover: 2.8, impactRadius: 4, clearHeight: 0.4 },
 };
 
 /**

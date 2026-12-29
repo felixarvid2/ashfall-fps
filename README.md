@@ -160,7 +160,7 @@ All four milestones are implemented: movement, weapons and import, horde encount
 
 Every branch ends on its own mini-boss. The Slag Fields have the shielded Slag Brute and the Crucible Sow, which pours burning pools. The Cinder Flats have the long-range Ash Lancer and the Dune Bombard, which walks a mortar barrage after you (2026-12-29).
 
-Each branch also has one elite in its later waves: the Slag Foreman (everything inside his furnace ring takes less damage), the Ash Broodback (bursts into crawlers when killed) and the Graft Tender (regrows health once left alone). The Cargo Loader and the base Scorched Walker are rigged Meshy models now. The Crucible Sow and Dune Bombard are plated outside their core window and last about a minute in headless bot runs with the starting loadout (Vault Matriarch, Pyre Colossus and Cargo Loader: about 20 to 40 s, unchanged).
+Each branch also has one elite in its later waves: the Slag Foreman (everything inside his furnace ring takes less damage), the Ash Broodback (bursts into crawlers when killed) and the Graft Tender (regrows health once left alone). The Cargo Loader and the base Scorched Walker are rigged Meshy models now. All five bosses are plated outside their weak-point window and last about a minute (roughly 55 to 90 s) in headless bot runs with the starting loadout.
 
 The following was run and checked on 2026-11-30:
 
@@ -180,9 +180,9 @@ The following was run and checked on 2026-11-30:
 
   | Branch | Result | At the reward-2 cache | Peak live |
   |---|---|---|---|
-  | Slag Fields | Extracts, 9.7 min | 7.0 min, 100 hp | 60 |
-  | Cinder Flats | Extracts, 12.7 min | 10.2 min, 70 hp | 48 |
-  | Vaults | Extracts, 9.8 min | 7.2 min, 100 hp | 44 |
+  | Slag Fields | Extracts, 10.1 min | 7.0 min, 100 hp | 60 |
+  | Cinder Flats | Extracts, 13.1 min | 10.2 min, 70 hp | 48 |
+  | Vaults | Extracts, 10.3 min | 7.5 min, 100 hp | 44 |
 
   The Cinder Flats peak is kept below the Slag swarm's live cap of 76 on purpose. The unassisted Arc Pact bot still dies on the Slag Fields and Cinder Flats branches. Rewards 2 and 3 offer the same cards on the Slag and Cinder branches for the same seed and picks; a test asserts this.
 - **Full runs in the browser, all branches (2026-12-29).** `?bot=none&turbo=120` on the dev server: Slag (9:45), Cinder (12:42) and Vaults (9:46) with `boss=colossus`, and Slag with `boss=loader` (9:45), all reached EXTRACTED with zero console errors.

@@ -232,10 +232,15 @@ export class Bot {
       ax += d > 0.05 ? (dx / d) * k : k;
       az += d > 0.05 ? (dz / d) * k : 0;
     }
-    const l = Math.hypot(ax, az);
-    if (l < 1e-3) return;
     const sin = Math.sin(out.yaw);
     const cos = Math.cos(out.yaw);
+    // Stay on the relay ramp: past the approach slab (z -166) there is no ground beside it.
+    if (p.z < -165 && p.z > -173 && Math.abs(p.x) > 4.6 && Math.abs(p.x) < 9) {
+      ax -= Math.sign(p.x);
+      az += -(out.moveX ?? 0) * sin - (out.moveZ ?? 0) * cos;
+    }
+    const l = Math.hypot(ax, az);
+    if (l < 1e-3) return;
     out.moveX = (ax * cos - az * sin) / l;
     out.moveZ = -(ax * sin + az * cos) / l;
   }

@@ -145,10 +145,10 @@ describe.each(['matriarch', 'colossus'] as const)('%s', (kind) => {
     const calls: number[] = [];
     const drain = () => calls.push(...mgr.consumeCallRequests().map((c) => c.phase));
     closed();
-    mgr.applyDamage(id, P.hp * 0.4, { x: 0, y: 2, z: 55 }, 'hazard');
+    mgr.applyDamage(id, (P.hp * 0.4) / P.shellMul!, { x: 0, y: 2, z: 55 }, 'hazard');
     run(12, drain);
     closed();
-    mgr.applyDamage(id, P.hp * 0.3, { x: 0, y: 2, z: 55 }, 'hazard');
+    mgr.applyDamage(id, (P.hp * 0.3) / P.shellMul!, { x: 0, y: 2, z: 55 }, 'hazard');
     run(12, drain);
     drain();
     expect(calls).toEqual([0, 1]);

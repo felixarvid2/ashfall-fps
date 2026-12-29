@@ -441,7 +441,7 @@ export class EnemyManager {
         e.armorBroken = true;
         armorBreak = true;
       }
-    } else if ('shellMul' in prof) dmg *= prof.shellMul ?? 1;
+    } else if ('shellMul' in prof && !e.exposed) dmg *= prof.shellMul ?? 1;
     if (e.kind === 'slagborn' && !e.armorBroken) {
       e.absorbed += amount;
       dmg *= SLAGBORN.armorMul;

@@ -211,11 +211,11 @@ describe('EnemyManager behaviors', () => {
     player.pos = { x: 0, y: 0, z: 20 };
     const id = mgr.spawn('loader', { x: 0, y: 0, z: 70 });
     run(1.5);
-    mgr.applyDamage(id, LOADER.hp * 0.36, { x: 0, y: 1, z: 70 }, 'direct');
+    mgr.applyDamage(id, (LOADER.hp * 0.36) / LOADER.shellMul!, { x: 0, y: 1, z: 70 }, 'direct');
     run(3);
     const calls1 = mgr.consumeCallRequests();
     expect(calls1.map((c) => c.phase)).toEqual([0]);
-    mgr.applyDamage(id, LOADER.hp * 0.35, { x: 0, y: 1, z: 70 }, 'direct');
+    mgr.applyDamage(id, (LOADER.hp * 0.35) / LOADER.shellMul!, { x: 0, y: 1, z: 70 }, 'direct');
     run(6);
     expect(mgr.consumeCallRequests().map((c) => c.phase)).toEqual([1]);
     expect(events.filter((e) => e.type === 'boss_phase').map((e) => (e.type === 'boss_phase' ? e.phase : 0))).toEqual([1, 2, 3]);

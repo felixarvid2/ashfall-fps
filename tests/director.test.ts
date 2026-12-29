@@ -169,10 +169,10 @@ describe('Director', () => {
     const lid = loaderEv!.type === 'enemy_spawn' ? loaderEv!.id : -1;
     const walkersBefore = () => events.filter((e) => e.type === 'enemy_spawn' && e.kind === 'walker').length;
     expect(walkersBefore()).toBe(0);
-    mgr.applyDamage(lid, LOADER.hp * 0.36, { x: 0, y: 4, z: -200 }, 'direct');
+    mgr.applyDamage(lid, (LOADER.hp * 0.36) / LOADER.shellMul!, { x: 0, y: 4, z: -200 }, 'direct');
     step(60 * 12);
     expect(walkersBefore()).toBe(LOADER.call.adds[0]);
-    mgr.applyDamage(lid, LOADER.hp * 0.35, { x: 0, y: 4, z: -200 }, 'direct');
+    mgr.applyDamage(lid, (LOADER.hp * 0.35) / LOADER.shellMul!, { x: 0, y: 4, z: -200 }, 'direct');
     step(60 * 14);
     expect(walkersBefore()).toBe(LOADER.call.adds[0]! + LOADER.call.adds[1]!);
     // kill the loader but leave adds: no clear

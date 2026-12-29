@@ -368,12 +368,25 @@ const APPROACH: EncounterTemplate = {
   ],
 };
 
+/** The plated relay boss is a long fight on an open deck (y = 3): cells, shells and two med packs. */
+const RELAY_SUPPLY: NonNullable<WaveTemplate['resupply']> = [
+  { kind: 'ammo_coil', pos: { x: -12, y: 3, z: -188 }, amount: 90 },
+  { kind: 'ammo_coil', pos: { x: 12, y: 3, z: -188 }, amount: 90 },
+  { kind: 'ammo_coil', pos: { x: -12, y: 3, z: -216 }, amount: 90 },
+  { kind: 'ammo_coil', pos: { x: 12, y: 3, z: -216 }, amount: 90 },
+  { kind: 'ammo_arc', pos: { x: 0, y: 3, z: -190 }, amount: 14 },
+  { kind: 'health', pos: { x: -11, y: 3, z: -182 }, amount: 50 },
+  { kind: 'health', pos: { x: 11, y: 3, z: -182 }, amount: 50 },
+  { kind: 'health', pos: { x: -14, y: 3, z: -214 }, amount: 50 },
+  { kind: 'health', pos: { x: 14, y: 3, z: -214 }, amount: 50 },
+];
+
 const RELAY: EncounterTemplate = {
   arena: 'relay',
   salvage: 100,
   waves: [
     wave('CARGO LOADER', [{ kind: 'loader', count: 1, lanes: ['relay_loader'], burst: 1, gap: 1 }], {
-      liveCap: 20, budget: ENEMIES.loader.cost, advanceAt: 0, cooldown: 0, warn: 3.5, maxTime: 9999,
+      liveCap: 20, budget: ENEMIES.loader.cost, advanceAt: 0, cooldown: 0, warn: 3.5, maxTime: 9999, resupply: RELAY_SUPPLY,
     }),
   ],
   calls: [
@@ -391,7 +404,7 @@ const RELAY_COLOSSUS: EncounterTemplate = {
   salvage: 100,
   waves: [
     wave('PYRE COLOSSUS', [{ kind: 'colossus', count: 1, lanes: ['relay_loader'], burst: 1, gap: 1 }], {
-      liveCap: 20, budget: ENEMIES.colossus.cost, advanceAt: 0, cooldown: 0, warn: 3.5, maxTime: 9999,
+      liveCap: 20, budget: ENEMIES.colossus.cost, advanceAt: 0, cooldown: 0, warn: 3.5, maxTime: 9999, resupply: RELAY_SUPPLY,
     }),
   ],
   calls: [
@@ -503,6 +516,10 @@ const VAULTS: EncounterTemplate = {
       resupply: [
         { kind: 'ammo_coil', pos: { x: 108, y: 0, z: -52 }, amount: 90 },
         { kind: 'ammo_coil', pos: { x: 144, y: 0, z: -52 }, amount: 90 },
+        { kind: 'ammo_coil', pos: { x: 118, y: 0, z: -78 }, amount: 140 },
+        { kind: 'ammo_coil', pos: { x: 101, y: 0, z: -120 }, amount: 140 },
+        { kind: 'health', pos: { x: 112, y: 0, z: -92 }, amount: 50 },
+        { kind: 'ammo_coil', pos: { x: 134, y: 0, z: -78 }, amount: 140 },
         { kind: 'ammo_arc', pos: { x: 126, y: 0, z: -48 }, amount: 14 },
         { kind: 'health', pos: { x: 110, y: 0, z: 0 }, amount: 50 },
         { kind: 'health', pos: { x: 142, y: 0, z: 0 }, amount: 50 },

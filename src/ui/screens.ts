@@ -13,17 +13,17 @@ const CODEX: { img: string; name: string; note: string }[] = [
   {
     img: 'ui/enemy_codex_loader.webp',
     name: 'Cargo Loader',
-    note: 'Ore hauler grown through with Lumen. Watch the claw; hit the glowing joint after it swings.',
+    note: 'Ore hauler grown through with Lumen. Plated until it swings; then hit the glowing joint.',
   },
   {
     img: 'ui/codex_pyre_colossus.webp',
     name: 'Pyre Colossus',
-    note: 'A Smelter giant that would not burn out. Jump its ground ring; shoot the furnace core while it recovers.',
+    note: 'A Smelter giant that would not burn out. Jump its ground ring; the plating holds until the furnace core opens.',
   },
   {
     img: 'ui/codex_vault_matriarch.webp',
     name: 'Vault Matriarch',
-    note: 'The Vaults grew a mother. Step off the vine lane and root circles, then shoot the open core.',
+    note: 'The Vaults grew a mother. Step off the vine lane and root circles, then shoot the open core; the rest is bark.',
   },
   {
     img: 'ui/codex_slag_brute.webp',
