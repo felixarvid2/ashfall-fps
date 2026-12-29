@@ -37,7 +37,7 @@
 .sw-mono { font-family: var(--mono); letter-spacing: 0; }
 
 /* ---------- screens ---------- */
-.sw-screen { position: absolute; inset: 0; pointer-events: auto; display: flex; align-items: center; justify-content: center; }
+.sw-screen { position: absolute; inset: 0; pointer-events: auto; display: flex; align-items: safe center; justify-content: center; overflow-y: auto; }
 .sw-screen.sw-dim { background: radial-gradient(ellipse at 50% 40%, rgba(40,20,10,0.55), rgba(6,4,3,0.93) 70%); }
 .sw-screen.sw-solid {
   background:
@@ -309,6 +309,12 @@
 .sw-codex .sw-codex-item span { display: none; }
 @media (max-width: 1000px) { .sw-codex .sw-codex-item b { font-size: 12px; letter-spacing: 0; } .sw-codex-item { padding: 4px; } }
 @media (max-height: 600px) { .sw-codex { display: none; } }
+/* Thirteen entries: two rows of seven on wide screens so the menu fits 1280x720 without clipping the title. */
+.sw-codex { max-width: 860px; }
+.sw-codex-row { grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.sw-codex .sw-codex-item img { height: clamp(36px, 6.5vh, 72px) !important; }
+.sw-codex .sw-codex-item b { font-size: 12px; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1000px) { .sw-codex-row { grid-template-columns: repeat(5, 1fr); } }
 
 /* ---------- draft card art ---------- */
 .sw-card .art { position: relative; flex: none; height: clamp(90px, 16vh, 170px); overflow: hidden; background: #140f0c; }
