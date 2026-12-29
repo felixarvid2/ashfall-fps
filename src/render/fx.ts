@@ -358,8 +358,8 @@ export class Fx {
     }
     if (ev.weapon === 'tow_harpoon') {
       const e = v3(ev.hits[0]!);
-      this.beams.spawn('line', muzzle, e, { width: 0.03, color: 0xd8c8a8, life: 0.3, alpha: 0.9 });
-      this.beams.spawn('line', muzzle, e, { width: 0.09, color: 0xffa050, life: 0.12, alpha: 0.45 });
+      this.beams.spawn('line', muzzle, e, { width: 0.016, color: 0xb09870, life: 0.3, alpha: 0.75 });
+      this.beams.spawn('line', muzzle, e, { width: 0.05, color: 0xffa050, life: 0.1, alpha: 0.35 });
       for (let i = 0; i < 4; i++) this.smoke.emit(muzzle.x, muzzle.y, muzzle.z, dir.x * rnd(1, 2) + rnd(-0.4, 0.4), rnd(0, 0.5), dir.z * rnd(1, 2) + rnd(-0.4, 0.4), 0.45, 0.6, 0.58, 0.55, 0.35, 0.06, 0.35);
       this.addLightFlash(muzzle, 0xffd8a0, 0.08, 1.2);
       return;
@@ -631,7 +631,7 @@ export class Fx {
     this.cable.clear();
     if (!to) return;
     const from = this.muzzle('tow_harpoon').clone();
-    this.cable.spawn('line', from, v3(to), { width: 0.028, color: 0xd8c8a8, life: 1 });
+    this.cable.spawn('line', from, v3(to), { width: 0.014, color: 0x9a8260, life: 1, alpha: 0.7 });
     this.cable.update(0, cam.position);
   }
 
