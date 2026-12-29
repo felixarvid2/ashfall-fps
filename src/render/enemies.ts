@@ -362,7 +362,8 @@ export class EnemiesView {
     e.shield = shield;
     e.group.add(shield);
     const vent = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: 0xffa030, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
-    vent.position.set(0, 2.05, 0.7);
+    vent.position.set(0, 1.55, 0.62);
+    vent.scale.setScalar(0.75);
     vent.renderOrder = 8;
     e.vent = vent;
     e.group.add(vent);
