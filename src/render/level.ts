@@ -124,6 +124,8 @@ interface GateObj {
   pos: { x: number; y: number; z: number };
   /** Meshy blast gate model sitting on this gate (replaces the plain slab visually). */
   prop?: THREE.Object3D;
+  /** The prop is narrower than the slab (vault door): keep a thinned slab behind it so no gap shows. */
+  backed?: boolean;
   keys: string[];
   opensAfter: boolean;
   /** Box id (or gate<index>) as published in frame.gatesOpen. */
@@ -154,7 +156,7 @@ export class LevelView {
   private landmarkMats = new Map<THREE.Material, THREE.Material>();
   groundMats: THREE.Material[] = [];
   private dropBeacon: THREE.Sprite | null = null;
-  private blastGates: { obj: THREE.Object3D; pos: { x: number; y: number; z: number } }[] = [];
+  private blastGates: { obj: THREE.Object3D; pos: { x: number; y: number; z: number }; backed?: boolean }[] = [];
   private lamps: { pos: THREE.Vector3; color: number; intensity: number; strobe: boolean; sprite: THREE.Sprite }[] = [];
 
   private growLamps: THREE.Vector3[] = [];
@@ -474,7 +476,8 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         }
       });
       this.group.add(obj);
-      if (/blast_gate/.test(p.asset)) this.blastGates.push({ obj, pos: p.pos });
+      // door models standing on a gate slab follow that gate (hidden while it is open)
+      if (/blast_gate|vault_door/.test(p.asset)) this.blastGates.push({ obj, pos: p.pos, backed: /vault_door/.test(p.asset) });
       this.addPropHints(p.asset, p.pos, p.height ?? 2);
     }
     for (const p of level.landmarks) {
@@ -537,7 +540,17 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
           best = g;
         }
       }
-      if (best) best.prop = b.obj;
+      if (best) {
+        best.prop = b.obj;
+        if (b.backed) {
+          best.backed = true;
+          const g = best.mesh.geometry;
+          g.computeBoundingBox();
+          const c = g.boundingBox!.getCenter(new THREE.Vector3());
+          const size = g.boundingBox!.getSize(new THREE.Vector3());
+          g.translate(-c.x, -c.y, -c.z).scale(size.x < size.z ? 0.2 : 1, 1, size.x < size.z ? 1 : 0.2).translate(c.x, c.y, c.z);
+        }
+      }
     }
   }
 
@@ -556,15 +569,14 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       sp.position.set(pos.x, pos.y + h * 0.92, pos.z);
       this.group.add(sp);
       this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y + h, pos.z), color: 0xffa020, intensity: 1.0, strobe: true, sprite: sp });
-    } else if (kind === 'lamp_array' || kind === 'grow_rack' || kind === 'infested_planter' || kind === 'irrigation_tank') {
-      // Vaults kit: a soft glow (and, for the hanging lamp arrays, a pooled-light candidate)
-      const lampy = kind === 'lamp_array';
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: lampy ? 0xd8ffe0 : kind === 'irrigation_tank' ? 0x50c8b0 : 0x6dff7a, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: lampy ? 0.35 : 0.18 }));
-      sp.scale.setScalar(Math.max(1.4, h * (lampy ? 2.2 : 1.3)));
-      sp.position.set(pos.x, pos.y + h * (lampy ? 0.25 : 0.6), pos.z);
+    } else if (kind === 'lamp_array') {
+      // hanging grow lamps glow; their light is already in the interior shader and the ceiling-strip pool candidates.
+      // Racks, tanks and planters get no sprite: there are ~100 of them and each would be a draw call.
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xd8ffe0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.35 }));
+      sp.scale.setScalar(h * 2.2);
+      sp.position.set(pos.x, pos.y + h * 0.25, pos.z);
       this.group.add(sp);
       this.disposables.push(sp.material);
-      if (lampy) this.lamps.push({ pos: new THREE.Vector3(pos.x, pos.y, pos.z), color: 0xd8ffe0, intensity: 1.6, strobe: false, sprite: sp });
     } else if (kind === 'smelter_furnace' || kind === 'slag_heap' || kind === 'vent_grate' || kind === 'lumen_growth' || kind === 'transformer') {
       const col = kind === 'lumen_growth' || kind === 'transformer' ? 0x60ff90 : 0xff7020;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: kind === 'smelter_furnace' ? 0.6 : 0.35, fog: false }));
@@ -914,7 +926,11 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     const time = frame.time;
     for (const m of this.shaderMats) m.uniforms.uTime.value = time;
     this.uTime.value = time;
-    for (const p of this.growLamps) if (camPos.distanceToSquared(p) < 24 * 24) this.fx.requestLight(p, 0xd4ffdc, 1.7, camPos, 160);
+    for (const p of this.growLamps) {
+      const d = camPos.distanceTo(p);
+      // fade out toward the cutoff so lamps do not pop in as the player moves
+      if (d < 22) this.fx.requestLight(p, 0xd4ffdc, 1.7 * Math.min(1, (22 - d) / 10), camPos, 160);
+    }
 
     for (const g of this.gates) {
       let open: boolean | undefined;
@@ -928,7 +944,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       // close behind the player (gateClosesOn) default to open until told otherwise.
       const isOpen = open ?? !g.opensAfter;
       g.prop?.parent && (g.prop.visible = !isOpen);
-      g.mesh.visible = !isOpen && !g.prop;
+      g.mesh.visible = !isOpen && (!g.prop || !!g.backed);
       if (g.locks) this.updateGateLamps(g, isOpen, frame, time, camPos);
     }
 
