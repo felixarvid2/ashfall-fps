@@ -94,6 +94,7 @@ const ROUTE_VAULTS: Waypoint[] = [
   { x: 111, z: 28, roam: true },
   { x: 126, z: 20, roam: true },
   { x: 126, z: -14, after: 'vaults' },
+  { x: 119, z: -25 }, // round the great root
   { x: 123, z: -50 },
   { x: 114, z: -66 },
   { x: 114, z: -86 },

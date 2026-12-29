@@ -663,12 +663,12 @@ for (const [side, x, inner] of [['w', 87, 89.5], ['e', 165, 162.5]] as const) {
   ramp(`ramp_vault_${side}_s`, x, 0, 17, x, VD, 8, 5, 'grate');
   for (const z of [-23, -15, -3, 5]) box(`col_vault_${side}_${z}`, inner - (side === 'w' ? 0.4 : -0.4), (VD - 0.3) / 2, z, 0.4, VD - 0.3, 0.4, 'metal');
   // Inner rails, open where the catwalk joins.
-  box(`rail_vault_${side}_n`, inner, VD + 0.5, -18.25, 0.1, 1, 15.5, 'metal', { blocksShots: false });
-  box(`rail_vault_${side}_s`, inner, VD + 0.5, 0.25, 0.1, 1, 15.5, 'metal', { blocksShots: false });
+  box(`rail_vault_${side}_n`, inner, VD + 0.5, -18.25, 0.1, 1, 15.5, 'invisible', { blocksShots: false });
+  box(`rail_vault_${side}_s`, inner, VD + 0.5, 0.25, 0.1, 1, 15.5, 'invisible', { blocksShots: false });
 }
 box('deck_vault_cross', 126, VD - 0.15, -9, 73, 0.3, 3, 'grate');
-box('rail_vault_cross_n', 126, VD + 0.5, -10.45, 73, 1, 0.1, 'metal', { blocksShots: false });
-box('rail_vault_cross_s', 126, VD + 0.5, -7.55, 73, 1, 0.1, 'metal', { blocksShots: false });
+box('rail_vault_cross_n', 126, VD + 0.5, -10.45, 73, 1, 0.1, 'invisible', { blocksShots: false });
+box('rail_vault_cross_s', 126, VD + 0.5, -7.55, 73, 1, 0.1, 'invisible', { blocksShots: false });
 for (const x of [100, 114, 138, 152]) box(`col_vault_cross_${x}`, x, (VD - 0.3) / 2, -9, 0.5, VD - 0.3, 0.5, 'metal');
 
 // Irrigation channels down the farm and across the nursery (shallow: decals only).
@@ -687,7 +687,9 @@ for (const [i, [mat, x, z, w, d, yaw]] of ([
 // Grow-rack rows (cover lines). Racks are 1.94 m wide at 2.6 m tall; each row runs along Z.
 function rackRow(x: number, z0: number, n: number): void {
   for (let i = 0; i < n; i++) {
-    props.push({ asset: 'meshy.props.grow_rack', pos: V(x, 0, z0 + i * 1.94), yaw: Math.PI / 2, height: 2.6, collider: BOXC(1.94, 2.6, 0.9) });
+    const tall = i % 3 === 1; // taller overgrown racks break up the row's silhouette
+    const h = tall ? 3.2 : 2.6;
+    props.push({ asset: `meshy.props.${tall ? 'overgrown_rack_tall' : 'grow_rack'}`, pos: V(x, 0, z0 + i * 1.94), yaw: Math.PI / 2, height: h, collider: BOXC(1.94, h, 0.9) });
   }
 }
 // Great Farm: the centre aisle (x 120..132) stays open end to end; cross aisles at z -22..-4 and around z 8.
@@ -701,7 +703,7 @@ rackRow(94, 54, 4);
 rackRow(124, 56, 5);
 rackRow(124, 78, 5);
 // Overhead grow lamps above the rows and aisles (non-colliding).
-for (const [x, z] of [[98, -40], [98, 14], [116, -40], [116, 14], [136, -40], [136, 14], [154, -40], [154, 14], [126, -22], [126, 22], [104, -18], [148, -18]] as const) {
+for (const [x, z] of [[98, -40], [98, 14], [116, -40], [116, 14], [136, -40], [136, 14], [154, -40], [154, 14], [126, 22], [104, -18], [148, -18]] as const) {
   props.push({ asset: 'meshy.props.lamp_array', pos: V(x, 6.4, z), yaw: Math.PI / 2, height: 1.5, collider: null });
 }
 for (const [x, z] of [[96, 62], [120, 62], [108, 82], [100, -98], [136, -98], [100, -134], [136, -134]] as const) {
@@ -752,6 +754,147 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
     [48, 74.8], [70, 83.2], [54, -150.2], [72, -139.8], [101, 39], [119, 47], [103, -78.6], [125, -63.4],
     [85.2, 95.2], [130.8, 49.2], [85.2, -81.2], [150.8, -151.2],
   ] as const) put('emergency_light', x, z, 3.2, CYL(3.2, 0.25));
+}
+
+// ---------------------------------------------------------------------------
+// Vaults set dressing (assets-src/meshy/manifest-vaults.json). Models face +Z; long pieces run along X.
+// Everything sits inside the Vaults arena bounds, so it loads with that branch only.
+// ---------------------------------------------------------------------------
+{
+  const N = 0, S = Math.PI, W = Math.PI / 2, E = -Math.PI / 2; // yaw of a piece on that wall (N = the -z wall)
+  /** Wall bay kinds: [asset, width, depth] at height 5.2. */
+  const BAY = { d: ['wall_duct_bay', 7.09, 0.82], b: ['wall_breach_bay', 8.57, 1.49], g: ['wall_grow_bay', 6.28, 1.59] } as const;
+  /** Bays against the wall face at `face` (x for W/E, z for N/S). Raised rows (y > 0) need no collider. */
+  const bays = (yaw: number, face: number, list: readonly (readonly [keyof typeof BAY, number])[], h = 5.2, y = 0): void => {
+    for (const [k, along] of list) {
+      const [asset, width, depth] = BAY[k];
+      const f = h / 5.2;
+      const off = face + (yaw === N || yaw === W ? 1 : -1) * (depth * f * 0.5 - 0.04);
+      const sideWall = yaw === W || yaw === E;
+      dress(asset, sideWall ? off : along, sideWall ? along : off, h, y > 0 ? null : BOXC(width * f, h, depth * f), yaw, y);
+    }
+  };
+  // Seed Nursery.
+  bays(S, 95.5, [['g', 90], ['d', 99], ['b', 109], ['g', 118.5], ['d', 126.8]]);
+  bays(E, 131.5, [['d', 55], ['g', 65.5], ['b', 76], ['d', 87]]);
+  bays(W, 84.5, [['d', 54], ['g', 63], ['d', 90]]);
+  bays(N, 48.5, [['d', 92], ['g', 125.5]]);
+  bays(S, 95.5, [['d', 94.5], ['d', 112], ['d', 122]], 5.2, 5.6);
+  bays(E, 131.5, [['d', 60], ['d', 82]], 5.2, 5.6);
+  // Links.
+  for (const z of [43]) { bays(W, 100, [['d', z]]); bays(E, 120, [['d', z]]); }
+  bays(W, 102, [['b', -71]]);
+  bays(E, 126, [['d', -71]]);
+  // Great Farm: a ground row, a low row under the galleries and a high row near the roof.
+  bays(S, 37.5, [['d', 92], ['g', 128.5], ['d', 137], ['b', 146.5], ['d', 156]]);
+  bays(N, -61.5, [['d', 92], ['g', 134], ['d', 143], ['b', 152.5], ['g', 162]]);
+  for (const [yaw, face] of [[W, 84.5], [E, 167.5]] as const) {
+    bays(yaw, face, [['g', 33.8], ['b', -55.8]]);
+    bays(yaw, face, [['d', -19], ['b', -9], ['d', 1]], 4.4);
+    bays(yaw, face, [['d', -54], ['d', -20], ['d', 2], ['d', 30]], 5.2, 6.4);
+  }
+  bays(S, 37.5, [['d', 92], ['d', 110], ['d', 128], ['b', 147], ['d', 162]], 5.2, 6.4);
+  bays(N, -61.5, [['d', 92], ['d', 110], ['b', 130], ['d', 148], ['d', 162]], 5.2, 6.4);
+  // Pump Hall.
+  bays(W, 84.5, [['d', -88], ['b', -100], ['g', -112], ['d', -124]]);
+  bays(E, 151.5, [['d', -90], ['g', -101], ['b', -114], ['d', -130], ['d', -143]]);
+  bays(N, -151.5, [['d', 92], ['g', 103], ['b', 114], ['d', 125], ['g', 137]]);
+  bays(S, -80.5, [['d', 93], ['g', 136], ['d', 145.5]]);
+  bays(W, 84.5, [['d', -94], ['d', -118]], 5.2, 5.6);
+  bays(E, 151.5, [['d', -96], ['d', -124]], 5.2, 5.6);
+  bays(N, -151.5, [['d', 96], ['d', 118], ['d', 140]], 5.2, 5.6);
+
+  // Ceiling: girders wrapped in roots and duct runs, end to end across each hall (no colliders, 2.4 m deep).
+  const ceiling = (z: number, x0: number, x1: number, roof: number): void => {
+    const n = Math.round((x1 - x0) / 9);
+    for (let i = 0; i < n; i++) {
+      const duct = (i + Math.round(Math.abs(z))) % 4 === 2;
+      dress(duct ? 'ceiling_duct_cluster' : 'ceiling_beam_roots', x0 + ((i + 0.5) * (x1 - x0)) / n, z, 2.4, null, i % 2 ? Math.PI : 0, roof - 2.4);
+    }
+  };
+  for (const z of [-44, -10, 24]) ceiling(z, 84.5, 167.5, 13);
+  for (const z of [62, 82]) ceiling(z, 84.5, 131.5, 12);
+  for (const z of [-96, -134]) ceiling(z, 84.5, 151.5, 12);
+  // Hanging vines (visual only; the lowest tip stays well above head height).
+  for (const [x, z, roof] of [
+    [95, -30, 13], [120, -32, 13], [133, -20, 13], [157, -28, 13], [104, 22, 13], [140, 14, 13], [160, 4, 13], [92, -6, 13], [122, -54, 13],
+    [150, -52, 13], [130, 30, 13], [93, 58, 12], [118, 66, 12], [106, 90, 12], [128, 76, 12], [98, -104, 12], [122, -100, 12], [142, -138, 12], [106, -142, 12],
+  ] as const) dress('hanging_vines', x, z, 4, null, x + z, roof - 4);
+
+  // The Great Farm's mother root: only the trunk collides; aisles stay open all round it.
+  dress('great_root', 126, -25, 12.8, CYL(10, 1.9));
+  // Freight lift frame just inside the stair door ("down to level -3"); the posts collide, the passage is open.
+  dress('lift_cage', 86.6, 78, 7, null, W);
+  for (const [i, z] of [75.8, 80.2].entries()) box(`col_vault_lift_${i}`, 86.6, 2.5, z, 1.2, 5, 0.8, 'invisible');
+  // Pump Hall centrepiece and machinery.
+  dress('pump_turbine', 134, -120, 7.5, CYL(6, 3.3));
+  for (const [x, z, yaw] of [[90, -118, W], [145, -112, E], [139, -146, 0]] as const) dress('drain_grate_pump', x, z, 2.4, BOXC(4.6, 2, 1.6), yaw);
+
+  // Support columns up to the roof.
+  for (const [x, z, h] of [
+    [106, 28, 13], [146, 28, 13], [108, -55, 13], [144, -55, 13], [97, 87, 12], [119, 87, 12], [100, -112, 12], [137, -90, 12], [126, -140, 12],
+  ] as const) dress('support_column', x, z, h, BOXC(1.6, h, 1.6));
+
+  // Cover: planting beds (1 m, shoot over) and tall racks (break sight lines).
+  for (const [x, z, yaw] of [
+    [103, 1, 0], [149, 1, 0], [141, 28, 0], [104, -33, W], [148, -33, W], [112, -56, 0], [141, -56, 0],
+    [100, 64, W], [100, 84, W], [116, 82, 0], [122, -92, 0], [100, -120, W], [122, -126, 0], [143, -92, W],
+  ] as const) dress('planting_bed', x, z, 1.3, BOXC(4, 1.05, 1.3), yaw);
+  for (const [x, z, yaw] of [
+    [111, -33, 0], [141, -33, 0], [101, 27, W], [151, 27, W], [105, -103, 0], [141, -135, 0], [108, 90, 0],
+  ] as const) {
+    for (const k of [-0.9, 0.9]) dress('overgrown_rack_tall', x + Math.cos(yaw) * k, z - Math.sin(yaw) * k, 3.2, BOXC(1.55, 3.2, 0.95), yaw);
+  }
+
+  // Nursery: lab benches, cryo storage, specimen vats.
+  for (const [x, z, yaw] of [[104, 92.4, S], [124, 92.4, S], [127.6, 71, E], [89, 68, W], [97, 52, N], [123, 52, N]] as const) {
+    dress('lab_bench', x, z, 1.8, BOXC(2.1, 1.05, 1.1), yaw);
+  }
+  for (const [x, z, yaw] of [[128.6, 60, E], [128.6, 63, E], [128.6, 82, E], [88, 56, W], [88, 59, W]] as const) {
+    dress('cryo_seed_unit', x, z, 2.3, BOXC(2, 2.3, 1.5), yaw);
+  }
+  for (const [x, z] of [[89, 89], [127, 54], [96, -57], [157, 33], [147, -85]] as const) dress('specimen_vat', x, z, 3.6, CYL(3.6, 0.9), x);
+
+  // Overgrowth underfoot (visual only): root mounds along the walls and round the mother root, pods in the corners.
+  for (const [x, z, h] of [
+    [121.5, -22, 0.8], [130.5, -28, 1], [127, -30.5, 0.7], [87, -58, 1.2], [165, -58, 1], [87, 34, 0.9], [164, 12, 0.8], [87, -30, 0.9],
+    [86.5, 93, 0.9], [129, 93.5, 0.8], [87, -83, 1], [149, -149, 1.1], [149, -83, 0.8], [130, -124, 0.8], [116, -60, 0.6],
+  ] as const) dress('root_mound', x, z, h, null, x + z);
+  for (const [x, z, h] of [
+    [123, -21, 1.3], [129.5, -22.5, 1], [88, -53, 1.4], [163, -59, 1.1], [88, 36, 1.1], [165, -34, 1.2], [112, 93, 1], [130, 47, 0.9],
+    [85.8, -137, 1.2], [149.5, -108, 1.1], [130, -115.5, 1.2], [96, -150, 0.9], [122, 36, 0.9],
+  ] as const) dress('lumen_pod_cluster', x, z, h, null, x * 0.7);
+
+  // Blast frames round the four seed-lock openings (the posts collide; the lane through stays 5 m wide).
+  for (const [x, z, yaw] of [[85.3, 25, W], [85.3, -45, W], [166.7, 25, E], [166.7, -45, E]] as const) {
+    dress('seed_lock_arch', x, z, 5.5, null, yaw);
+    for (const k of [-3.2, 3.2]) box(`col_vault_lock_${x}_${z}_${k}`, x, 2, z + k, 1.6, 4, 1, 'invisible');
+  }
+  // Roots climbing the bare stretches of wall.
+  for (const [x, z, yaw] of [
+    [122.8, 36.2, S], [98, -60.2, N], [97, 49.8, N], [86, -151, N], [149, -151, N], [85.8, -131.5, W], [150.2, -136.5, E],
+  ] as const) dress('wall_vine_growth', x, z, 7, CYL(4, 1.1), yaw);
+  // Infected crop beds in the soil (shin high, walked over) and collapsed ceiling heaps (low cover).
+  for (const [x, z] of [[106, -40], [103.5, 14], [148.5, 14], [161, 15], [93, -13], [159, -17], [129, -44], [147, -41], [95, 30], [158, -5]] as const) {
+    dress('crop_patch', x, z, 0.55, null, (Math.round(x + z) % 2) * W);
+  }
+  for (const [x, z] of [[108.5, -19], [140, 4], [157, -31], [104, -90], [146, -106], [120.5, 90]] as const) dress('ceiling_debris', x, z, 1.2, CYL(1, 1.2), x);
+
+  // Gallery girders and railings along every rail (the rail boxes above are the colliders; visual only).
+  const girders = (x0: number, z0: number, x1: number, z1: number): void => {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.round(len / 3.85);
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      dress('gallery_girder', x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 1.5, null, x0 === x1 ? W : 0, VD - 0.75);
+    }
+  };
+  for (const x of [89.5, 162.5]) {
+    girders(x, -26, x, -10.5);
+    girders(x, -7.5, x, 8);
+  }
+  girders(89.5, -10.45, 162.5, -10.45);
+  girders(89.5, -7.55, 162.5, -7.55);
 }
 
 // Outer invisible boundary walls (safety net around the playable envelope), derived from BOUNDS.
@@ -822,7 +965,7 @@ const vaultLanes: LaneDef[] = [
   lane('vault_e1', 'EAST SEED LOCK 1', [V(175, 0, 23), V(175, 0, 27), V(173, 0, 25)], [V(165, 0, 25), V(158, 0, 25), V(144, 0, 3)]),
   lane('vault_e2', 'EAST SEED LOCK 2', [V(175, 0, -47), V(175, 0, -43), V(173, 0, -45)], [V(165, 0, -45), V(160, 0, -50), V(130, 0, -50)]),
   lane('vault_pumps', 'PUMP HALL', [V(92, 0, -112), V(146, 0, -100), V(120, 0, -140)], [V(114, 0, -86), V(114, 0, -66), V(122, 0, -50)]),
-  lane('vault_air', 'AIR - GALLERIES', [V(92, 9, -54), V(160, 9, -54), V(126, 10, 32)], [V(126, 8, -22)], true),
+  lane('vault_air', 'AIR - GALLERIES', [V(92, 9, -54), V(160, 9, -54), V(126, 10, 32)], [V(112, 8, -22)], true),
 ];
 const approachLanes: LaneDef[] = [
   lane('appr_west', 'WEST FLANK', [V(-40, 0, -147), V(-40, 0, -143)], [V(-32, 0, -145), V(-22, 0, -140), V(-8, 0, -134)]),
