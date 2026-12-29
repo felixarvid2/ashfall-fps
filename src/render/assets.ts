@@ -28,6 +28,15 @@ import { makeCrackEmissive, makeHueEmissive } from './textures';
  */
 const LOD_BLOCKLIST = new Set(['props/fuel_tank_lod1.glb', 'props/fuel_tank_lod2.glb']);
 
+/** One drawable piece of a static prop normalized to 1 m height (see PropBatcher). */
+export interface InstancePart {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material | THREE.Material[];
+  matrix: THREE.Matrix4;
+}
+/** The pieces of one LOD level. */
+export type InstanceLevel = InstancePart[];
+
 /** Hue-keyed emissive hints from the Meshy manifests (hue deg range, min saturation/value). */
 export interface EmissiveHint {
   hue: [number, number];
@@ -517,6 +526,25 @@ export class AssetLibrary {
       if (m.isMesh) m.frustumCulled = true;
     });
     return out;
+  }
+
+  /**
+   * makeStatic() taken apart for instancing: per LOD level the meshes with their transform inside a
+   * 1 m tall, base-centred prop. Null while a lazily loaded branch asset is still on its way.
+   */
+  instanceSource(assetId: string): InstanceLevel[] | null {
+    if (ASSETS[assetId] && this.deferrable.has(assetId) && !this.ready.has(assetId)) return null;
+    const obj = this.makeStatic(assetId, 1);
+    obj.updateMatrixWorld(true);
+    const levels = obj instanceof THREE.LOD ? obj.levels.map((l) => l.object) : [obj];
+    return levels.map((root) => {
+      const parts: InstanceLevel = [];
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) parts.push({ geometry: m.geometry, material: m.material, matrix: m.matrixWorld.clone() });
+      });
+      return parts;
+    });
   }
 
   /** Static model (no scaling, no LOD) e.g. weapon GLBs: a plain clone. */

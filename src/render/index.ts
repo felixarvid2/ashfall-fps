@@ -208,7 +208,7 @@ export class GameRenderer {
     this.atmosphere.update(dt, t, cam.position, pixelScale, frame.storm ?? 0);
     this.enemies.update(frame.enemies, dt, t, cam);
     this.fx.update(frame, dt, cam, pixelScale, this.settings);
-    this.level.update(frame, dt, cam.position);
+    this.level.update(frame, dt, cam);
     this.emerge.update(dt, t, cam.position, pixelScale);
     this.fx.assignLights();
 

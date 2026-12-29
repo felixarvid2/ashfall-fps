@@ -3,7 +3,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { BoxDef, HazardDef, LevelDef, PropDef, SurfaceMat } from '../content/levelTypes';
 import type { RenderFrame } from './types';
 import type { AssetLibrary } from './assets';
+import { ASSETS } from '../content/assets';
 import type { Fx } from './fx';
+import { PropBatcher } from './propBatch';
 import { columnGeometry, makeBeamMaterial, makeEmberPitMaterial, makeFlameMaterial } from './shaders';
 import { makeGlowTexture, makeHazardTexture, makeSignTexture } from './textures';
 
@@ -162,9 +164,16 @@ export class LevelView {
   private growLamps: THREE.Vector3[] = [];
   private uTime = { value: 0 };
 
-  constructor(private assets: AssetLibrary, private fx: Fx) {}
+  private batcher: PropBatcher;
+  private scenery: THREE.Object3D[] = [];
+
+  constructor(private assets: AssetLibrary, private fx: Fx) {
+    this.batcher = new PropBatcher(assets);
+  }
 
   clear(): void {
+    this.batcher.clear();
+    this.scenery = [];
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && m.geometry && !m.userData.sharedGeo) m.geometry.dispose();
@@ -463,7 +472,14 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   }
 
   private buildProps(level: LevelDef): void {
+    this.group.add(this.batcher.group);
     for (const p of level.props) {
+      this.addPropHints(p.asset, p.pos, p.height ?? 2);
+      // door models standing on a gate slab follow that gate (hidden while it is open), so they stay separate
+      if (!/blast_gate|vault_door/.test(p.asset)) {
+        this.batcher.add(level, p, p.height ?? ASSETS[p.asset]?.heightMeters ?? 1);
+        continue;
+      }
       const obj = this.assets.makeStatic(p.asset, p.height);
       obj.position.set(p.pos.x, p.pos.y, p.pos.z);
       obj.rotation.y = p.yaw ?? 0;
@@ -476,9 +492,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         }
       });
       this.group.add(obj);
-      // door models standing on a gate slab follow that gate (hidden while it is open)
-      if (/blast_gate|vault_door/.test(p.asset)) this.blastGates.push({ obj, pos: p.pos, backed: /vault_door/.test(p.asset) });
-      this.addPropHints(p.asset, p.pos, p.height ?? 2);
+      this.blastGates.push({ obj, pos: p.pos, backed: /vault_door/.test(p.asset) });
     }
     for (const p of level.landmarks) {
       const obj = this.assets.makeStatic(p.asset, p.height);
@@ -486,6 +500,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       obj.rotation.y = p.yaw ?? 0;
       this.darkenLandmark(obj);
       this.group.add(obj);
+      this.scenery.push(obj);
       if (p.asset === 'prop.the_pillar' && !this.pillar) {
         const h = p.height ?? 70;
         const mat = makeFlameMaterial(0xfff2b8, 0xff3c04);
@@ -922,8 +937,13 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   }
 
   // ------------------------------------------------------------ update
-  update(frame: RenderFrame, dt: number, camPos: THREE.Vector3): void {
+  update(frame: RenderFrame, dt: number, camera: THREE.Camera): void {
     const time = frame.time;
+    const camPos = camera.position;
+    this.batcher.update(camera);
+    // deep inside the Vaults none of the outdoor skyline can be seen
+    for (const o of this.scenery) o.visible = !this.batcher.sealed;
+    if (this.pillar) this.pillar.flame.visible = this.pillar.glow.visible = !this.batcher.sealed;
     for (const m of this.shaderMats) m.uniforms.uTime.value = time;
     this.uTime.value = time;
     for (const p of this.growLamps) {

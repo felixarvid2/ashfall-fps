@@ -16,6 +16,11 @@
  *   resizes and re-encodes only the textures larger than --max. Geometry, LOD files, material names
  *   and compression are left as they are; files already within budget are not rewritten.
  *
+ * LODs-only mode (shipped static files): `--lods-only <glb...> [--lod-ratios 0.45,0.18]` (re)writes just
+ *   <name>_lod1.glb / _lod2.glb from the LOD0 on disk, which is left untouched. The simplifier weighs UVs and
+ *   normals and never falls back to the sloppy mode, so textures do not smear (at worst a LOD keeps more
+ *   triangles than asked for).
+ *
  * Options
  *   --out <file>        output GLB (LODs are written next to it as <name>_lod1.glb, <name>_lod2.glb)
  *   --max <px>          max texture edge, default 1024 (use 2048 for viewmodel weapons)
@@ -143,6 +148,44 @@ async function simplifyTo(doc, target) {
   await doc.transform(prune());
 }
 
+/** Like simplifyTo, but UV/normal-aware and without the sloppy fallback that drags texels across islands. */
+async function simplifyClean(doc, ratio) {
+  await doc.transform(weld());
+  for (const mesh of doc.getRoot().listMeshes())
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION');
+      const uv = prim.getAttribute('TEXCOORD_0');
+      const nor = prim.getAttribute('NORMAL');
+      const idx = prim.getIndices();
+      if (!pos || !idx || prim.getMode() !== 4) continue;
+      const n = pos.getCount();
+      const positions = new Float32Array(n * 3);
+      const attrs = new Float32Array(n * 5);
+      const el = [];
+      for (let i = 0; i < n; i++) {
+        positions.set(pos.getElement(i, el).slice(0, 3), i * 3);
+        if (uv) attrs.set(uv.getElement(i, el).slice(0, 2), i * 5);
+        if (nor) attrs.set(nor.getElement(i, el).slice(0, 3), i * 5 + 2);
+      }
+      const indices = Uint32Array.from(idx.getArray());
+      const want = Math.max(3, Math.floor((indices.length / 3) * ratio) * 3);
+      const [result] = MeshoptSimplifier.simplifyWithAttributes(indices, positions, 3, attrs, 5, [1.5, 1.5, 0.3, 0.3, 0.3], null, want, 0.08, ['Permissive', 'Prune']);
+      // The renderer scales each LOD by its own bounds, so a lost tip would shift it: keep the extreme
+      // vertices alive through compaction with a zero-area triangle each.
+      const lo = [0, 0, 0], hi = [0, 0, 0];
+      for (let i = 1; i < n; i++)
+        for (let a = 0; a < 3; a++) {
+          if (positions[i * 3 + a] < positions[lo[a] * 3 + a]) lo[a] = i;
+          if (positions[i * 3 + a] > positions[hi[a] * 3 + a]) hi[a] = i;
+        }
+      const kept = [...lo, ...hi].flatMap((i) => [i, i, i]);
+      if (result.length < 3) continue;
+      idx.setArray(new Uint32Array([...result, ...kept]));
+      compactPrimitive(prim);
+    }
+  await doc.transform(prune({ keepAttributes: true }));
+}
+
 function stripTextures(doc) {
   for (const t of doc.getRoot().listTextures()) t.dispose();
 }
@@ -152,6 +195,23 @@ function textureInfo(doc) {
     const s = t.getSize();
     return `${s ? s.join('x') : '?'}:${t.getMimeType().replace('image/', '')}`;
   });
+}
+
+export async function relod(file, ratios = [0.45, 0.18]) {
+  const io = await makeIO();
+  const out = [];
+  for (const [i, r] of ratios.entries()) {
+    const lod = await io.read(file);
+    lod.setLogger(new Logger(Logger.Verbosity.WARN));
+    nameMaterials(lod);
+    await simplifyClean(lod, r);
+    stripTextures(lod);
+    await lod.transform(prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder }));
+    const f = file.replace(/\.glb$/i, `_lod${i + 1}.glb`);
+    await io.write(f, lod);
+    out.push({ file: f, tris: countTriangles(lod) });
+  }
+  return out;
 }
 
 export async function rebudget(file, { max = 512, quality = 88 } = {}) {
@@ -234,8 +294,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url
   const argv = process.argv.slice(2);
   // `--rebudget a.glb b.glb`: the files are positionals, so take the flag out before parsing.
   const inPlace = argv.includes('--rebudget');
-  const o = parseArgs(argv.filter((a) => a !== '--rebudget'));
-  if (inPlace) {
+  const lodsOnly = argv.includes('--lods-only');
+  const o = parseArgs(argv.filter((a) => a !== '--rebudget' && a !== '--lods-only'));
+  if (lodsOnly) {
+    const ratios = o['lod-ratios'] ? String(o['lod-ratios']).split(',').map(Number) : undefined;
+    for (const f of o._) console.log(`${path.basename(f)}: LODs ${(await relod(f, ratios)).map((l) => l.tris).join(' / ')} tris`);
+  } else if (inPlace) {
     for (const f of o._) {
       const r = await rebudget(f, { max: Number(o.max ?? 512), quality: Number(o.quality ?? 88) });
       if (r.changed) console.log(`${path.basename(f)}: ${r.changed} textures -> ${o.max ?? 512}px, ${(r.before / 1024).toFixed(0)} KB -> ${(r.after / 1024).toFixed(0)} KB`);

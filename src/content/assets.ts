@@ -152,13 +152,12 @@ export const ASSETS: Record<string, AssetEntry> = {
   // Ashfall props (commit 2841758), textures re-encoded at 512 px by scripts/meshy/optimize.mjs.
   ...ashfallProps({ spore_nest: 1.6, spore_feeder: 2.4, stim_pylon: 2.6, pipe_section: 1.2, control_terminal: 1.6, coolant_valve: 1.4, emergency_light: 3.2 }),
   ...meshyProps({ vault_door: 3.0, lamp_array: 1.5 }),
-  // no LODs: these three kits' simplified meshes smear their UVs (the renderer would reject them anyway)
-  ...Object.fromEntries(Object.entries(meshyProps({ grow_rack: 2.2, irrigation_tank: 2.5, infested_planter: 0.5 })).map(([id, e]) => [id, { ...e, lods: undefined }])),
+  // vault props: LODs written by `optimize.mjs --lods-only` (UV-aware; the earlier sloppy ones smeared)
+  ...meshyProps({ grow_rack: 2.2, irrigation_tank: 2.5, infested_planter: 0.5 }),
   // Hydroponic Vaults sector dressing (assets-src/meshy/manifest-vaults.json). All face +Z; long pieces run along X.
   ...meshyProps({ great_root: 12.8, wall_duct_bay: 5.2, planting_bed: 1.3, gallery_girder: 1.8, lab_bench: 1.8, lift_cage: 6, support_column: 13, specimen_vat: 3.6 }),
-  // LODs whose simplified UVs smear are not shipped: none at all, or LOD1 only
-  ...Object.fromEntries(Object.entries(meshyProps({ pump_turbine: 7.5, lumen_pod_cluster: 1.3, wall_grow_bay: 5.2, seed_lock_arch: 4.6, wall_vine_growth: 7, hanging_vines: 4, cryo_seed_unit: 2.3, crop_patch: 1 })).map(([id, e]) => [id, { ...e, lods: undefined }])),
-  ...Object.fromEntries(Object.entries(meshyProps({ wall_breach_bay: 5.2, root_mound: 1, ceiling_debris: 1.3, overgrown_rack_tall: 3.2, ceiling_beam_roots: 2.4, ceiling_duct_cluster: 2.4, drain_grate_pump: 2.4 })).map(([id, e]) => [id, { ...e, lods: e.lods!.slice(0, 1) }])),
+  ...meshyProps({ pump_turbine: 7.5, lumen_pod_cluster: 1.3, wall_grow_bay: 5.2, seed_lock_arch: 4.6, wall_vine_growth: 7, hanging_vines: 4, cryo_seed_unit: 2.3, crop_patch: 1 }),
+  ...meshyProps({ wall_breach_bay: 5.2, root_mound: 1, ceiling_debris: 1.3, overgrown_rack_tall: 3.2, ceiling_beam_roots: 2.4, ceiling_duct_cluster: 2.4, drain_grate_pump: 2.4 }),
   'audio.music.vaults': { id: 'audio.music.vaults', file: 'audio/music/hydroponic_vaults.ogg', kind: 'audio' },
   'audio.music.cinder': { id: 'audio.music.cinder', file: 'audio/music/cinder_flats.ogg', kind: 'audio' },
 };
