@@ -112,7 +112,46 @@ const YARD: EncounterTemplate = {
   ],
 };
 
+/** Supply crates laid out around an arena point when a mini-boss arrives. */
+const bossSupply = (x: number, z: number): NonNullable<WaveTemplate['resupply']> => [
+  { kind: 'ammo_coil', pos: { x: x - 8, y: 0, z }, amount: 90 },
+  { kind: 'ammo_coil', pos: { x: x + 8, y: 0, z }, amount: 90 },
+  { kind: 'ammo_arc', pos: { x, y: 0, z: z + 8 }, amount: 14 },
+  { kind: 'health', pos: { x: x - 6, y: 0, z: z + 10 }, amount: 50 },
+  { kind: 'health', pos: { x: x + 6, y: 0, z: z - 8 }, amount: 50 },
+];
+
+/** Slag Fields finale: the Crucible Sow wades in, calling walkers, then a Slag Brute. */
+export function sowBlock(lanes: { boss: string; adds: string[] }): { wave: WaveTemplate; calls: SpawnGroup[] } {
+  const [first, second] = ENEMIES.crucible_sow.call.adds;
+  return {
+    wave: wave('CRUCIBLE SOW', [{ kind: 'crucible_sow', count: 1, lanes: [lanes.boss], burst: 1, gap: 1 }], {
+      liveCap: 16, budget: ENEMIES.crucible_sow.cost, advanceAt: 0, cooldown: 4, warn: 3.5, maxTime: 9999, resupply: bossSupply(0, -44),
+    }),
+    calls: [
+      { kind: 'walker', count: first!, lanes: lanes.adds, burst: 3, gap: 1.8, pick: 'cycle', charge: 0.4 },
+      { kind: 'slag_brute', count: second!, lanes: lanes.adds, burst: 1, gap: 2, pick: 'cycle' },
+    ],
+  };
+}
+
+/** Cinder Flats finale: the Dune Bombard shells the open ash, calling walkers, then Ash Lancers. */
+export function bombardBlock(lanes: { boss: string; adds: string[] }): { wave: WaveTemplate; calls: SpawnGroup[] } {
+  const [first, second] = ENEMIES.ash_bombard.call.adds;
+  return {
+    wave: wave('DUNE BOMBARD', [{ kind: 'ash_bombard', count: 1, lanes: [lanes.boss], burst: 1, gap: 1 }], {
+      liveCap: 16, budget: ENEMIES.ash_bombard.cost, advanceAt: 0, cooldown: 4, warn: 3.5, maxTime: 9999, resupply: bossSupply(-130, -40),
+    }),
+    calls: [
+      { kind: 'walker', count: first!, lanes: lanes.adds, burst: 3, gap: 1.8, pick: 'cycle', charge: 0.6 },
+      { kind: 'ash_lancer', count: second!, lanes: lanes.adds, burst: 1, gap: 2.5, pick: 'cycle' },
+    ],
+  };
+}
+
 const SLAG_GROUND = ['slag_nw', 'slag_ne', 'slag_west', 'slag_east', 'slag_rear_w', 'slag_rear_e'];
+
+const SLAG_BOSS = sowBlock({ boss: 'slag_boss', adds: ['slag_nw', 'slag_ne', 'slag_west', 'slag_east'] });
 
 const SLAG: EncounterTemplate = {
   arena: 'slag',
@@ -127,15 +166,17 @@ const SLAG: EncounterTemplate = {
       'ROUTE BREAKERS',
       [
         { kind: 'hound', count: [5, 6], lanes: ['slag_west', 'slag_east'], burst: 2, gap: 3.5, pick: 'cycle' },
-        { kind: 'walker', count: [7, 9], lanes: ['slag_nw', 'slag_ne', 'slag_rear_w', 'slag_rear_e'], burst: 4, gap: 4, delay: 2 },
+        { kind: 'walker', count: [6, 7], lanes: ['slag_nw', 'slag_ne', 'slag_rear_w', 'slag_rear_e'], burst: 4, gap: 4, delay: 2 },
+        { kind: 'slag_brute', count: 1, lanes: ['slag_nw', 'slag_ne'], burst: 1, gap: 1, delay: 5 },
       ],
-      { liveCap: 24, budget: 36, advanceAt: 5, cooldown: 3 },
+      { liveCap: 24, budget: 41, advanceAt: 5, cooldown: 3 },
     ),
     wave(
       'STRAIGHT LINES',
       [
         { kind: 'drone', count: [3, 4], lanes: ['slag_air'], burst: 2, gap: 6 },
-        { kind: 'walker', count: [10, 12], lanes: ['slag_west', 'slag_east'], burst: 6, gap: 5, pick: 'cycle', charge: 0.5, delay: 1 },
+        { kind: 'walker', count: [8, 9], lanes: ['slag_west', 'slag_east'], burst: 6, gap: 5, pick: 'cycle', charge: 0.5, delay: 1 },
+        { kind: 'slag_brute', count: 1, lanes: ['slag_west', 'slag_east'], burst: 1, gap: 1, delay: 4 },
       ],
       { liveCap: 30, budget: 58, advanceAt: 12, cooldown: 1 },
     ),
@@ -144,15 +185,17 @@ const SLAG: EncounterTemplate = {
       [
         { kind: 'drone', count: 3, lanes: ['slag_air'], burst: 1, gap: 5 },
         { kind: 'hound', count: 4, lanes: ['slag_nw', 'slag_ne', 'slag_rear_w', 'slag_rear_e'], burst: 2, gap: 5, delay: 2 },
-        { kind: 'walker', count: [9, 11], lanes: SLAG_GROUND, burst: 5, gap: 4, delay: 1, charge: 0.4 },
+        { kind: 'walker', count: [7, 8], lanes: SLAG_GROUND, burst: 5, gap: 4, delay: 1, charge: 0.4 },
+        { kind: 'slag_brute', count: 1, lanes: ['slag_nw', 'slag_ne'], burst: 1, gap: 1, delay: 8 },
         { kind: 'slagborn', count: 1, lanes: ['slag_west', 'slag_east'], burst: 1, gap: 1, delay: 3 },
       ],
-      { liveCap: 28, budget: 54, advanceAt: 4, cooldown: 6 },
+      { liveCap: 28, budget: 57, advanceAt: 4, cooldown: 6 },
     ),
     wave(
       'THE SWARM',
       [
-        { kind: 'walker', count: [62, 68], lanes: SLAG_GROUND, burst: 18, gap: 2.4, charge: 0.35, hpMul: 0.6 },
+        { kind: 'walker', count: [56, 60], lanes: SLAG_GROUND, burst: 18, gap: 2.4, charge: 0.35, hpMul: 0.6 },
+        { kind: 'slag_brute', count: 2, lanes: ['slag_west', 'slag_east'], burst: 1, gap: 14, delay: 8, pick: 'cycle' },
         { kind: 'hound', count: 8, lanes: ['slag_west', 'slag_east', 'slag_rear_w', 'slag_rear_e'], burst: 2, gap: 5, delay: 3 },
         { kind: 'drone', count: 4, lanes: ['slag_air'], burst: 2, gap: 9, delay: 5 },
         { kind: 'bloater', count: 4, lanes: SLAG_GROUND, burst: 1, gap: 6, delay: 5 },
@@ -180,7 +223,9 @@ const SLAG: EncounterTemplate = {
       ],
       { liveCap: 16, budget: 20, advanceAt: 0, cooldown: 2 },
     ),
+    SLAG_BOSS.wave,
   ],
+  calls: SLAG_BOSS.calls,
 };
 
 const CINDER_GROUND = ['cinder_s', 'cinder_sw', 'cinder_w', 'cinder_nw', 'cinder_n'];
@@ -192,6 +237,8 @@ const ASH = ['cinder_emerge'];
  * the open ash, and the signature Lumen Crawlers burrow up around the player (ash-plume tell, then fast bites).
  * Peak live count ~50 (wave 6, THE ASH RISES): the branch's own climax instead of the Slag swarm.
  */
+const CINDER_BOSS = bombardBlock({ boss: 'cinder_boss', adds: ['cinder_w', 'cinder_nw', 'cinder_n'] });
+
 const CINDER: EncounterTemplate = {
   arena: 'cinder',
   salvage: 70,
@@ -209,9 +256,10 @@ const CINDER: EncounterTemplate = {
       [
         { kind: 'walker', count: [10, 12], lanes: CINDER_WEST, burst: 4, gap: 5, pick: 'cycle', charge: 0.2 },
         { kind: 'drone', count: 2, lanes: ['cinder_air'], burst: 1, gap: 6, delay: 3 },
+        { kind: 'ash_lancer', count: 1, lanes: CINDER_WEST, burst: 1, gap: 1, delay: 6 },
         { kind: 'crawler', count: 5, lanes: ASH, burst: 5, gap: 1, delay: 14 },
       ],
-      { liveCap: 22, budget: 32, advanceAt: 3, cooldown: 4, maxTime: 50 },
+      { liveCap: 22, budget: 34, advanceAt: 3, cooldown: 4, maxTime: 50 },
     ),
     wave(
       'BURROW PACK',
@@ -225,27 +273,30 @@ const CINDER: EncounterTemplate = {
       'ASH FRONT',
       [
         { kind: 'crawler', count: [18, 20], lanes: ASH, burst: 6, gap: 5.5, delay: 3 },
-        { kind: 'walker', count: [10, 12], lanes: CINDER_GROUND, burst: 5, gap: 5, pick: 'cycle', charge: 0.6, delay: 1 },
+        { kind: 'walker', count: [8, 9], lanes: CINDER_GROUND, burst: 5, gap: 5, pick: 'cycle', charge: 0.6, delay: 1 },
+        { kind: 'ash_lancer', count: 2, lanes: ['cinder_w', 'cinder_n'], burst: 1, gap: 6, delay: 4, pick: 'cycle' },
         { kind: 'bloater', count: 1, lanes: ['cinder_n', 'cinder_w'], burst: 1, gap: 1, delay: 8 },
       ],
-      { liveCap: 34, budget: 46, advanceAt: 4, cooldown: 3, storm: 14 },
+      { liveCap: 34, budget: 50, advanceAt: 4, cooldown: 3, storm: 14 },
     ),
     wave(
       'DUNE WALKER',
       [
         { kind: 'slagborn', count: 1, lanes: ['cinder_w', 'cinder_nw'], burst: 1, gap: 1 },
-        { kind: 'walker', count: [8, 10], lanes: CINDER_GROUND, burst: 5, gap: 5, pick: 'cycle', delay: 2 },
+        { kind: 'walker', count: [6, 8], lanes: CINDER_GROUND, burst: 5, gap: 5, pick: 'cycle', delay: 2 },
+        { kind: 'ash_lancer', count: 2, lanes: ['cinder_n', 'cinder_sw'], burst: 1, gap: 8, delay: 8, pick: 'cycle' },
         { kind: 'crawler', count: 12, lanes: ASH, burst: 6, gap: 9, delay: 7 },
         { kind: 'drone', count: 3, lanes: ['cinder_air'], burst: 1, gap: 6, delay: 5 },
         { kind: 'bloater', count: 1, lanes: ['cinder_s'], burst: 1, gap: 1, delay: 10 },
       ],
-      { liveCap: 34, budget: 52, advanceAt: 5, cooldown: 3, maxTime: 50 },
+      { liveCap: 34, budget: 57, advanceAt: 5, cooldown: 3, maxTime: 50 },
     ),
     wave(
       'THE ASH RISES',
       [
         { kind: 'crawler', count: [30, 32], lanes: ASH, burst: 6, gap: 5.5, delay: 4 },
-        { kind: 'walker', count: [32, 34], lanes: CINDER_GROUND, burst: 10, gap: 4, pick: 'cycle', charge: 0.35, hpMul: 0.8 },
+        { kind: 'walker', count: [26, 28], lanes: CINDER_GROUND, burst: 10, gap: 4, pick: 'cycle', charge: 0.35, hpMul: 0.8 },
+        { kind: 'ash_lancer', count: 3, lanes: ['cinder_w', 'cinder_nw', 'cinder_n'], burst: 1, gap: 9, delay: 6, pick: 'cycle' },
         { kind: 'drone', count: 4, lanes: ['cinder_air'], burst: 2, gap: 8, delay: 6 },
         { kind: 'bloater', count: 2, lanes: ['cinder_w', 'cinder_n'], burst: 1, gap: 7, delay: 8, pick: 'cycle' },
       ],
@@ -271,7 +322,9 @@ const CINDER: EncounterTemplate = {
       ],
       { liveCap: 18, budget: 18, advanceAt: 0, cooldown: 2 },
     ),
+    CINDER_BOSS.wave,
   ],
+  calls: CINDER_BOSS.calls,
 };
 
 const APPROACH: EncounterTemplate = {

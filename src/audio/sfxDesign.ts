@@ -544,6 +544,16 @@ export const SFX: Record<SfxId, SfxDef> = {
     s.noise(0, 0.6, { release: 1.2, filter: { type: 'lowpass', f0: 600, f1: 120 } });
     s.tone('square', 440, 110, 0, 0.1, { release: 0.35, filter: { type: 'lowpass', f0: 1500 } });
   }),
+  lancer_tell: d(1.4, 2, 3, (s) => {
+    // A lens charging: rising whine with ticks that close up.
+    s.tone('sine', 500, 1900, 0, 0.16, { attack: 0.3, hold: 0.8, release: 0.2 });
+    for (let i = 0; i < 8; i++) s.tone('square', 2400, 2400, 1.25 - 1.2 * Math.pow(0.78, i), 0.05, { release: 0.03 });
+  }),
+  lancer_shot: d(0.6, 2, 3, (s) => {
+    s.tone('sawtooth', 2600, 180, 0, 0.3, { release: 0.3 });
+    s.noise(0, 0.5, { release: 0.12, filter: { type: 'highpass', f0: 2500 } });
+    s.tone('sine', 120, 50, 0, 0.4, { release: 0.35 });
+  }, 2, 0.04),
   boss_call: d(1.3, 2, 2, (s) => {
     s.tone('sawtooth', 110, 165, 0, 0.22, { attack: 0.2, hold: 0.7, release: 0.35, filter: { type: 'bandpass', f0: 600, q: 2 } });
     s.tone('sawtooth', 164, 247, 0, 0.14, { attack: 0.3, hold: 0.6, release: 0.35, filter: { type: 'bandpass', f0: 900, q: 2 } });

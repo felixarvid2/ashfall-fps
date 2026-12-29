@@ -1,6 +1,7 @@
-import { BLOATER, COLOSSUS, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, DRONE, ENEMIES, HOUND, LOADER, MATRIARCH, OUT_OF_BOUNDS_TIME, ROOT_HOUND, SLAGBORN, SPORE_CARRIER, WALKER } from '../../content/enemies';
+import { BLOATER, COLOSSUS, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, CRUCIBLE_SOW, DRONE, ENEMIES, HOUND, isBoss, LOADER, OUT_OF_BOUNDS_TIME, ROOT_HOUND, SLAGBORN, SPORE_CARRIER, WALKER } from '../../content/enemies';
 import { updateBoss } from './bosses';
 import { updateCarrier, updateRootHound, updateStalker } from './natives';
+import { bruteDamageMul, updateBrute, updateLancer, updateSectorBoss } from './sectors';
 import { ZoneField } from './zones';
 import type { ArenaDef, LaneDef, LevelDef } from '../../content/levelTypes';
 import type { PhysicsQueries } from '../../physics/types';
@@ -55,6 +56,9 @@ export interface AiKit {
   callAdds(e: Enemy, phase: number, lead: number): void;
   sporeCloud(e: Enemy): void;
   firePatch(e: Enemy, pos: Vec3): void;
+  /** Crucible Sow: a burning slag pool on the floor. */
+  slagPool(e: Enemy, pos: Vec3): void;
+  canSee(a: Vec3, b: Vec3): boolean;
   rootPlayer(e: Enemy, pl: PlayerTarget): void;
 }
 
@@ -102,6 +106,9 @@ export class Enemy {
   checkT = 0;
   stuckT = 0;
   sx = 0; sz = 0;
+  // closest it has come to a distant player lately (no-progress recovery)
+  nearD = Infinity;
+  nearT = 0;
   // hound
   flankT = 0;
   flankR = 10;
@@ -136,6 +143,9 @@ export class Enemy {
   // Vaults bosses
   lastBossAtk: string | null = null;
   spots: Vec3[] | null = null;
+  /** Ash Lancer: aim height (ax/az hold the rest) and damage soaked during this windup. */
+  ay = 0;
+  flinch = 0;
 }
 
 interface Projectile {
@@ -155,6 +165,10 @@ function wrap(a: number): number {
 }
 
 const GRID_CELL = 3;
+/** One of the last STRAGGLERS enemies, farther than this and not closing for NO_PROGRESS_TIME s, is re-entered. */
+const NO_PROGRESS_DIST = 30;
+const NO_PROGRESS_TIME = 25;
+const STRAGGLERS = 3;
 
 export class EnemyManager {
   private level: LevelDef;
@@ -242,6 +256,11 @@ export class EnemyManager {
         m.zones.add('fire', pos, COLOSSUS.wave.patch);
         m.emit({ type: 'enemy_attack', id: e.id, kind: e.kind, attack: 'fire_patch', pos });
       },
+      slagPool: (e, pos) => {
+        m.zones.add('fire', pos, CRUCIBLE_SOW.pour.pool);
+        m.emit({ type: 'enemy_attack', id: e.id, kind: e.kind, attack: 'slag_pool', pos });
+      },
+      canSee: (a, b) => m.phys.lineOfSight(a, b),
       rootPlayer: (e, pl) => {
         if (!pl.root || m.time < m.rootReadyAt) return;
         m.rootReadyAt = m.time + ROOT_HOUND.rootGuard;
@@ -299,6 +318,7 @@ export class EnemyManager {
     e.checkT = this.time + 0.5 + (e.id % 10) * 0.05;
     e.sx = pos.x;
     e.sz = pos.z;
+    e.nearT = this.time;
     if (kind === 'drone') {
       e.hover = this.rng.range(DRONE.hoverMin, DRONE.hoverMax);
       e.phase = this.rng.range(0, TAU);
@@ -410,8 +430,9 @@ export class EnemyManager {
         armorBreak = true;
       }
     }
-    if ((e.kind === 'matriarch' || e.kind === 'colossus') && e.exposed) {
-      dmg *= (e.kind === 'matriarch' ? MATRIARCH : COLOSSUS).coreMul;
+    const prof = ENEMIES[e.kind];
+    if ('coreMul' in prof && e.exposed) {
+      dmg *= prof.coreMul;
       if (!e.armorBroken) {
         e.armorBroken = true;
         armorBreak = true;
@@ -425,6 +446,12 @@ export class EnemyManager {
         armorBreak = true;
       }
     }
+    // The Slag Brute's shield only stops the player's own fire; procs, hazards and blasts get around it.
+    if (e.kind === 'slag_brute' && (origin === 'direct' || origin === 'emitter')) {
+      const from = this.lastPlayer?.pos ?? point;
+      dmg *= bruteDamageMul(e, from.x, from.z);
+    }
+    if (e.kind === 'ash_lancer' && e.state === 'windup') e.flinch += dmg;
     e.hp -= dmg;
     e.lastHit = this.time;
     const ev: GameEvent = { type: 'enemy_hit', id: e.id, kind: e.kind, amount: dmg, point: { x: point.x, y: point.y, z: point.z }, origin };
@@ -569,7 +596,9 @@ export class EnemyManager {
         const atk = e.attack === 'sweep' || e.attack === 'slam' || e.attack === 'call' ? e.attack : null;
         rs.loader = { attack: atk, jointExposed: e.exposed, clawYaw: e.clawYaw };
       }
-      if (e.kind === 'matriarch' || e.kind === 'colossus') rs.boss = { attack: e.attack, coreExposed: e.exposed };
+      if (e.kind === 'ash_lancer' && (e.state === 'windup' || e.state === 'attack')) rs.aim = { x: e.ax, y: e.ay, z: e.az };
+      if (e.kind === 'slag_brute') rs.shieldDown = e.state === 'recover';
+      if (e.kind !== 'loader' && isBoss(e.kind)) rs.boss = { attack: e.attack, coreExposed: e.exposed };
       out.push(rs);
     }
     return out;
@@ -917,6 +946,16 @@ export class EnemyManager {
       case 'matriarch':
       case 'colossus':
         updateBoss(this.kit, e, dt, pl);
+        break;
+      case 'slag_brute':
+        updateBrute(this.kit, e, dt, pl);
+        break;
+      case 'ash_lancer':
+        updateLancer(this.kit, e, dt, pl);
+        break;
+      case 'crucible_sow':
+      case 'ash_bombard':
+        updateSectorBoss(this.kit, e, dt, pl);
         break;
     }
   }
@@ -1749,6 +1788,15 @@ export class EnemyManager {
         }
         if (e.stuckT >= 10 && dp > 14) this.teleport(e, pl);
       } else e.stuckT = 0;
+      // Moving but never arriving (pacing up and down a dune ramp): the last few stragglers come in again.
+      if (this.live > STRAGGLERS || dp < NO_PROGRESS_DIST || dp < e.nearD - 4) {
+        e.nearD = dp;
+        e.nearT = this.time;
+      } else if (this.time - e.nearT > NO_PROGRESS_TIME) {
+        e.nearD = Infinity;
+        e.nearT = this.time;
+        this.teleport(e, pl);
+      }
     } else {
       e.sx = e.x;
       e.sz = e.z;
@@ -1790,6 +1838,8 @@ export class EnemyManager {
     e.vx = e.vz = e.kx = e.kz = 0;
     e.outsideT = 0;
     e.stuckT = 0;
+    e.nearD = Infinity;
+    e.nearT = this.time;
     e.sx = to.x;
     e.sz = to.z;
     e.via = null;

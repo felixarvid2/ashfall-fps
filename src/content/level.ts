@@ -881,12 +881,13 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
   for (const [x, z] of [[108.5, -19], [140, 4], [157, -31], [104, -90], [146, -106], [120.5, 90]] as const) dress('ceiling_debris', x, z, 1.2, CYL(1, 1.2), x);
 
   // Gallery girders and railings along every rail (the rail boxes above are the colliders; visual only).
+  // The girders hang from y 4.3: above the Vault Matriarch's head (4.2 m).
   const girders = (x0: number, z0: number, x1: number, z1: number): void => {
     const len = Math.hypot(x1 - x0, z1 - z0);
-    const n = Math.round(len / 3.85);
+    const n = Math.round(len / 3.15);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n;
-      dress('gallery_girder', x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 1.5, null, x0 === x1 ? W : 0, VD - 0.75);
+      dress('gallery_girder', x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 1.25, null, x0 === x1 ? W : 0, VD - 0.5);
     }
   };
   for (const x of [89.5, 162.5]) {
@@ -895,6 +896,41 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
   }
   girders(89.5, -10.45, 162.5, -10.45);
   girders(89.5, -7.55, 162.5, -7.55);
+
+  // The freight stair down from the yard (x 35..84, z 74..84) and the exit corridor to gate_vault_x
+  // (x 42..84, z -151..-139). Wall bays stay clear of the baffles' ways past; nothing solid stands in the route.
+  bays(N, 74, [['d', 41.5], ['g', 55.5], ['d', 77]], 4.6);
+  bays(S, 84, [['g', 42.5], ['d', 57], ['b', 70], ['d', 78.5]], 4.6);
+  bays(N, -151, [['d', 48], ['g', 62.5], ['d', 78]], 4.6);
+  bays(S, -139, [['b', 49], ['d', 63], ['g', 81]], 4.6);
+  // Low ceiling runs and a few trailing roots (lowest tips about 3.6 m).
+  for (const [z, x0, x1] of [[79, 36, 83.5], [-145, 43, 83.5]] as const) {
+    for (let i = 0; i < 7; i++) {
+      dress(i % 3 === 1 ? 'ceiling_duct_cluster' : 'ceiling_beam_roots', x0 + ((i + 0.5) * (x1 - x0)) / 7, z, 1.9, null, i % 2 ? S : N, 4.1);
+    }
+  }
+  for (const [x, z] of [[44, 82], [57.5, 76], [74, 81.5], [67, -148], [52, -142]] as const) dress('hanging_vines', x, z, 2.4, null, x, 3.6);
+  // The exit frames the way back up: a blast frame before the gate (posts collide, 5 m passage).
+  dress('seed_lock_arch', 70, -145, 5.5, null, W);
+  for (const k of [-3.2, 3.2]) box(`col_vault_exit_arch_${k}`, 70, 2, -145 + k, 1, 4, 1.6, 'invisible');
+  // Overgrowth and leftovers along the foot of the walls (all visual; under knee height or flat to the wall).
+  for (const [x, z, h] of [[37, 74.7, 0.7], [48.6, 83.4, 0.8], [63.5, 83.3, 0.9], [66, 74.7, 0.8], [83, 83, 0.8], [44, -150.2, 0.9], [57, -139.8, 0.8], [68, -150.3, 0.7], [83, -140, 0.9]] as const) {
+    dress('root_mound', x, z, h, null, x);
+  }
+  for (const [x, z, h] of [[50.8, 74.7, 1.1], [63.2, 83.2, 1], [83.2, 74.8, 0.9], [43.5, -139.9, 1], [55.5, -150, 1.2], [70.5, -140.6, 0.9]] as const) {
+    dress('lumen_pod_cluster', x, z, h, null, x);
+  }
+  for (const [x, z, yaw] of [[66.5, 75.2, N], [47, 83, S], [73, -149.8, N]] as const) dress('ceiling_debris', x, z, 1, CYL(0.8, 0.9), yaw);
+  dress('cryo_seed_unit', 46.5, 74.9, 2.3, BOXC(2, 2.3, 1.5), N);
+  dress('cryo_seed_unit', 55.5, -139.9, 2.3, BOXC(2, 2.3, 1.5), S);
+  props.push({ asset: 'ashfall.props.control_terminal', pos: V(36.8, 0, 83.4), yaw: S, height: 1.6, collider: BOXC(0.88, 1.6, 0.68) });
+  props.push({ asset: 'ashfall.props.control_terminal', pos: V(45.2, 0, -150.5), yaw: N, height: 1.6, collider: BOXC(0.88, 1.6, 0.68) });
+  props.push({ asset: 'ashfall.props.pipe_section', pos: V(70, 0, 74.6), height: 1.2, collider: BOXC(6, 1.2, 1.11) });
+  // What the last shift left on the way out.
+  props.push({ asset: 'meshy.props.equipment_crates', pos: V(38.5, 0, 75), yaw: 0.2, height: 1, collider: BOXC(1.4, 1, 1) });
+  props.push({ asset: 'meshy.props.barrel_cluster', pos: V(81.5, 0, -150), yaw: 0.6, height: 1, collider: CYL(1, 0.8) });
+  props.push({ asset: 'meshy.props.fallen_operator', pos: V(59, 0, 74.9), yaw: 1.3, height: 0.8, collider: null });
+  props.push({ asset: 'meshy.props.damaged_radio', pos: V(57.8, 0, 74.8), yaw: -0.4, height: 0.45, collider: null });
 }
 
 // Outer invisible boundary walls (safety net around the playable envelope), derived from BOUNDS.
@@ -947,6 +983,8 @@ const slagLanes: LaneDef[] = [
   lane('slag_east', 'EAST FLANK', [V(66, 0, -46), V(66, 0, -40), V(62, 0, -43)], [V(50, 0, -43), V(40, 0, -40), V(26, 0, -34)]),
   lane('slag_rear_w', 'REAR - WEST', [V(-48, 0, 10), V(-48, 0, 6)], [V(-48, 0, -4), V(-40, 0, -14), V(-26, 0, -24)]),
   lane('slag_rear_e', 'REAR - EAST', [V(48, 0, 10), V(48, 0, 6)], [V(48, 0, -4), V(40, 0, -14), V(26, 0, -24)]),
+  // The Crucible Sow's way in: from the north end of the open floor, not from a far breach pocket.
+  lane('slag_boss', 'THE CRUCIBLE', [V(4, 0, -79), V(-4, 0, -79), V(12, 0, -76)], [V(0, 0, -62), V(0, 0, -44)]),
   lane('slag_air', 'AIR - NORTH', [V(-40, 18, -100), V(40, 18, -100), V(0, 20, -100)], [V(0, 12, -40)], true),
 ];
 const cinderLanes: LaneDef[] = [
@@ -955,6 +993,8 @@ const cinderLanes: LaneDef[] = [
   lane('cinder_w', 'WEST FLATS', [V(-211, 0, -12), V(-211, 0, -62), V(-211, 0, -100)], [V(-188, 0, -30), V(-160, 0, -36), V(-134, 0, -42)]),
   lane('cinder_nw', 'NORTH-WEST FLATS', [V(-212, 0, -112), V(-190, 0, -163), V(-212, 0, -160)], [V(-188, 0, -112), V(-160, 0, -84), V(-134, 0, -64)]),
   lane('cinder_n', 'NORTH DUNES', [V(-150, 0, -163), V(-120, 0, -163), V(-100, 0, -160)], [V(-135, 0, -128), V(-128, 0, -100), V(-122, 0, -72)]),
+  // The Dune Bombard walks in from the open west side, close enough to be seen and fought.
+  lane('cinder_boss', 'WEST DUNE', [V(-166, 0, -42), V(-162, 0, -62), V(-162, 0, -22)], [V(-146, 0, -42), V(-128, 0, -44)]),
   lane('cinder_emerge', 'THE ASH', [V(-125, 0, -48), V(-150, 0, -40), V(-132, 0, -76), V(-120, 0, -20)], []),
   lane('cinder_air', 'AIR - OPEN ASH', [V(-160, 18, 70), V(-200, 18, -20), V(-150, 18, -160)], [V(-140, 12, -40)], true),
 ];
@@ -1248,6 +1288,9 @@ const signs: SignDef[] = [
   { pos: V(-34.3, 4.5, 52), yaw: Math.PI / 2, width: 5, height: 1.4, style: 'stencil', lines: ['WEST GATE - ROUTE 7', 'CINDER FLATS. OPEN ASH.', 'THE OTHER GATES LOCK'] },
   { pos: V(34.3, 4.5, 79), yaw: -Math.PI / 2, width: 5, height: 1.4, style: 'stencil', lines: ['EAST STAIR - HYDROPONICS', 'VAULTS, LEVEL -3', 'THE OTHER GATES LOCK'] },
   { pos: V(62, 3.6, 74.2), yaw: 0, width: 4, height: 1.3, style: 'scrawl', lines: ['IT IS WARM DOWN THERE.', 'THE PLANTS TURN TO LOOK.'] },
+  { pos: V(49.45, 2.6, 77.25), yaw: -Math.PI / 2, width: 5, height: 1.2, style: 'stencil', lines: ['SEED NURSERY', 'BEAR RIGHT  >'] },
+  { pos: V(61.45, 2.6, 80.75), yaw: -Math.PI / 2, width: 5, height: 1.2, style: 'warning', lines: ['BIOHAZARD', '<  BEAR LEFT'] },
+  { pos: V(72.2, 4.5, -145), yaw: Math.PI / 2, width: 4, height: 0.9, style: 'stencil', lines: ['REFINERY - RELAY'] },
   { pos: V(110, 9, 38.7), yaw: 0, width: 7, height: 1.8, style: 'warning', lines: ['GREAT FARM', 'SPORE COUNT CRITICAL', 'SEED LOCKS UNSEALED'] },
   { pos: V(84.7, 3.4, -145), yaw: Math.PI / 2, width: 3.6, height: 1.2, style: 'stencil', lines: ['SERVICE TUNNEL 9', 'RELAY APPROACH'] },
   { pos: V(-62, 3.2, 47.6), yaw: 0, width: 4, height: 1.3, style: 'scrawl', lines: ['ROUTE 7', 'THE GROUND MOVES OUT THERE.', 'DO NOT STAND STILL.'] },

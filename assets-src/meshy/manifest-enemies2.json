@@ -195,5 +195,115 @@
     ],
     "credits": 59,
     "notes": ""
+  },
+  {
+    "id": "meshy.enemies.slag_brute",
+    "file": "meshy/enemies/slag_brute.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.3,
+    "tris": 6500,
+    "bytes": 824768,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Shield_Push_Left",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Slag Brute (Slag Fields shielded heavy)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c22e-3f0f-7590-a4c5-405e997f3093",
+      "01a2c22e-efa0-7228-a288-09f073760939",
+      "01a2c231-2b39-701c-bc97-dbddbc4b709e",
+      "01a2c232-ba8b-74a7-9c94-4fbb50e8d5e8"
+    ],
+    "credits": 56,
+    "notes": "the mesh came out without the concept shield; the door slab is built in code (render/enemies.ts)"
+  },
+  {
+    "id": "meshy.enemies.ash_lancer",
+    "file": "meshy/enemies/ash_lancer.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.4,
+    "tris": 6500,
+    "bytes": 751292,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stylish_Walk_inplace",
+      "attack": "Cowboy_Quick_Draw_Shooting",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Ash Lancer (Cinder Flats marksman)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c22e-4c1c-735f-9a3f-9d41f8a60272",
+      "01a2c22e-fa12-730f-8111-9ece5cda0796",
+      "01a2c231-3e39-7172-977a-9eed2b24c489",
+      "01a2c232-bda9-741f-8b5d-8c6fcad6077f"
+    ],
+    "credits": 56,
+    "notes": "tell: Cowboy_Quick_Draw_Shooting"
+  },
+  {
+    "id": "meshy.enemies.crucible_sow",
+    "file": "meshy/enemies/crucible_sow.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 4.0,
+    "tris": 20000,
+    "bytes": 1006568,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Charged_Spell_Cast",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Crucible Sow (Slag Fields mini-boss)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c22e-4593-7131-9837-937377d0c131",
+      "01a2c22f-0424-70f7-bfbf-706dc245f1d7",
+      "01a2c231-502a-7389-b1ec-eaf94dafc5c5",
+      "01a2c232-c012-7271-a7bc-2fe9a23fb8fa"
+    ],
+    "credits": 59,
+    "notes": "pour: Charged_Spell_Cast; slam: Charged_Ground_Slam; call: Chest_Pound_Taunt"
+  },
+  {
+    "id": "meshy.enemies.ash_bombard",
+    "file": "meshy/enemies/ash_bombard.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 4.2,
+    "tris": 20000,
+    "bytes": 1148620,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Charged_Spell_Cast",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Dune Bombard (Cinder Flats mini-boss)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c22e-52ee-7363-ac53-8e9e60b440b4",
+      "01a2c22f-0c93-711f-a04f-1934f21fda6c",
+      "01a2c231-6271-71a9-a3fa-c2b6de955fd7",
+      "01a2c232-c304-774f-b8ab-fb57611559f5"
+    ],
+    "credits": 59,
+    "notes": "barrage: Charged_Spell_Cast; vent: Charged_Ground_Slam; call: Chest_Pound_Taunt"
   }
 ]

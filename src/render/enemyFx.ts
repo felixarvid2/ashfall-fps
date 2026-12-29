@@ -4,7 +4,7 @@
  * snare around a rooted player. Timing uses sim time, so effects freeze with the sim during drafts.
  */
 import * as THREE from 'three';
-import { COLOSSUS, MATRIARCH, ROOT_HOUND, SPORE_CARRIER } from '../content/enemies';
+import { ASH_BOMBARD, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, ROOT_HOUND, SPORE_CARRIER } from '../content/enemies';
 import type { GameEvent, Vec3 } from '../sim/types';
 import { makeGlowTexture } from './textures';
 
@@ -21,6 +21,8 @@ const additive = (color: number) =>
 export class EnemyFx {
   readonly group = new THREE.Group();
   private live: Effect[] = [];
+  /** Where each mini-boss stood when it began its attack: slag and shells are lobbed from there. */
+  private origins = new Map<number, Vec3>();
   private queue: GameEvent[] = [];
   private glow = makeGlowTexture();
   private disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
@@ -36,6 +38,7 @@ export class EnemyFx {
     for (const f of this.live) this.drop(f);
     this.live.length = 0;
     this.queue.length = 0;
+    this.origins.clear();
   }
 
   private drop(f: Effect): void {
@@ -98,6 +101,9 @@ export class EnemyFx {
 
   private spawn(ev: GameEvent, now: number): void {
     if (ev.type === 'enemy_tell') {
+      if (ev.attack === 'pour' || ev.attack === 'barrage') this.origins.set(ev.id, ev.pos);
+      if (ev.attack === 'pour_spot') this.lob(ev.id, ev.pos, now, ev.duration, CRUCIBLE_SOW.pour.pool.radius, 0xff6a10, 3.6);
+      if (ev.attack === 'shell_spot') this.lob(ev.id, ev.pos, now, ev.duration, ASH_BOMBARD.barrage.radius, 0xffc030, 4.2);
       if (ev.attack !== 'eruption_spot') return;
       const R = MATRIARCH.eruption.radius;
       const g = new THREE.Group();
@@ -149,8 +155,14 @@ export class EnemyFx {
         });
         break;
       }
+      case 'slag_pool': {
+        const c = CRUCIBLE_SOW.pour.pool;
+        this.zone(pos, now, c.radius, c.duration, c.arm, 0xff5008, 0xff8a20, 0.35, THREE.AdditiveBlending);
+        break;
+      }
+      case 'vent':
       case 'shock': {
-        const P = COLOSSUS.shock;
+        const P = ev.attack === 'vent' ? ASH_BOMBARD.vent : COLOSSUS.shock;
         const g = new THREE.Group();
         const band = new THREE.Mesh(this.wall, additive(0xff8020));
         const rim = this.flat(this.edge, 0xffd070, 0.1);
@@ -189,6 +201,28 @@ export class EnemyFx {
       default:
         break;
     }
+  }
+
+  /** A marked ground circle that fills up while a glowing lump arcs onto it from the thrower. */
+  private lob(id: number, pos: Vec3, now: number, dur: number, radius: number, color: number, height: number): void {
+    const g = new THREE.Group();
+    const rim = this.flat(this.edge, color);
+    const fill = this.flat(this.disc, color, 0.06);
+    const ball = this.puff(color, 1.5, THREE.AdditiveBlending);
+    const core = this.puff(0xfff0c0, 0.7, THREE.AdditiveBlending);
+    rim.scale.setScalar(radius);
+    g.add(rim, fill, ball, core);
+    const from = this.origins.get(id) ?? pos;
+    const fx = from.x - pos.x, fy = from.y + height - pos.y, fz = from.z - pos.z;
+    this.add(g, pos, now, dur, (age, k) => {
+      fill.scale.setScalar(Math.max(0.05, radius * k));
+      fill.material.opacity = 0.12 + 0.3 * k;
+      rim.material.opacity = 0.6 + 0.4 * Math.sin(age * (10 + 22 * k));
+      ball.position.set(fx * (1 - k), fy * (1 - k) + Math.sin(Math.PI * k) * 9, fz * (1 - k));
+      core.position.copy(ball.position);
+      ball.material.opacity = 0.85;
+      core.material.opacity = 1;
+    });
   }
 
   update(time: number): void {

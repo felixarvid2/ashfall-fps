@@ -6,13 +6,13 @@ import { ASSETS } from '../content/assets';
 import type { AssetLibrary } from './assets';
 import { columnGeometry, makeFlameMaterial } from './shaders';
 import { EnemyFx } from './enemyFx';
-import { COLOSSUS, MATRIARCH } from '../content/enemies';
+import { ASH_BOMBARD, ASH_LANCER, COLOSSUS, CRUCIBLE_SOW, MATRIARCH } from '../content/enemies';
 import { makeGlowTexture, makeRingTexture } from './textures';
 
 type Logical = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death' | 'tell';
 
 /** Clips the AssetEntry clip map can't express (contract has no 'tell' key). */
-const TELL_CLIPS: Record<string, string> = { 'meshy.enemies.fire_bloater': 'Zombie_Scream' };
+const TELL_CLIPS: Record<string, string> = { 'meshy.enemies.fire_bloater': 'Zombie_Scream', 'meshy.enemies.ash_lancer': 'Cowboy_Quick_Draw_Shooting' };
 /**
  * Per-attack clips beyond the registry's clip map. `hit` is the fraction of the clip at which the blow
  * lands, so the clip is stretched to put it on the end of the sim's windup.
@@ -29,8 +29,19 @@ const ATTACK_CLIPS: Record<string, Record<string, { clip: string; hit: number }>
     shock: { clip: 'Charged_Ground_Slam', hit: 0.6 },
     call: { clip: 'Chest_Pound_Taunt', hit: 0.7 },
   },
+  'meshy.enemies.crucible_sow': {
+    pour: { clip: 'Charged_Spell_Cast', hit: 0.6 },
+    slam: { clip: 'Charged_Ground_Slam', hit: 0.6 },
+    call: { clip: 'Chest_Pound_Taunt', hit: 0.7 },
+  },
+  'meshy.enemies.ash_bombard': {
+    barrage: { clip: 'Charged_Spell_Cast', hit: 0.45 },
+    vent: { clip: 'Charged_Ground_Slam', hit: 0.6 },
+    call: { clip: 'Chest_Pound_Taunt', hit: 0.7 },
+  },
 };
-const isPlantBoss = (k: EnemyKind) => k === 'matriarch' || k === 'colossus';
+/** The four-metre bosses: slow gait, rise-from-the-floor spawn, core tells. */
+const isBigBoss = (k: EnemyKind) => k === 'matriarch' || k === 'colossus' || k === 'crucible_sow' || k === 'ash_bombard';
 /** Fraction of the attack clip crept through during windup (the attack then continues from there). */
 const WINDUP_FRAC = 0.3;
 
@@ -62,6 +73,11 @@ export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
   root_hound: { asset: 'meshy.enemies.root_hound', height: 1.15, yawOffset: PI, tell: 0x60ff90, head: 1.2, radius: 0.7 },
   matriarch: { asset: 'meshy.enemies.vault_matriarch', height: 4.2, yawOffset: PI, tell: 0xa0ff50, head: 4.4, radius: 1.8 },
   colossus: { asset: 'meshy.enemies.pyre_colossus', height: 4.2, yawOffset: PI, tell: 0xff6a18, head: 4.4, radius: 1.6 },
+  // Slag Fields and Cinder Flats natives and mini-bosses
+  slag_brute: { asset: 'meshy.enemies.slag_brute', height: 2.3, yawOffset: PI, tell: 0xffa020, head: 2.5, radius: 0.9 },
+  ash_lancer: { asset: 'meshy.enemies.ash_lancer', height: 2.4, yawOffset: PI, tell: 0x40ffe0, head: 2.6, radius: 0.5 },
+  crucible_sow: { asset: 'meshy.enemies.crucible_sow', height: 4.0, yawOffset: PI, tell: 0xff7a10, head: 4.2, radius: 1.8 },
+  ash_bombard: { asset: 'meshy.enemies.ash_bombard', height: 4.2, yawOffset: PI, tell: 0xffd040, head: 4.4, radius: 1.7 },
 };
 /** Walker skins, picked deterministically by enemy id (priest is the ~10% elite look). */
 const WALKER_SKINS: { asset: string; height: number }[] = [
@@ -137,6 +153,13 @@ class EnemyInst {
   coreRing: THREE.Sprite | null = null;
   lane: THREE.Mesh | null = null;
   laneMat: THREE.MeshBasicMaterial | null = null;
+  /** Slag Brute: the door-slab shield and back vent. Ash Lancer: the aim line. */
+  shield: THREE.Group | null = null;
+  shieldMat: THREE.MeshStandardMaterial | null = null;
+  vent: THREE.Sprite | null = null;
+  beam: THREE.Mesh | null = null;
+  beamMat: THREE.MeshBasicMaterial | null = null;
+  shieldDrop = 0;
   constructor(public kind: EnemyKind, public cfg: KindCfg) {}
 }
 
@@ -249,6 +272,7 @@ export class EnemiesView {
       }
     });
     if (kind === 'loader') this.buildClaw(e, cfg);
+    if (kind === 'slag_brute') this.buildShield(e);
     e.group.visible = false;
     this.group.add(e.group);
     return e;
@@ -292,6 +316,58 @@ export class EnemiesView {
     e.group.add(claw);
   }
 
+  /** The Slag Brute's furnace-door shield (held in front, dropped while open) and the glow of its back vent. */
+  private buildShield(e: EnemyInst): void {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 160;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#2c2521';
+    g.fillRect(0, 0, 128, 160);
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = i % 3 ? 'rgba(120,62,26,0.35)' : 'rgba(0,0,0,0.35)';
+      g.fillRect((i * 53) % 128, (i * 97) % 160, 2 + (i % 7), 2 + (i % 5));
+    }
+    g.save();
+    g.beginPath();
+    g.rect(10, 92, 108, 34);
+    g.clip();
+    g.fillStyle = '#b8891c';
+    g.fillRect(10, 92, 108, 34);
+    g.fillStyle = '#17130f';
+    for (let x = -30; x < 140; x += 30) {
+      g.beginPath();
+      g.moveTo(x, 126);
+      g.lineTo(x + 34, 92);
+      g.lineTo(x + 49, 92);
+      g.lineTo(x + 15, 126);
+      g.fill();
+    }
+    g.restore();
+    g.fillStyle = '#ff9a30';
+    g.fillRect(38, 30, 52, 7);
+    g.strokeStyle = '#6d5a48';
+    g.lineWidth = 7;
+    g.strokeRect(4, 4, 120, 152);
+    g.fillStyle = '#9a8670';
+    for (const x of [13, 115]) for (const y of [13, 49, 80, 147]) g.fillRect(x - 3, y - 3, 6, 6);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const face = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.55, roughness: 0.6 });
+    e.shieldMat = face;
+    const shield = new THREE.Group();
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.7, 0.14), face);
+    slab.castShadow = true;
+    shield.add(slab);
+    e.shield = shield;
+    e.group.add(shield);
+    const vent = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: 0xffa030, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9, fog: false }));
+    vent.position.set(0, 2.05, 0.7);
+    vent.renderOrder = 8;
+    e.vent = vent;
+    e.group.add(vent);
+  }
+
   private spr(color: number, size: number, tex = this.glow): THREE.Sprite {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity: 0, fog: false }));
     s.scale.setScalar(size);
@@ -322,6 +398,7 @@ export class EnemiesView {
         e.breakFlash = 0;
         e.extra.forEach((a) => a.reset());
         e.fromWindup = false;
+        e.shieldDrop = 0;
         e.group.scale.setScalar(1);
         e.lastPos.set(st.pos.x, st.pos.y, st.pos.z);
         e.speed = 0;
@@ -461,7 +538,7 @@ export class EnemiesView {
         const stalker = st.kind === 'vine_stalker';
         const moving = e.speed > 0.35 && st.state !== 'spawning' && (st.state !== 'recover' || stalker);
         if (moving) {
-          const heavy = st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'spore_carrier' || isPlantBoss(st.kind);
+          const heavy = st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'slag_brute' || st.kind === 'spore_carrier' || isBigBoss(st.kind);
           const quad = st.kind === 'hound' || st.kind === 'crawler' || st.kind === 'root_hound';
           const run = quad || stalker || (st.kind === 'walker' && e.speed > 3.2);
           const ts = heavy
@@ -547,7 +624,7 @@ export class EnemiesView {
       m.scale.setScalar(0.85 + 0.15 * p);
     } else if (st.state === 'spawning') {
       const p = prog;
-      sink = (1 - p) * (isPlantBoss(st.kind) ? cfg.height * 0.6 : 0.9);
+      sink = (1 - p) * (isBigBoss(st.kind) ? cfg.height * 0.6 : 0.9);
       m.scale.setScalar(0.7 + 0.3 * p);
     }
     if (dead) {
@@ -568,7 +645,61 @@ export class EnemiesView {
     this.applyEmissive(e, st, cfg, prog, time);
     this.updateTells(e, st, cfg, prog, time);
     if (st.kind === 'loader') this.updateClaw(e, st, prog, time);
-    if (isPlantBoss(st.kind)) this.updateBossTells(e, st, cfg, prog, time);
+    if (isBigBoss(st.kind)) this.updateBossTells(e, st, cfg, prog, time);
+    if (st.kind === 'slag_brute') this.updateShield(e, st, dt, time);
+    if (st.kind === 'ash_lancer') this.updateAimLine(e, st, prog, time);
+  }
+
+  private updateShield(e: EnemyInst, st: EnemyRenderState, dt: number, time: number): void {
+    const dead = st.state === 'dead';
+    const down = dead || !!st.shieldDown;
+    e.shieldDrop += ((down ? 1 : 0) - e.shieldDrop) * Math.min(1, dt * 9);
+    const k = e.shieldDrop;
+    const push = st.state === 'attack' ? 0.35 : st.state === 'windup' ? -0.2 : 0;
+    const s = e.shield!;
+    s.position.set(-0.3 - 0.45 * k, 1.15 - 0.85 * k, -1.0 - push);
+    s.rotation.set(-1.25 * k, 0.12, 0.35 * k);
+    s.visible = !dead || st.stateTime < 1.2;
+    // A hit on the slab flashes it hot, so blocked fire reads as blocked.
+    const hit = k < 0.5 ? Math.exp(-st.sinceHit * 10) : 0;
+    e.shieldMat!.emissive.setRGB(hit * 0.55, hit * 0.45, hit * 0.3);
+    const v = e.vent!;
+    v.visible = !dead;
+    v.scale.setScalar(0.85 + 0.18 * Math.sin(time * 6 + st.id));
+  }
+
+  /** The lance's aim line: faint and tracking, then solid red once locked, then the shot itself. */
+  private updateAimLine(e: EnemyInst, st: EnemyRenderState, prog: number, time: number): void {
+    if (!e.beam) {
+      e.beamMat = new THREE.MeshBasicMaterial({ color: 0x40ffe0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      e.beam = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5), e.beamMat);
+      e.beam.position.set(0, ASH_LANCER.muzzle, 0);
+      e.beam.rotation.order = 'YXZ';
+      e.beam.frustumCulled = false;
+      e.beam.renderOrder = 7;
+      e.group.add(e.beam);
+      e.tellSprite = this.spr(e.cfg.tell, 1);
+      e.tellSprite.position.set(0, 2.15, -0.3);
+      e.group.add(e.tellSprite);
+    }
+    const aim = st.aim;
+    const on = !!aim && (st.state === 'windup' || st.state === 'attack');
+    e.beam.visible = e.tellSprite!.visible = on;
+    if (!on) return;
+    const dx = aim.x - st.pos.x, dz = aim.z - st.pos.z, dy = aim.y - (st.pos.y + ASH_LANCER.muzzle);
+    const h = Math.hypot(dx, dz);
+    const len = Math.min(ASH_LANCER.range, Math.hypot(h, dy) + 6);
+    const locked = st.state === 'attack' || prog >= ASH_LANCER.lockAt;
+    const shot = st.state === 'attack';
+    const w = shot ? 0.32 : locked ? 0.09 : 0.035;
+    e.beam.rotation.set(Math.atan2(dy, h), Math.atan2(-dx, -dz) - st.yaw, 0);
+    e.beam.scale.set(w, w, len);
+    e.beamMat!.color.setHex(shot ? 0xd8fff8 : locked ? 0xff3020 : 0x40ffe0);
+    e.beamMat!.opacity = shot ? 1 - 0.6 * prog : locked ? 0.65 + 0.35 * Math.sin(time * 40) : 0.3 + 0.4 * prog;
+    const far = Math.min(3, Math.max(1, e.dist / 14));
+    e.tellSprite!.scale.setScalar((0.35 + prog * 0.9) * far);
+    (e.tellSprite!.material as THREE.SpriteMaterial).color.setHex(locked ? 0xff5030 : 0x40ffe0);
+    (e.tellSprite!.material as THREE.SpriteMaterial).opacity = 0.9;
   }
 
   private applyEmissive(e: EnemyInst, st: EnemyRenderState, cfg: KindCfg, prog: number, time: number): void {
@@ -618,7 +749,7 @@ export class EnemiesView {
     } else if (e.mark) e.mark.visible = false;
 
     // walker / bloater / slagborn / carrier / stalker: flare at the chest
-    if (st.kind === 'walker' || st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'spore_carrier' || st.kind === 'vine_stalker') {
+    if (st.kind === 'walker' || st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'spore_carrier' || st.kind === 'vine_stalker' || st.kind === 'slag_brute') {
       const big = st.kind === 'walker' || st.kind === 'vine_stalker' ? 1 : st.kind === 'bloater' || st.kind === 'spore_carrier' ? 2 : 1.6;
       if (!e.tellSprite) {
         e.tellSprite = this.spr(cfg.tell, 1);
@@ -744,14 +875,15 @@ export class EnemiesView {
       e.core.scale.setScalar((exposed ? 2.1 + 0.8 * p : 0.6 + 1.4 * prog) * Math.min(1.8, Math.max(1, e.dist / 14)));
     }
     const lane = (atk === 'sweep' || atk === 'wave') && (winding || (attacking && st.stateTime < 0.3));
-    const slam = atk === 'shock' && winding;
+    const slam = (atk === 'shock' || atk === 'slam' || atk === 'vent') && winding;
     e.lane!.visible = lane;
     e.slamRing!.visible = slam;
     if (lane || slam) {
       const k = winding ? prog : 1;
       const pulse = 0.65 + 0.35 * Math.sin(time * (10 + 22 * k));
       e.laneMat!.opacity = (0.1 + 0.34 * k) * pulse + 0.07;
-      if (slam) e.slamRing!.scale.setScalar(COLOSSUS.shock.impactRadius * (0.5 + 0.5 * k));
+      const radius = atk === 'slam' ? CRUCIBLE_SOW.slam.radius : atk === 'vent' ? ASH_BOMBARD.vent.impactRadius : COLOSSUS.shock.impactRadius;
+      if (slam) e.slamRing!.scale.setScalar(radius * (0.5 + 0.5 * k));
     }
   }
 

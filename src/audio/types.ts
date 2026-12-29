@@ -9,7 +9,7 @@ export type SfxId =
   | 'enemy_die' | 'walker_tell' | 'walker_growl' | 'hound_charge' | 'hound_lunge'
   | 'drone_hum' | 'drone_tell' | 'drone_flame' | 'loader_tell' | 'loader_swing' | 'loader_slam' | 'loader_call'
   | 'stalker_tell' | 'stalker_lunge' | 'spore_tell' | 'spore_vent' | 'root_tell' | 'root_snare'
-  | 'matriarch_tell' | 'matriarch_strike' | 'colossus_tell' | 'colossus_wave' | 'colossus_shock' | 'boss_call'
+  | 'matriarch_tell' | 'matriarch_strike' | 'colossus_tell' | 'colossus_wave' | 'colossus_shock' | 'boss_call' | 'lancer_tell' | 'lancer_shot'
   | 'lance_fire' | 'lance_charge' | 'lance_reload' | 'lance_empty' | 'lance_equip' | 'rivet_impact'
   | 'array_fire' | 'array_reload' | 'array_empty' | 'array_equip' | 'array_vent' | 'array_overheat'
   | 'lobber_fire' | 'lobber_reload' | 'lobber_empty' | 'lobber_equip' | 'lobber_blast' | 'canister_clunk'

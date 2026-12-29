@@ -480,14 +480,177 @@ export const COLOSSUS: ColossusProfile = {
   shock: { windup: 1.35, duration: 0.3, speed: 11, maxRadius: 20, damage: 30, recover: 2.8, impactRadius: 4, clearHeight: 0.4 },
 };
 
-export const BOSS_KINDS = ['loader', 'matriarch', 'colossus'] as const;
+/**
+ * Slag Brute (Slag Fields): a shielded heavy. Direct fire from its front arc is mostly stopped by the door
+ * slab; shots from behind (the glowing back vent) do extra damage. It turns slowly, and after a shield
+ * charge it stands open. Card procs, hazards and blasts ignore the shield.
+ */
+export interface BruteProfile extends BaseProfile {
+  kind: 'slag_brute';
+  speed: number;
+  /** Radians per second the body (and the shield) can turn. */
+  turnRate: number;
+  /** Half angle of the shielded front arc. */
+  shieldArcDeg: number;
+  frontMul: number;
+  /** Hits from further than this off the facing direction reach the back vent. */
+  ventArcDeg: number;
+  ventMul: number;
+  bashRange: number;
+  windup: number;
+  chargeSpeed: number;
+  chargeTime: number;
+  reach: number;
+  damage: number;
+  /** Open (shield down) after a charge. */
+  recover: number;
+}
+
+/**
+ * Ash Lancer (Cinder Flats): a long-range marksman for open ground. It keeps its distance, paints an aim line
+ * that tracks the player and locks near the end of the windup, then fires along it. Sidestep the locked line,
+ * break line of sight, or hit it hard enough to spoil the shot.
+ */
+export interface LancerProfile extends BaseProfile {
+  kind: 'ash_lancer';
+  speed: number;
+  keepMin: number;
+  keepMax: number;
+  cooldown: [number, number];
+  windup: number;
+  /** Fraction of the windup after which the aim line stops tracking. */
+  lockAt: number;
+  range: number;
+  /** Half width of the shot (player radius included). */
+  halfWidth: number;
+  damage: number;
+  recover: number;
+  /** Damage taken during one windup that spoils the shot. */
+  flinchDamage: number;
+  /** Height of the lance above its base. */
+  muzzle: number;
+}
+
+export interface SowProfile extends BossProfileBase {
+  kind: 'crucible_sow';
+  /** Lobs slag onto marked circles; each leaves a burning pool. */
+  pour: { range: number; windup: number; count: number; spread: [number, number]; damage: number; recover: number; duration: number; pool: ZoneDef };
+  /** Ladle slam around her. */
+  slam: { range: number; windup: number; duration: number; radius: number; damage: number; recover: number };
+}
+
+export interface BombardProfile extends BossProfileBase {
+  kind: 'ash_bombard';
+  /** Holds its ground inside this distance of the player. */
+  holdRange: number;
+  /** It only shells a player it can see within this distance; otherwise it walks closer. */
+  fireRange: number;
+  /** Walking barrage: `count` shells, one every `interval` seconds, each marked for `fall` seconds. */
+  barrage: { windup: number; count: number; interval: number; fall: number; radius: number; damage: number; lead: number; jitter: number; recover: number };
+  /** Breech vent: a ring that punishes hugging it; jump or dash through. */
+  vent: { range: number; windup: number; duration: number; speed: number; maxRadius: number; damage: number; recover: number; impactRadius: number; clearHeight: number };
+}
+
+export const SLAG_BRUTE: BruteProfile = {
+  kind: 'slag_brute',
+  name: 'Slag Brute',
+  hp: 210,
+  radius: 0.85,
+  height: 2.3,
+  heavy: true,
+  pushResist: 0,
+  cost: 7,
+  threat: 7,
+  spawnTime: 0.7,
+  speed: 2.1,
+  turnRate: 1.6,
+  shieldArcDeg: 65,
+  frontMul: 0.4,
+  ventArcDeg: 115,
+  ventMul: 1.75,
+  bashRange: 4.5,
+  windup: 0.85,
+  chargeSpeed: 11,
+  chargeTime: 0.45,
+  reach: 2.1,
+  damage: 20,
+  recover: 1.8,
+};
+
+export const ASH_LANCER: LancerProfile = {
+  kind: 'ash_lancer',
+  name: 'Ash Lancer',
+  hp: 55,
+  radius: 0.45,
+  height: 2.4,
+  heavy: false,
+  pushResist: 0.8,
+  cost: 4,
+  threat: 4,
+  spawnTime: 0.6,
+  speed: 3.4,
+  keepMin: 15,
+  keepMax: 32,
+  cooldown: [2.6, 4.2],
+  windup: 1.5,
+  lockAt: 0.7,
+  range: 55,
+  halfWidth: 0.75,
+  damage: 20,
+  recover: 1.1,
+  flinchDamage: 28,
+  muzzle: 1.6,
+};
+
+export const CRUCIBLE_SOW: SowProfile = {
+  kind: 'crucible_sow',
+  name: 'Crucible Sow',
+  hp: 1600,
+  radius: 1.5,
+  height: 4.0,
+  heavy: true,
+  pushResist: 0,
+  cost: 20,
+  threat: 20,
+  spawnTime: 1.6,
+  walkSpeed: 1.6,
+  attackDelay: 1.0,
+  coreMul: 2,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [6, 1] },
+  pour: { range: 34, windup: 1.4, count: 4, spread: [3.2, 6], damage: 18, recover: 2.6, duration: 0.45, pool: { radius: 2.4, duration: 8, arm: 0.5, dps: 11 } },
+  slam: { range: 6, windup: 1.1, duration: 0.35, radius: 5.5, damage: 28, recover: 2.6 },
+};
+
+export const ASH_BOMBARD: BombardProfile = {
+  kind: 'ash_bombard',
+  name: 'Dune Bombard',
+  hp: 1500,
+  radius: 1.5,
+  height: 4.2,
+  heavy: true,
+  pushResist: 0,
+  cost: 20,
+  threat: 20,
+  spawnTime: 1.6,
+  walkSpeed: 2.0,
+  attackDelay: 1.0,
+  coreMul: 2,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [8, 2] },
+  holdRange: 20,
+  fireRange: 42,
+  barrage: { windup: 1.3, count: 7, interval: 0.36, fall: 1.25, radius: 2.4, damage: 15, lead: 0.55, jitter: 1.6, recover: 2.8 },
+  vent: { range: 8, windup: 1.1, duration: 0.3, speed: 11, maxRadius: 14, damage: 24, recover: 2.4, impactRadius: 3.5, clearHeight: 0.4 },
+};
+
+export const BOSS_KINDS = ['loader', 'matriarch', 'colossus', 'crucible_sow', 'ash_bombard'] as const;
 export function isBoss(kind: EnemyKind): boolean {
-  return kind === 'loader' || kind === 'matriarch' || kind === 'colossus';
+  return (BOSS_KINDS as readonly EnemyKind[]).includes(kind);
 }
 
 export const ENEMIES = {
   walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN, crawler: CRAWLER,
   vine_stalker: VINE_STALKER, spore_carrier: SPORE_CARRIER, root_hound: ROOT_HOUND, matriarch: MATRIARCH, colossus: COLOSSUS,
+  slag_brute: SLAG_BRUTE, ash_lancer: ASH_LANCER, crucible_sow: CRUCIBLE_SOW, ash_bombard: ASH_BOMBARD,
 } as const;
 
 export type AnyEnemyProfile = (typeof ENEMIES)[EnemyKind];

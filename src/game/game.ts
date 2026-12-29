@@ -84,6 +84,10 @@ const ENEMY_AUDIO_TELL: Record<string, SfxId> = {
   root_hound: 'root_tell',
   matriarch: 'matriarch_tell',
   colossus: 'colossus_tell',
+  slag_brute: 'loader_tell',
+  ash_lancer: 'lancer_tell',
+  crucible_sow: 'colossus_tell',
+  ash_bombard: 'colossus_tell',
 };
 
 /** Release sounds of the Vaults natives and new bosses, by `kind:attack` (unlisted ones are silent). */
@@ -99,7 +103,18 @@ const ENEMY_AUDIO_ATTACK: Record<string, SfxId> = {
   'colossus:wave': 'colossus_wave',
   'colossus:shock': 'colossus_shock',
   'colossus:call': 'boss_call',
+  'slag_brute:bash': 'loader_swing',
+  'ash_lancer:lance': 'lancer_shot',
+  'crucible_sow:pour': 'colossus_wave',
+  'crucible_sow:slam': 'matriarch_strike',
+  'crucible_sow:call': 'boss_call',
+  'ash_bombard:barrage': 'colossus_wave',
+  'ash_bombard:shell': 'lobber_blast',
+  'ash_bombard:vent': 'colossus_shock',
+  'ash_bombard:call': 'boss_call',
 };
+/** Kinds whose releases come only from the table above (no fallback growl). */
+const TABLE_AUDIO: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['vine_stalker', 'spore_carrier', 'root_hound', 'matriarch', 'colossus', 'slag_brute', 'ash_lancer', 'crucible_sow', 'ash_bombard']);
 
 export class Game {
   private mode: Mode = 'loading';
@@ -556,18 +571,18 @@ export class Game {
         a.play(e.weapon === 'furnace_lobber' ? 'lobber_blast' : 'burst_proc', { pos: e.pos });
         break;
       case 'enemy_hit':
-        a.play(e.armorBreak ? 'armor_break' : e.kind === 'loader' || e.kind === 'colossus' ? 'impact_metal' : 'impact_flesh', { pos: e.point });
+        a.play(e.armorBreak ? 'armor_break' : e.kind === 'loader' || e.kind === 'colossus' || e.kind === 'ash_bombard' || e.kind === 'slag_brute' ? 'impact_metal' : 'impact_flesh', { pos: e.point });
         break;
       case 'enemy_die':
         a.play('enemy_die', { pos: e.pos });
         break;
       case 'enemy_tell':
-        if (e.attack === 'eruption_spot') break; // the eruption windup already sounded
+        if (e.attack.endsWith('_spot')) break; // the attack's own windup already sounded
         a.play(ENEMY_AUDIO_TELL[e.kind] ?? 'walker_tell', { pos: e.pos });
         break;
       case 'enemy_attack': {
         if (e.attack === 'snare') ui.banner('ROOTED — DASH TO BREAK AWAY', 'warn');
-        if (ENEMIES[e.kind] && (e.kind === 'vine_stalker' || e.kind === 'spore_carrier' || e.kind === 'root_hound' || e.kind === 'matriarch' || e.kind === 'colossus')) {
+        if (TABLE_AUDIO.has(e.kind)) {
           const sfx = ENEMY_AUDIO_ATTACK[`${e.kind}:${e.attack}`];
           if (sfx) a.play(sfx, { pos: e.pos });
           break;
