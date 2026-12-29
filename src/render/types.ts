@@ -70,7 +70,7 @@ export interface EnemyRenderState {
   /** Cargo Loader extras. */
   loader?: { attack: 'sweep' | 'slam' | 'call' | null; jointExposed: boolean; clawYaw: number };
   /** Vault Matriarch / Pyre Colossus extras. */
-  boss?: { attack: string | null; coreExposed: boolean };
+  boss?: { attack: string | null; coreExposed: boolean; /** Signal Warden: which way its beam sweeps (+1 or -1). */ dir?: number };
   /** Ash Lancer: the point its aim line runs to while it aims and fires. */
   aim?: Vec3;
   /** Slag Brute: the shield is lowered. */

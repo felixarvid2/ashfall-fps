@@ -342,8 +342,9 @@ const APPROACH: EncounterTemplate = {
       [
         { kind: 'walker', count: [8, 9], lanes: ['appr_west', 'appr_east'], burst: 4, gap: 4, pick: 'cycle', charge: 0.3 },
         { kind: 'hound', count: 2, lanes: ['appr_rear'], burst: 1, gap: 3, delay: 3 },
+        { kind: 'sapper', count: 1, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 1, delay: 2, pick: 'cycle' },
       ],
-      { liveCap: 14, budget: 18, advanceAt: 2, cooldown: 3 },
+      { liveCap: 15, budget: 21, advanceAt: 2, cooldown: 3 },
     ),
     wave(
       'LAST PACK',
@@ -352,8 +353,9 @@ const APPROACH: EncounterTemplate = {
         { kind: 'walker', count: [6, 8], lanes: ['appr_rear', 'appr_west', 'appr_east'], burst: 4, gap: 3.5, pick: 'cycle', delay: 1 },
         { kind: 'hound', count: 2, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 4, delay: 3, pick: 'cycle' },
         { kind: 'bloater', count: 2, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 6, delay: 5, pick: 'cycle' },
+        { kind: 'sapper', count: 2, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 5, delay: 2, pick: 'cycle' },
       ],
-      { liveCap: 16, budget: 34, advanceAt: 2, cooldown: 5 },
+      { liveCap: 18, budget: 40, advanceAt: 2, cooldown: 5 },
     ),
     wave(
       'SECOND SQUAD',
@@ -362,8 +364,9 @@ const APPROACH: EncounterTemplate = {
         { kind: 'drone', count: 2, lanes: ['appr_air'], burst: 1, gap: 5, delay: 3 },
         { kind: 'slagborn', count: 1, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 1, delay: 2, pick: 'cycle' },
         { kind: 'bloater', count: 1, lanes: ['appr_rear'], burst: 1, gap: 1, delay: 6 },
+        { kind: 'sapper', count: 2, lanes: ['appr_west', 'appr_east'], burst: 1, gap: 8, delay: 4, pick: 'cycle' },
       ],
-      { liveCap: 18, budget: 46, advanceAt: 0, cooldown: 3 },
+      { liveCap: 20, budget: 52, advanceAt: 0, cooldown: 3 },
     ),
   ],
 };
@@ -395,7 +398,8 @@ const RELAY: EncounterTemplate = {
   ],
 };
 
-export type RelayBoss = 'loader' | 'colossus';
+export type RelayBoss = 'loader' | 'colossus' | 'warden';
+export const RELAY_BOSSES: readonly RelayBoss[] = ['colossus', 'loader', 'warden'];
 
 const RELAY_ADDS = ['relay_west', 'relay_east', 'relay_north'];
 
@@ -413,9 +417,24 @@ const RELAY_COLOSSUS: EncounterTemplate = {
   ],
 };
 
+const RELAY_WARDEN: EncounterTemplate = {
+  arena: 'relay',
+  salvage: 100,
+  waves: [
+    wave('SIGNAL WARDEN', [{ kind: 'warden', count: 1, lanes: ['relay_loader'], burst: 1, gap: 1 }], {
+      liveCap: 20, budget: ENEMIES.warden.cost, advanceAt: 0, cooldown: 0, warn: 3.5, maxTime: 9999, resupply: RELAY_SUPPLY,
+    }),
+  ],
+  calls: [
+    { kind: 'walker', count: ENEMIES.warden.call.adds[0]!, lanes: RELAY_ADDS, burst: 3, gap: 1.6, pick: 'cycle', charge: 0.3 },
+    // Second call: the uplink wakes its drones.
+    { kind: 'drone', count: ENEMIES.warden.call.adds[1]!, lanes: ['relay_air'], burst: 1, gap: 2.2 },
+  ],
+};
+
 /** The relay boss pool: the run picks one per seed. */
 export function relayEncounter(boss: RelayBoss): EncounterTemplate {
-  return boss === 'colossus' ? RELAY_COLOSSUS : RELAY;
+  return boss === 'colossus' ? RELAY_COLOSSUS : boss === 'warden' ? RELAY_WARDEN : RELAY;
 }
 
 /**

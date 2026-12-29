@@ -3,6 +3,7 @@ import type { DraftOffer, Vec3 } from '../sim/types';
 import { getCard } from '../content/cards';
 import { AMMO_OF, AMMO_OF_PICKUP, AMMO_PICKUP, WEAPONS } from '../content/weapons';
 import { hashString } from '../core/rng';
+import { SAPPER, WARDEN } from '../content/enemies';
 import type { MainWeaponId, WeaponId } from '../sim/types';
 import { forwardOf } from './math';
 import type { EnemyManager } from '../sim/enemies/manager';
@@ -215,7 +216,26 @@ export class Bot {
   step(run: Run): Partial<InputSample> & { yaw: number; pitch: number } {
     const out = this.plan(run);
     this.leaveZones(run, out);
+    this.hopWarden(run, out);
     return out;
+  }
+
+  /** Jump the Signal Warden's beam and ring as they arrive (the telegraphs say when). */
+  private hopWarden(run: Run, out: Partial<InputSample>): void {
+    const states = run.enemies.renderStates(1);
+    const w = states.find((e) => e.kind === 'warden' && e.state !== 'dead');
+    if (!w) return;
+    const p = run.player.pos;
+    const d = Math.hypot(p.x - w.pos.x, p.z - w.pos.z);
+    for (const r of (run.enemies as Partial<EnemyManager>).zones?.rings ?? []) {
+      const gap = Math.hypot(p.x - r.x, p.z - r.z) - r.r;
+      if (gap > 0 && gap < r.speed * 0.2) out.jump = true;
+    }
+    if (w.state === 'attack' && w.boss?.attack === 'scythe' && d < WARDEN.scythe.range) {
+      const rate = (WARDEN.scythe.arcDeg * Math.PI) / 180 / WARDEN.scythe.duration;
+      const ahead = wrap(Math.atan2(-(p.x - w.pos.x), -(p.z - w.pos.z)) - w.yaw) * (w.boss.dir ?? 1);
+      if (ahead > 0 && ahead < rate * 0.2) out.jump = true;
+    }
   }
 
   /** Walk straight out of burning slag and spore clouds, whatever else was planned (any player does). */
@@ -229,6 +249,17 @@ export class Bot {
       const d = Math.hypot(dx, dz);
       if (d > z.def.radius + 0.4 || Math.abs(p.y - z.y) > 2.4) continue;
       const k = z.def.radius + 0.4 - d;
+      ax += d > 0.05 ? (dx / d) * k : k;
+      az += d > 0.05 ? (dz / d) * k : 0;
+    }
+    // Sapper mines: give a live one a wide berth.
+    for (const m of (run.enemies as Partial<EnemyManager>).mines ?? []) {
+      const dx = p.x - m.x;
+      const dz = p.z - m.z;
+      const d = Math.hypot(dx, dz);
+      const keep = m.fuse >= 0 ? SAPPER.mine.radius + 0.3 : SAPPER.mine.trigger + 0.5;
+      if (d > keep || Math.abs(p.y - m.y) > 2.2) continue;
+      const k = keep - d;
       ax += d > 0.05 ? (dx / d) * k : k;
       az += d > 0.05 ? (dz / d) * k : 0;
     }

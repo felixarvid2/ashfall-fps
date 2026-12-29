@@ -6,8 +6,10 @@ import { ASSETS } from '../content/assets';
 import type { AssetLibrary } from './assets';
 import { columnGeometry, makeFlameMaterial } from './shaders';
 import { EnemyFx } from './enemyFx';
-import { ASH_BOMBARD, ASH_LANCER, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, SLAG_FOREMAN } from '../content/enemies';
+import { ASH_BOMBARD, ASH_LANCER, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, SLAG_FOREMAN, WARDEN } from '../content/enemies';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeGlowTexture, makeRingTexture } from './textures';
+import { ECHO_AT } from '../sim/enemies/warden';
 
 type Logical = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death' | 'tell';
 
@@ -23,6 +25,7 @@ const ATTACK_CLIPS: Record<string, Record<string, { clip: string; hit: number }>
     slam: { clip: 'Charged_Ground_Slam', hit: 0.6 },
     call: { clip: 'Chest_Pound_Taunt', hit: 0.7 },
   },
+  'meshy.enemies.ash_sapper': { plant: { clip: 'Male_Bend_Over_Pick_Up', hit: 0.4 } },
   'meshy.enemies.vine_stalker': { dormant: { clip: 'CrouchLookAroundBow', hit: 0 } },
   'meshy.enemies.vault_matriarch': {
     sweep: { clip: 'Heavy_Hammer_Swing', hit: 0.5 },
@@ -46,7 +49,7 @@ const ATTACK_CLIPS: Record<string, Record<string, { clip: string; hit: number }>
   },
 };
 /** The four-metre bosses: slow gait, rise-from-the-floor spawn, core tells. */
-const isBigBoss = (k: EnemyKind) => k === 'matriarch' || k === 'colossus' || k === 'crucible_sow' || k === 'ash_bombard';
+const isBigBoss = (k: EnemyKind) => k === 'matriarch' || k === 'colossus' || k === 'crucible_sow' || k === 'ash_bombard' || k === 'warden';
 /** Fraction of the attack clip crept through during windup (the attack then continues from there). */
 const WINDUP_FRAC = 0.3;
 
@@ -83,6 +86,9 @@ export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
   ash_lancer: { asset: 'meshy.enemies.ash_lancer', height: 2.4, yawOffset: PI, tell: 0x40ffe0, head: 2.6, radius: 0.5 },
   crucible_sow: { asset: 'meshy.enemies.crucible_sow', height: 4.0, yawOffset: PI, tell: 0xff7a10, head: 4.2, radius: 1.8 },
   ash_bombard: { asset: 'meshy.enemies.ash_bombard', height: 4.2, yawOffset: PI, tell: 0xffd040, head: 4.4, radius: 1.7 },
+  // Relay boss pool and approach native
+  warden: { asset: 'meshy.enemies.signal_warden', height: 4.2, yawOffset: PI, tell: 0x70ff80, head: 4.8, radius: 1.8 },
+  sapper: { asset: 'meshy.enemies.ash_sapper', height: 1.85, yawOffset: PI, tell: 0xff5030, head: 2.0, radius: 0.55 },
   // Branch elites
   slag_foreman: { asset: 'meshy.enemies.slag_foreman', height: 2.5, yawOffset: PI, tell: 0xff8a20, head: 2.7, radius: 0.7 },
   ash_broodback: { asset: 'meshy.enemies.ash_broodback', height: 2.3, yawOffset: PI, tell: 0x8aff60, head: 2.5, radius: 0.9 },
@@ -170,6 +176,10 @@ class EnemyInst {
   beam: THREE.Mesh | null = null;
   beamMat: THREE.MeshBasicMaterial | null = null;
   shieldDrop = 0;
+  /** Signal Warden: the sweeping beam and the arc that shows which way it will travel. */
+  scythe: THREE.Mesh | null = null;
+  sweepArc: THREE.Mesh | null = null;
+  open = 0;
   constructor(public kind: EnemyKind, public cfg: KindCfg) {}
 }
 
@@ -382,6 +392,7 @@ export class EnemiesView {
         e.extra.forEach((a) => a.reset());
         e.fromWindup = false;
         e.shieldDrop = 0;
+        e.open = 0;
         e.group.scale.setScalar(1);
         e.lastPos.set(st.pos.x, st.pos.y, st.pos.z);
         e.speed = 0;
@@ -484,7 +495,7 @@ export class EnemiesView {
             this.play(e, 'idle', 0.05);
             break;
           case 'windup': {
-            const attack = st.boss?.attack ?? st.loader?.attack;
+            const attack = st.boss?.attack ?? st.loader?.attack ?? (st.kind === 'sapper' ? 'plant' : undefined);
             const named = attack ? e.extra.get(attack) : undefined;
             if (named) {
               const hit = ATTACK_CLIPS[cfg.asset]![attack!]!.hit;
@@ -534,7 +545,7 @@ export class EnemiesView {
                 : THREE.MathUtils.clamp(e.speed / 1.4, 0.7, 2);
           this.play(e, run ? 'run' : 'walk', 0.2, ts);
         } else this.play(e, 'idle', 0.2, 1);
-      } else if (st.state === 'windup' && !hasTell && !e.extra.has(st.boss?.attack ?? st.loader?.attack ?? '')) {
+      } else if (st.state === 'windup' && !hasTell && !e.extra.has(st.boss?.attack ?? st.loader?.attack ?? (st.kind === 'sapper' ? 'plant' : ''))) {
         // slow creep through the first part of the attack clip so the tell is readable
         const a = e.actions.get('attack');
         if (a) {
@@ -572,6 +583,23 @@ export class EnemiesView {
         m.rotation.z += t * 4;
         m.rotation.x += Math.min(1.2, t * 2.5);
         m.position.y -= Math.min(0.6, t * t * 3);
+      }
+    } else if (st.kind === 'warden') {
+      // Hangs a metre up; sinks and tips its eye down while open, shakes while winding up, topples when killed.
+      e.open += ((st.boss?.coreExposed ? 1 : 0) - e.open) * Math.min(1, dt * 5);
+      m.position.y = 0.75 - 0.6 * e.open + Math.sin(time * 1.6 + st.id) * 0.12;
+      m.rotation.x = 0.18 * e.open;
+      m.rotation.z = Math.sin(time * 0.7 + st.id) * 0.05;
+      if (st.state === 'windup') {
+        m.position.x = Math.sin(time * 47) * 0.05 * prog;
+        m.rotation.x = -0.16 * prog;
+      }
+      if (st.state === 'attack' && st.boss?.attack === 'scythe') m.rotation.z = (st.boss.dir ?? 1) * 0.22;
+      if (dead) {
+        const t = st.stateTime;
+        m.position.y = Math.max(-0.4, 0.75 - t * t * 2.4);
+        m.rotation.x = Math.min(1.3, t * 1.1);
+        m.rotation.z = Math.min(0.5, t * 0.7);
       }
     } else if (dormant(st)) {
       // lurking: pressed low into the growth
@@ -613,7 +641,8 @@ export class EnemiesView {
     if (st.kind === 'loader') this.updateLoaderTells(e, st, prog, time);
     if (st.kind === 'slag_foreman') this.updateAura(e, st, time);
     if (st.kind === 'ash_broodback' || st.kind === 'graft_tender') this.updateSacs(e, st, time);
-    if (isBigBoss(st.kind)) this.updateBossTells(e, st, cfg, prog, time);
+    if (st.kind === 'warden') this.updateWardenTells(e, st, cfg, prog, time);
+    else if (isBigBoss(st.kind)) this.updateBossTells(e, st, cfg, prog, time);
     if (st.kind === 'slag_brute') this.updateShield(e, st, dt, time);
     if (st.kind === 'ash_lancer') this.updateAimLine(e, st, prog, time);
   }
@@ -801,6 +830,87 @@ export class EnemiesView {
   }
 
   /** Exposed core glow, vine-lane / flame-cone ground telegraphs and the slam ring of the Vaults-era bosses. */
+  /** The Signal Warden's eye (lit while winding up, cyan and ringed while open) and its three ground tells. */
+  private updateWardenTells(e: EnemyInst, st: EnemyRenderState, cfg: KindCfg, prog: number, time: number): void {
+    const L = WARDEN.lattice;
+    const S = WARDEN.scythe;
+    if (!e.core) {
+      e.core = this.spr(0x70ff80, 1.2);
+      e.core.position.set(0, cfg.height * 0.58, -1.1);
+      e.coreRing = this.spr(0xc8ffff, 1, this.ring);
+      e.coreRing.renderOrder = 9;
+      e.coreRing.position.copy(e.core.position);
+      e.laneMat = new THREE.MeshBasicMaterial({ color: 0x50ffa0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const strips: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < L.spokes; i++) {
+        const a = ((i - (L.spokes - 1) / 2) * L.spreadDeg * Math.PI) / 180;
+        strips.push(new THREE.PlaneGeometry(L.halfWidth * 2, L.range - 2).rotateX(-Math.PI / 2).translate(0, 0, -(L.range + 2) / 2).rotateY(a));
+      }
+      e.lane = new THREE.Mesh(mergeGeometries(strips)!, e.laneMat);
+      e.lane.position.y = 0.1;
+      e.slamRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2), e.laneMat);
+      e.slamRing.position.y = 0.11;
+      e.scythe = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, -0.5), e.laneMat);
+      e.scythe.position.y = 0.35;
+      e.scythe.frustumCulled = false;
+      e.sweepArc = new THREE.Mesh(new THREE.BufferGeometry(), e.laneMat);
+      e.sweepArc.position.y = 0.09;
+      e.group.add(e.core, e.coreRing, e.lane, e.slamRing, e.scythe, e.sweepArc);
+    }
+    const atk = st.state === 'dead' ? null : (st.boss?.attack ?? null);
+    const winding = st.state === 'windup';
+    const attacking = st.state === 'attack';
+    const exposed = !!st.boss?.coreExposed && st.state !== 'dead';
+    // The eye rides the procedural body.
+    e.core.position.y = cfg.height * 0.58 + e.model.position.y;
+    e.coreRing!.position.y = e.core.position.y;
+    const far = Math.min(1.8, Math.max(1, e.dist / 14));
+    e.core.visible = exposed || winding;
+    e.coreRing!.visible = exposed;
+    if (e.core.visible) {
+      const p = 0.65 + 0.35 * Math.sin(time * (exposed ? 14 : 24));
+      const mat = e.core.material as THREE.SpriteMaterial;
+      mat.color.setHex(exposed ? 0x60f0ff : 0x70ff80);
+      mat.opacity = exposed ? 0.55 + 0.4 * p : 0.3 + 0.5 * prog;
+      e.core.scale.setScalar((exposed ? 1.5 + 0.6 * p : 0.6 + 1.4 * prog) * far);
+      const k = (time * 1.8) % 1;
+      (e.coreRing!.material as THREE.SpriteMaterial).opacity = 0.35 + 0.65 * k;
+      e.coreRing!.scale.setScalar((3 - 2 * k) * far);
+    }
+    // The lattice's echo: the same fan turned half a lane, shown as a warning until it fires.
+    const echo = atk === 'lattice' && attacking && st.stateTime > 0.25;
+    e.lane!.rotation.y = echo ? ((L.spreadDeg / 2) * Math.PI) / 180 : 0;
+    const blow = attacking && (st.stateTime < 0.25 || echo);
+    e.lane!.visible = atk === 'lattice' && (winding || blow);
+    e.slamRing!.visible = atk === 'nova' && winding;
+    e.scythe!.visible = atk === 'scythe' && (winding || attacking);
+    e.sweepArc!.visible = atk === 'scythe' && winding;
+    if (!atk || atk === 'call') return;
+    const pulse = 0.65 + 0.35 * Math.sin(time * (10 + 22 * prog));
+    // One material serves every tell of the attack in progress.
+    const sinceEcho = st.stateTime - ECHO_AT;
+    if (echo) {
+      e.laneMat!.opacity = sinceEcho < 0 ? 0.22 + 0.16 * pulse : Math.max(0, 0.85 - sinceEcho * 2.8);
+      return;
+    }
+    e.laneMat!.opacity = winding ? (0.1 + 0.35 * prog) * pulse + 0.08 : atk === 'scythe' ? 0.9 : Math.max(0, 0.85 - st.stateTime * 2.5);
+    if (atk === 'nova') e.slamRing!.scale.setScalar(WARDEN.nova.impactRadius * (0.55 + 0.45 * prog));
+    if (atk === 'scythe') {
+      e.scythe!.scale.set(winding ? 0.12 : 0.32, winding ? 0.06 : 0.22, S.range);
+      if (winding) {
+        const dir = st.boss?.dir ?? 1;
+        const key = dir > 0 ? 1 : 2;
+        let geo = arcGeoCache.get(key);
+        if (!geo) {
+          const arc = (S.arcDeg * Math.PI) / 180;
+          geo = new THREE.RingGeometry(5, 5.5, 48, 1, Math.PI / 2 - (dir > 0 ? 0 : arc), arc).rotateX(-Math.PI / 2);
+          arcGeoCache.set(key, geo);
+        }
+        e.sweepArc!.geometry = geo;
+      }
+    }
+  }
+
   private updateBossTells(e: EnemyInst, st: EnemyRenderState, cfg: KindCfg, prog: number, time: number): void {
     const plant = st.kind === 'matriarch';
     const atk = st.boss?.attack ?? null;

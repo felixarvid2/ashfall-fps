@@ -1,9 +1,11 @@
-import { BLOATER, COLOSSUS, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, CRUCIBLE_SOW, ASH_BROODBACK, DRONE, ENEMIES, GRAFT_TENDER, HOUND, isBoss, SLAG_FOREMAN, LOADER, OUT_OF_BOUNDS_TIME, ROOT_HOUND, SLAGBORN, SPORE_CARRIER, WALKER } from '../../content/enemies';
+import { BLOATER, COLOSSUS, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, CRUCIBLE_SOW, ASH_BROODBACK, DRONE, ENEMIES, GRAFT_TENDER, HOUND, isBoss, SLAG_FOREMAN, LOADER, OUT_OF_BOUNDS_TIME, ROOT_HOUND, SLAGBORN, SAPPER, SPORE_CARRIER, WALKER } from '../../content/enemies';
 import { updateBoss } from './bosses';
 import { updateElite } from './elites';
 import { updateCarrier, updateRootHound, updateStalker } from './natives';
 import { bruteDamageMul, updateBrute, updateLancer, updateSectorBoss } from './sectors';
 import { ZoneField } from './zones';
+import { updateSapper } from './sapper';
+import { updateWarden } from './warden';
 import type { ArenaDef, LaneDef, LevelDef } from '../../content/levelTypes';
 import type { PhysicsQueries } from '../../physics/types';
 import type { EnemyRenderState, ProjectileRenderState } from '../../render/types';
@@ -56,6 +58,7 @@ export interface AiKit {
   release(e: Enemy, attack: string, pos?: Vec3): void;
   callAdds(e: Enemy, phase: number, lead: number): void;
   sporeCloud(e: Enemy): void;
+  layMine(e: Enemy): void;
   firePatch(e: Enemy, pos: Vec3): void;
   /** Crucible Sow: a burning slag pool on the floor. */
   slagPool(e: Enemy, pos: Vec3): void;
@@ -173,7 +176,18 @@ const STRAGGLERS = 3;
 /** Longest walk to the player for which an enemy outside its arena still counts as on its way (m). */
 const ROUTE_LEASH = 140;
 
+/** A proximity mine an Ash Sapper left on the deck. `fuse` < 0 until something trips it. */
+export interface Mine {
+  owner: number;
+  x: number;
+  y: number;
+  z: number;
+  age: number;
+  fuse: number;
+}
+
 export class EnemyManager {
+  readonly mines: Mine[] = [];
   private level: LevelDef;
   private phys: PhysicsQueries;
   private rng: Rng;
@@ -255,6 +269,7 @@ export class EnemyManager {
       release: (e, attack, pos) => m.release(e, attack, pos),
       callAdds: (e, phase, lead) => m.calls.push({ loader: e.id, phase, lead }),
       sporeCloud: (e) => m.sporeCloud(e),
+      layMine: (e) => m.layMine(e),
       firePatch: (e, pos) => {
         m.zones.add('fire', pos, COLOSSUS.wave.patch);
         m.emit({ type: 'enemy_attack', id: e.id, kind: e.kind, attack: 'fire_patch', pos });
@@ -271,6 +286,45 @@ export class EnemyManager {
         m.release(e, 'snare', { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z });
       },
     };
+  }
+
+  private layMine(e: Enemy): void {
+    const own = this.mines.filter((m) => m.owner === e.id);
+    if (own.length >= SAPPER.maxMines) this.removeMine(own[0]!, 'mine_dud');
+    const mine = { owner: e.id, x: e.x, y: e.y, z: e.z, age: 0, fuse: -1 };
+    this.mines.push(mine);
+    this.mineEvent(mine, 'mine_laid');
+  }
+
+  private mineEvent(m: Mine, attack: 'mine_laid' | 'mine_trip' | 'mine_blow' | 'mine_dud'): void {
+    this.emit({ type: 'enemy_attack', id: m.owner, kind: 'sapper', attack, pos: { x: m.x, y: m.y, z: m.z } });
+  }
+
+  private removeMine(m: Mine, why: 'mine_blow' | 'mine_dud'): void {
+    const i = this.mines.indexOf(m);
+    if (i < 0) return;
+    this.mines.splice(i, 1);
+    this.mineEvent(m, why);
+  }
+
+  private stepMines(dt: number, pl: PlayerTarget): void {
+    const P = SAPPER.mine;
+    for (let i = this.mines.length - 1; i >= 0; i--) {
+      const m = this.mines[i]!;
+      m.age += dt;
+      const d = Math.hypot(pl.pos.x - m.x, pl.pos.z - m.z);
+      const level = Math.abs(pl.pos.y - m.y) < 2.2;
+      if (m.fuse >= 0) {
+        m.fuse -= dt;
+        if (m.fuse > 0) continue;
+        this.removeMine(m, 'mine_blow');
+        if (pl.alive && level && d <= P.radius) pl.hurt(P.damage, { x: m.x, y: m.y + 0.3, z: m.z });
+      } else if (m.age >= P.life) this.removeMine(m, 'mine_dud');
+      else if (m.age >= P.arm && pl.alive && level && d <= P.trigger) {
+        m.fuse = P.fuse;
+        this.mineEvent(m, 'mine_trip');
+      }
+    }
   }
 
   private sporeCloud(e: Enemy): void {
@@ -568,6 +622,7 @@ export class EnemyManager {
     this.projs.length = 0;
     this.calls.length = 0;
     this.zones.clear();
+    this.mines.length = 0;
     this.rootReadyAt = 0;
     this.live = 0;
   }
@@ -614,7 +669,7 @@ export class EnemyManager {
       if (e.kind === 'slag_brute') rs.shieldDown = e.state === 'recover';
       if (!e.dead && this.warded(e)) rs.warded = true;
       if (e.kind === 'graft_tender' && !e.dead && this.regrowing(e)) rs.healing = true;
-      if (e.kind !== 'loader' && isBoss(e.kind)) rs.boss = { attack: e.attack, coreExposed: e.exposed };
+      if (e.kind !== 'loader' && isBoss(e.kind)) rs.boss = { attack: e.attack, coreExposed: e.exposed, ...(e.kind === 'warden' ? { dir: e.side } : {}) };
       out.push(rs);
     }
     return out;
@@ -663,6 +718,7 @@ export class EnemyManager {
     }
     this.stepProjectiles(dt, pl);
     this.zones.step(dt, pl);
+    this.stepMines(dt, pl);
     // Recycle corpses.
     for (let i = this.active.length - 1; i >= 0; i--) {
       const e = this.active[i]!;
@@ -722,6 +778,8 @@ export class EnemyManager {
   }
 
   private kill(e: Enemy, origin: DamageOrigin): void {
+    // A sapper's mines die with it.
+    if (e.kind === 'sapper') for (const m of this.mines.filter((x) => x.owner === e.id)) this.removeMine(m, 'mine_dud');
     e.dead = true;
     e.state = 'dead';
     e.stateT = 0;
@@ -982,6 +1040,12 @@ export class EnemyManager {
       case 'matriarch':
       case 'colossus':
         updateBoss(this.kit, e, dt, pl);
+        break;
+      case 'warden':
+        updateWarden(this.kit, e, dt, pl);
+        break;
+      case 'sapper':
+        updateSapper(this.kit, e, dt, pl);
         break;
       case 'slag_foreman':
       case 'ash_broodback':

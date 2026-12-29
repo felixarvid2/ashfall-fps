@@ -487,6 +487,33 @@ export const COLOSSUS: ColossusProfile = {
   shock: { windup: 1.35, duration: 0.3, speed: 11, maxRadius: 20, damage: 23, recover: 2.8, impactRadius: 4, clearHeight: 0.4 },
 };
 
+/** Signal Warden: a hovering relay construct. It never lunges; it draws lines on the deck and sweeps a beam. */
+export interface WardenProfile extends BossProfileBase {
+  kind: 'warden';
+  /** A fan of `spokes` straight arc lanes, `spreadDeg` apart, the middle one on the player; then an echo half a lane over. */
+  lattice: { range: number; spokes: number; spreadDeg: number; halfWidth: number; windup: number; duration: number; damage: number; recover: number };
+  /** A shin-high beam sweeping `arcDeg` around the Warden: jump it, dash through it or stand behind cover. */
+  scythe: { range: number; arcDeg: number; windup: number; duration: number; damage: number; recover: number; clearHeight: number };
+  /** Point-blank answer: a ring like the other bosses'. */
+  nova: { range: number; windup: number; duration: number; speed: number; maxRadius: number; damage: number; recover: number; impactRadius: number; clearHeight: number };
+}
+
+/**
+ * Ash Sapper (relay approach): keeps its distance and seeds the ground with proximity mines. A mine arms,
+ * trips when the player comes close and bursts after a short fuse. Killing the sapper defuses its mines.
+ */
+export interface SapperProfile extends BaseProfile {
+  kind: 'sapper';
+  speed: number;
+  keepMin: number;
+  keepMax: number;
+  plantEvery: number;
+  windup: number;
+  recover: number;
+  maxMines: number;
+  mine: { arm: number; trigger: number; fuse: number; radius: number; damage: number; life: number };
+}
+
 /**
  * Slag Brute (Slag Fields): a shielded heavy. Direct fire from its front arc is mostly stopped by the door
  * slab; shots from behind (the glowing back vent) do extra damage. It turns slowly, and after a shield
@@ -688,7 +715,49 @@ export const GRAFT_TENDER: EliteProfile = {
   speed: 2.2, windup: 0.7, damage: 16, regen: { delay: 1.5, perSec: 45 },
 };
 
-export const BOSS_KINDS = ['loader', 'matriarch', 'colossus', 'crucible_sow', 'ash_bombard'] as const;
+export const WARDEN: WardenProfile = {
+  kind: 'warden',
+  name: 'Signal Warden',
+  hp: 5600,
+  radius: 1.6,
+  height: 4.2,
+  heavy: true,
+  pushResist: 0,
+  cost: 20,
+  threat: 20,
+  spawnTime: 1.6,
+  walkSpeed: 2.3,
+  attackDelay: 0.9,
+  coreMul: 2,
+  shellMul: 0.6,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [7, 4] },
+  lattice: { range: 32, spokes: 5, spreadDeg: 24, halfWidth: 1.0, windup: 1.3, duration: 1.05, damage: 18, recover: 2.6 },
+  scythe: { range: 24, arcDeg: 220, windup: 1.3, duration: 2.2, damage: 26, recover: 2.8, clearHeight: 0.4 },
+  nova: { range: 7.5, windup: 1.1, duration: 0.3, speed: 11, maxRadius: 16, damage: 22, recover: 2.4, impactRadius: 5, clearHeight: 0.4 },
+};
+
+export const SAPPER: SapperProfile = {
+  kind: 'sapper',
+  name: 'Ash Sapper',
+  hp: 65,
+  radius: 0.55,
+  height: 1.85,
+  heavy: false,
+  pushResist: 0.7,
+  cost: 3,
+  threat: 3,
+  spawnTime: 0.6,
+  speed: 3.6,
+  keepMin: 8,
+  keepMax: 17,
+  plantEvery: 3.4,
+  windup: 0.6,
+  recover: 0.4,
+  maxMines: 3,
+  mine: { arm: 1.0, trigger: 2.3, fuse: 0.55, radius: 3.2, damage: 20, life: 22 },
+};
+
+export const BOSS_KINDS = ['warden', 'loader', 'matriarch', 'colossus', 'crucible_sow', 'ash_bombard'] as const;
 export function isBoss(kind: EnemyKind): boolean {
   return (BOSS_KINDS as readonly EnemyKind[]).includes(kind);
 }
@@ -697,6 +766,7 @@ export const ENEMIES = {
   walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN, crawler: CRAWLER,
   vine_stalker: VINE_STALKER, spore_carrier: SPORE_CARRIER, root_hound: ROOT_HOUND, matriarch: MATRIARCH, colossus: COLOSSUS,
   slag_brute: SLAG_BRUTE, ash_lancer: ASH_LANCER, crucible_sow: CRUCIBLE_SOW, ash_bombard: ASH_BOMBARD,
+  warden: WARDEN, sapper: SAPPER,
   slag_foreman: SLAG_FOREMAN, ash_broodback: ASH_BROODBACK, graft_tender: GRAFT_TENDER,
 } as const;
 

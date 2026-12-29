@@ -21,6 +21,16 @@ const CODEX: { img: string; name: string; note: string }[] = [
     note: 'A Smelter giant that would not burn out. Jump its ground ring; the plating holds until the furnace core opens.',
   },
   {
+    img: 'ui/codex_signal_warden.webp',
+    name: 'Signal Warden',
+    note: 'The uplink grew a keeper. Step between its lines, jump the sweeping beam, and shoot the eye when the shutters open.',
+  },
+  {
+    img: 'ui/codex_ash_sapper.webp',
+    name: 'Ash Sapper',
+    note: 'It seeds the approach with mines. A tripped mine gives you a moment to get clear; kill the sapper and its mines go dark.',
+  },
+  {
     img: 'ui/codex_vault_matriarch.webp',
     name: 'Vault Matriarch',
     note: 'The Vaults grew a mother. Step off the vine lane and root circles, then shoot the open core; the rest is bark.',

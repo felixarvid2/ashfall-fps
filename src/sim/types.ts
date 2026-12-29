@@ -400,6 +400,7 @@ export type EnemyKind =
   | 'walker' | 'hound' | 'drone' | 'loader' | 'bloater' | 'slagborn' | 'crawler'
   // Hydroponic Vaults natives and the new bosses (profiles in content/enemies.ts)
   | 'vine_stalker' | 'spore_carrier' | 'root_hound' | 'matriarch' | 'colossus'
+  | 'warden' | 'sapper'
   // Slag Fields / Cinder Flats natives and mini-bosses
   | 'slag_brute' | 'ash_lancer' | 'crucible_sow' | 'ash_bombard'
   // Branch elites

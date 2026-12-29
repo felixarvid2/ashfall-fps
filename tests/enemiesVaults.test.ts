@@ -205,19 +205,20 @@ describe('seeded boss choice and the root on the player', async () => {
   const { Run } = await import('../src/game/run');
   const { DEFAULT_FACTORIES } = await import('../src/game/factories');
   const { PhysicsWorld } = await import('../src/physics/world');
-  const make = async (seed: string, boss?: 'loader' | 'colossus') =>
+  const make = async (seed: string, boss?: 'loader' | 'colossus' | 'warden') =>
     new Run({ level: REFINERY, seed, starter: 'coil_carbine', boss }, await PhysicsWorld.create(REFINERY), DEFAULT_FACTORIES);
 
-  it('is deterministic per seed, offers both bosses, and can be overridden', async () => {
+  it('is deterministic per seed, offers every boss, and can be overridden', async () => {
     const seen = new Set<string>();
     for (const seed of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']) {
       const a = await make(seed);
       expect((await make(seed)).relayBoss).toBe(a.relayBoss);
       seen.add(a.relayBoss);
     }
-    expect(seen.size).toBe(2);
+    expect(seen.size).toBe(3);
     expect((await make('A', 'colossus')).relayBoss).toBe('colossus');
     expect((await make('A', 'loader')).relayBoss).toBe('loader');
+    expect((await make('A', 'warden')).relayBoss).toBe('warden');
   });
 });
 

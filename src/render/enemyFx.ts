@@ -4,7 +4,7 @@
  * snare around a rooted player. Timing uses sim time, so effects freeze with the sim during drafts.
  */
 import * as THREE from 'three';
-import { ASH_BOMBARD, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, ROOT_HOUND, SPORE_CARRIER } from '../content/enemies';
+import { ASH_BOMBARD, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, ROOT_HOUND, SAPPER, SPORE_CARRIER, WARDEN } from '../content/enemies';
 import type { GameEvent, Vec3 } from '../sim/types';
 import { makeGlowTexture } from './textures';
 
@@ -13,7 +13,11 @@ interface Effect {
   born: number;
   life: number;
   update(age: number, k: number): void;
+  /** Sapper mines: found again by their spot when they trip, burst or go dark. */
+  key?: string;
 }
+
+const mineKey = (p: Vec3) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`;
 
 const additive = (color: number) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -28,6 +32,7 @@ export class EnemyFx {
   private disc = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
   private edge = new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2);
   private spike = new THREE.ConeGeometry(0.15, 1.2, 5).translate(0, 0.6, 0);
+  private puck = new THREE.CylinderGeometry(0.34, 0.44, 0.2, 14).translate(0, 0.1, 0);
   private wall = new THREE.CylinderGeometry(1, 1, 0.55, 64, 1, true).translate(0, 0.28, 0);
 
   handleEvent(ev: GameEvent): void {
@@ -165,12 +170,24 @@ export class EnemyFx {
         this.zone(pos, now, c.radius, c.duration, c.arm, 0xff5008, 0xff8a20, 0.35, THREE.AdditiveBlending);
         break;
       }
+      case 'mine_laid':
+        this.mine(pos, now);
+        break;
+      case 'mine_trip':
+        this.trip(pos, now);
+        break;
+      case 'mine_blow':
+      case 'mine_dud':
+        for (const f of this.live) if (f.key === mineKey(pos)) f.life = 0;
+        break;
+      case 'nova':
       case 'vent':
       case 'shock': {
-        const P = ev.attack === 'vent' ? ASH_BOMBARD.vent : COLOSSUS.shock;
+        const P = ev.attack === 'vent' ? ASH_BOMBARD.vent : ev.attack === 'nova' ? WARDEN.nova : COLOSSUS.shock;
+        const green = ev.attack === 'nova';
         const g = new THREE.Group();
-        const band = new THREE.Mesh(this.wall, additive(0xff8020));
-        const rim = this.flat(this.edge, 0xffd070, 0.1);
+        const band = new THREE.Mesh(this.wall, additive(green ? 0x30ff90 : 0xff8020));
+        const rim = this.flat(this.edge, green ? 0xc0ffe0 : 0xffd070, 0.1);
         g.add(band, rim);
         const life = (P.maxRadius - P.impactRadius) / P.speed;
         this.add(g, pos, now, life, (age, k) => {
@@ -206,6 +223,42 @@ export class EnemyFx {
       default:
         break;
     }
+  }
+
+  /** A squat disc with a lamp: dim while arming, a slow red blink once live, with its trip circle faint around it. */
+  private mine(pos: Vec3, now: number): void {
+    const P = SAPPER.mine;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(this.puck, new THREE.MeshStandardMaterial({ color: 0x4a4230, metalness: 0.6, roughness: 0.55 }));
+    const lamp = this.puff(0xff3020, 0.55, THREE.AdditiveBlending);
+    lamp.position.y = 0.3;
+    const rim = this.flat(this.edge, 0xff3020, 0.04);
+    rim.scale.setScalar(P.trigger);
+    g.add(body, lamp, rim);
+    this.add(g, pos, now, P.life + 0.1, (age) => {
+      const armed = age >= P.arm;
+      lamp.material.opacity = armed ? 0.35 + 0.65 * Math.max(0, Math.sin(age * 5)) : 0.15;
+      rim.material.opacity = armed ? 0.3 : 0.1;
+    });
+    this.live[this.live.length - 1]!.key = mineKey(pos);
+  }
+
+  /** The fuse: the blast circle fills and the lamp races. */
+  private trip(pos: Vec3, now: number): void {
+    const P = SAPPER.mine;
+    const g = new THREE.Group();
+    const rim = this.flat(this.edge, 0xff4020);
+    const fill = this.flat(this.disc, 0xff3010, 0.06);
+    const lamp = this.puff(0xffd0a0, 1.3, THREE.AdditiveBlending);
+    lamp.position.y = 0.45;
+    rim.scale.setScalar(P.radius);
+    g.add(rim, fill, lamp);
+    this.add(g, pos, now, P.fuse, (age, k) => {
+      fill.scale.setScalar(Math.max(0.05, P.radius * k));
+      fill.material.opacity = 0.2 + 0.3 * k;
+      rim.material.opacity = 0.9;
+      lamp.material.opacity = Math.sin(age * 45) > 0 ? 1 : 0.2;
+    });
   }
 
   /** A marked ground circle that fills up while a glowing lump arcs onto it from the thrower. */

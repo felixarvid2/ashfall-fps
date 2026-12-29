@@ -17,7 +17,7 @@ import { SIM_DT } from '../sim/types';
 import type { EnemyRenderState, PickupRenderState, ProjectileRenderState } from '../render/types';
 import type { DraftView, OwnedCardView, RunSetup } from '../ui/types';
 import { Rng } from '../core/rng';
-import { ENCOUNTERS, type RelayBoss } from '../content/encounters';
+import { ENCOUNTERS, RELAY_BOSSES, type RelayBoss } from '../content/encounters';
 import { isBoss } from '../content/enemies';
 import { AMMO_OF, AMMO_OF_PICKUP, AMMO_PICKUP, AMMO_PICKUP_KIND, BASE_PLAYER, MAIN_WEAPONS, WEAPONS } from '../content/weapons';
 import {
@@ -118,6 +118,12 @@ const COLOSSUS_COPY: Record<string, string> = {
     'Something is burning on that platform. The Smelters fed one of their own to the furnace, and it walked back out.',
   'Loader 3 still has its keys. The Lumen found them first. Aim for the joint.':
     'It was a man once. Jump the ring when it hits the deck, and shoot the furnace while it cools.',
+};
+const WARDEN_COPY: Record<string, string> = {
+  'Loader 3 is on that platform. Lumen got into the drive. It is still working.':
+    'The uplink has grown a warden. It is hanging over the platform, and it is still transmitting.',
+  'Loader 3 still has its keys. The Lumen found them first. Aim for the joint.':
+    'Step between its lines and jump the beam. When the shutters open, shoot the eye.',
 };
 
 const TUNING = {
@@ -243,7 +249,7 @@ export class Run {
     this.draftSystem = new DraftSystem(this.rngDraft);
     const emit = (e: GameEvent): void => this.emit(e);
     this.enemies = factories.createEnemies(opts.level, phys, this.rngSpawns.fork('enemies'), emit);
-    this.relayBoss = opts.boss ?? (this.rng.fork('boss').chance(0.5) ? 'colossus' : 'loader');
+    this.relayBoss = opts.boss ?? this.rng.fork('boss').pick(RELAY_BOSSES);
     this.director = factories.createDirector(opts.level, this.enemies, this.rngSpawns, emit, this.relayBoss);
 
     this.racks = (opts.level.racks ?? []).map((r) => ({ pos: r.pos, weapon: r.weapon }));
@@ -833,10 +839,11 @@ export class Run {
     });
   }
 
-  /** Level copy is written for the Cargo Loader; rewords it when the seed put the Pyre Colossus on the relay. */
+  /** Level copy is written for the Cargo Loader; rewords it when the seed put another boss on the relay. */
   private bossText(text: string): string {
-    if (this.relayBoss !== 'colossus') return text;
-    return COLOSSUS_COPY[text] ?? text.replace('Cargo Loader', 'Pyre Colossus');
+    if (this.relayBoss === 'loader') return text;
+    const warden = this.relayBoss === 'warden';
+    return (warden ? WARDEN_COPY : COLOSSUS_COPY)[text] ?? text.replace('Cargo Loader', warden ? 'Signal Warden' : 'Pyre Colossus');
   }
 
   private stepRadio(dt: number): void {

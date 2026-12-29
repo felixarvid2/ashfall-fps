@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { GameEvent, Vec3, WeaponId } from '../sim/types';
 import type { PickupRenderState, ProjectileRenderState, RenderFrame } from './types';
 import { WEAPONS } from '../content/weapons';
-import { COLOSSUS, MATRIARCH } from '../content/enemies';
+import { COLOSSUS, MATRIARCH, SAPPER, WARDEN } from '../content/enemies';
 import type { Settings } from '../ui/types';
 import type { AssetLibrary } from './assets';
 import { BeamPool, ParticleSystem } from './particles';
@@ -216,7 +216,7 @@ export class Fx {
       }
       case 'enemy_die': {
         const p = ev.pos;
-        if (ev.kind === 'colossus' || ev.kind === 'matriarch' || ev.kind === 'crucible_sow' || ev.kind === 'ash_bombard') {
+        if (ev.kind === 'colossus' || ev.kind === 'matriarch' || ev.kind === 'crucible_sow' || ev.kind === 'ash_bombard' || ev.kind === 'warden') {
           this.bossDeath(ev.kind, p);
           break;
         }
@@ -243,6 +243,8 @@ export class Fx {
         else if (ev.kind === 'ash_bombard' && ev.attack === 'vent') this.slamBurst(ev.pos, 3.5, 0xffc040, 0.9, 0.7, 0.3);
         else if (ev.kind === 'ash_bombard' && ev.attack === 'shell') this.slamBurst(ev.pos, 2.4, 0xffa030, 0.7, 0.6, 0.5);
         else if (ev.kind === 'colossus' && ev.attack === 'shock') this.slamBurst(ev.pos, COLOSSUS.shock.impactRadius, 0xff8a20, 1, 0.5, 0.12);
+        else if (ev.kind === 'sapper' && ev.attack === 'mine_blow') this.slamBurst(ev.pos, SAPPER.mine.radius, 0xff6020, 1, 0.45, 0.12);
+        else if (ev.kind === 'warden' && ev.attack === 'nova') this.slamBurst(ev.pos, WARDEN.nova.impactRadius, 0x50ffa0, 0.4, 1, 0.6);
         else if (ev.kind === 'matriarch' && ev.attack === 'eruption') this.slamBurst(ev.pos, 4, 0x8cff40, 0.55, 1, 0.2);
         else if (ev.kind === 'matriarch' && ev.attack === 'erupt') this.slamBurst(ev.pos, MATRIARCH.eruption.radius, 0x8cff40, 0.55, 1, 0.2);
         break;
@@ -289,8 +291,8 @@ export class Fx {
 
   // -------------------------------------------------------------- bosses
   /** Colossus: a pyre collapsing. Matriarch: a spore burst. */
-  private bossDeath(kind: 'colossus' | 'matriarch' | 'crucible_sow' | 'ash_bombard', p: Vec3): void {
-    const fire = kind !== 'matriarch';
+  private bossDeath(kind: 'colossus' | 'matriarch' | 'crucible_sow' | 'ash_bombard' | 'warden', p: Vec3): void {
+    const fire = kind !== 'matriarch' && kind !== 'warden';
     const main = fire ? 0xff7a18 : 0x7ce030;
     const hot = fire ? 0xffe0a0 : 0xe0ffb0;
     const mid = { x: p.x, y: p.y + 2.2, z: p.z };

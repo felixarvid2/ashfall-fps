@@ -22,7 +22,7 @@ import { buildDebug, buildHud, buildRenderFrame } from './frames';
 import { forwardOf } from './math';
 import type { EnemyKind } from '../sim/types';
 import { ENEMIES, isBoss } from '../content/enemies';
-import type { RelayBoss } from '../content/encounters';
+import { RELAY_BOSSES, type RelayBoss } from '../content/encounters';
 
 export interface DevParams {
   active: boolean;
@@ -31,7 +31,7 @@ export interface DevParams {
   skipTo: 'yard' | 'slag' | 'cinder' | 'vaults' | 'approach' | 'relay' | null;
   /** Dev: start holding this main weapon (`?give=rivet_lance`). */
   give?: MainWeaponId | null;
-  /** Dev: force the relay boss (`?boss=colossus|loader`). */
+  /** Dev: force the relay boss (`?boss=colossus|loader|warden`). */
   boss?: RelayBoss | null;
   /** Dev: branch alternative assumed by `skipTo` and followed by the dev bot (`?branch=cinder`). */
   branch: 'slag' | 'cinder' | 'vaults' | null;
@@ -62,7 +62,7 @@ export function parseDevParams(search: string): DevParams {
   const b = q.get('bot');
   const bot = b === 'none' || b === 'coil' || b === 'arc' ? b : null;
   const bs = q.get('boss');
-  const boss = bs === 'colossus' || bs === 'loader' ? bs : null;
+  const boss = RELAY_BOSSES.find((b) => b === bs) ?? null;
   const gv = q.get('give');
   const give = gv && (MAIN_WEAPONS as string[]).includes(gv) ? (gv as MainWeaponId) : null;
   return { give, boss, active: !!(give || boss || seed || loadout || skipTo || autostart || nolock || stress || bot), seed, loadout, skipTo, branch, autostart, nolock, stress, bot, turbo: Math.max(0, Math.min(240, Number(q.get('turbo') ?? 0) || 0)), assist: q.get('assist') === '1' };
@@ -91,6 +91,8 @@ const ENEMY_AUDIO_TELL: Record<string, SfxId> = {
   ash_lancer: 'lancer_tell',
   crucible_sow: 'colossus_tell',
   ash_bombard: 'colossus_tell',
+  warden: 'colossus_tell',
+  sapper: 'walker_tell',
 };
 
 /** Release sounds of the Vaults natives and new bosses, by `kind:attack` (unlisted ones are silent). */
@@ -118,9 +120,15 @@ const ENEMY_AUDIO_ATTACK: Record<string, SfxId> = {
   'ash_bombard:shell': 'lobber_blast',
   'ash_bombard:vent': 'colossus_shock',
   'ash_bombard:call': 'boss_call',
+  'warden:lattice': 'lancer_shot',
+  'warden:scythe': 'colossus_wave',
+  'warden:nova': 'colossus_shock',
+  'warden:call': 'boss_call',
+  'sapper:mine_trip': 'lancer_tell',
+  'sapper:mine_blow': 'lobber_blast',
 };
 /** Kinds whose releases come only from the table above (no fallback growl). */
-const TABLE_AUDIO: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['vine_stalker', 'spore_carrier', 'root_hound', 'matriarch', 'colossus', 'slag_brute', 'ash_lancer', 'crucible_sow', 'ash_bombard', 'slag_foreman', 'ash_broodback', 'graft_tender']);
+const TABLE_AUDIO: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['vine_stalker', 'spore_carrier', 'root_hound', 'matriarch', 'colossus', 'slag_brute', 'ash_lancer', 'crucible_sow', 'ash_bombard', 'slag_foreman', 'ash_broodback', 'graft_tender', 'warden', 'sapper']);
 
 export class Game {
   private mode: Mode = 'loading';
@@ -577,7 +585,7 @@ export class Game {
         a.play(e.weapon === 'furnace_lobber' ? 'lobber_blast' : e.weapon === 'undertow_driver' ? 'well_collapse' : e.weapon === 'flak_culverin' ? 'flak_burst' : 'burst_proc', { pos: e.pos });
         break;
       case 'enemy_hit':
-        a.play(e.armorBreak ? 'armor_break' : e.kind === 'loader' || e.kind === 'colossus' || e.kind === 'ash_bombard' || e.kind === 'slag_brute' ? 'impact_metal' : 'impact_flesh', { pos: e.point });
+        a.play(e.armorBreak ? 'armor_break' : e.kind === 'loader' || e.kind === 'colossus' || e.kind === 'ash_bombard' || e.kind === 'warden' || e.kind === 'slag_brute' ? 'impact_metal' : 'impact_flesh', { pos: e.point });
         break;
       case 'enemy_die':
         a.play('enemy_die', { pos: e.pos });
