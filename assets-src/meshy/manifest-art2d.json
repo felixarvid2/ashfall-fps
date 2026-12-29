@@ -298,5 +298,125 @@
     "task": "01a22b87-d283-7736-be48-034fadea75da",
     "credits": 6,
     "asset": "card_coil_covenant_r2"
+  },
+  {
+    "id": "meshy.cards.lance_covenant",
+    "file": "meshy/cards/lance_covenant.webp",
+    "role": "Card illustration: Lance Covenant",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a solemn oath motif, a long slender rivet lance, a thin rail lance with a plain molten orange wax seal on its grip, lying diagonally across the frame. Reverent mood. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms, no people. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e7-3e17-7168-9fce-bb7368ff6426",
+    "credits": 6,
+    "asset": "card_lance_covenant"
+  },
+  {
+    "id": "meshy.cards.line_breaker",
+    "file": "meshy/cards/line_breaker.webp",
+    "role": "Card illustration: Line Breaker",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a single glowing rivet bolt flying in a straight line through a row of four dark armoured silhouettes standing one behind another, an orange-hot streak trailing the bolt, each silhouette pierced. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e7-4095-726c-bc16-f0d398d77c32",
+    "credits": 6,
+    "asset": "card_line_breaker"
+  },
+  {
+    "id": "meshy.cards.recoil_recapture",
+    "file": "meshy/cards/recoil_recapture.webp",
+    "role": "Card illustration: Recoil Recapture",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a glowing rivet being pulled back into the breech of a heavy rail lance by a coil of copper return springs, a curl of recoil steam, the recovered rivet glowing orange. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e7-4352-7494-9197-2e1cc5523419",
+    "credits": 6,
+    "asset": "card_recoil_recapture"
+  },
+  {
+    "id": "meshy.cards.array_covenant",
+    "file": "meshy/cards/array_covenant.webp",
+    "role": "Card illustration: Array Covenant",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a solemn oath motif, a single induction array weapon built as a stack of bright copper induction rings with heat-vent fins along its spine, a plain molten orange wax seal on its housing. Reverent mood. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms, no people. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e7-be7f-76fd-9538-377e9b335565",
+    "credits": 6,
+    "asset": "card_array_covenant"
+  },
+  {
+    "id": "meshy.cards.white_hot",
+    "file": "meshy/cards/white_hot.webp",
+    "role": "Card illustration: White Hot",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: an overheated copper induction coil glowing white-hot at its core, a blinding white-yellow heat core ringed by orange and red, heat shimmer rising off the windings. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e7-c125-7694-8113-ce2ae0c5d2ae",
+    "credits": 6,
+    "asset": "card_white_hot"
+  },
+  {
+    "id": "meshy.cards.purge_coil",
+    "file": "meshy/cards/purge_coil.webp",
+    "role": "Card illustration: Purge Coil",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a coil vent releasing its stored heat as a radial blast, a shock ring of white and orange heat and steam expanding outward from a central copper vent. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e7-c3ca-700d-b063-01bc4263c92a",
+    "credits": 6,
+    "asset": "card_purge_coil"
+  },
+  {
+    "id": "meshy.cards.lobber_covenant",
+    "file": "meshy/cards/lobber_covenant.webp",
+    "role": "Card illustration: Furnace Covenant",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a solemn oath motif, a furnace lobber launcher with a large drum magazine of glowing orange heat canisters, a plain molten orange wax seal on its stock. Reverent mood. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms, no people. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e8-5f04-716d-a202-866bd6c444b5",
+    "credits": 6,
+    "asset": "card_lobber_covenant"
+  },
+  {
+    "id": "meshy.cards.tar_jacket",
+    "file": "meshy/cards/tar_jacket.webp",
+    "role": "Card illustration: Tar Jacket",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a glowing heat canister splashing into a burst of black burning tar that clings to a dark metal surface, the tar dripping with a small orange fuse glowing on top. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e8-6224-748f-9866-7c4dacdec3f3",
+    "credits": 6,
+    "asset": "card_tar_jacket"
+  },
+  {
+    "id": "meshy.cards.afterburn",
+    "file": "meshy/cards/afterburn.webp",
+    "role": "Card illustration: Afterburn",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a pool of burning fire spreading across scorched ground, a ring of orange and white flames and rising heat shimmer around a smouldering blast crater. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e8-645f-733b-9ca0-89e2ceb6cd14",
+    "credits": 6,
+    "asset": "card_afterburn"
+  },
+  {
+    "id": "meshy.cards.splicer_covenant",
+    "file": "meshy/cards/splicer_covenant.webp",
+    "role": "Card illustration: Lumen Covenant",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a solemn oath motif, a Lumen splicer with three metal prongs arranged in a fan around a contained glowing green Lumen crystal, a plain molten orange wax seal on its grip. Reverent mood. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms, no people. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e9-bc21-738d-88a4-64ea7ec2dcd6",
+    "credits": 6,
+    "asset": "card_splicer_covenant"
+  },
+  {
+    "id": "meshy.cards.branching_graft",
+    "file": "meshy/cards/branching_graft.webp",
+    "role": "Card illustration: Branching Graft",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: branching green energy tethers splitting outward from one central glowing green point into several forks, each fork linking to a separate dark metal node, bright green light along the tethers. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms, no people. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1e9-bec8-70b9-8006-06d88b6672be",
+    "credits": 6,
+    "asset": "card_branching_graft"
+  },
+  {
+    "id": "meshy.cards.siphon_graft",
+    "file": "meshy/cards/siphon_graft.webp",
+    "role": "Card illustration: Siphon Graft",
+    "prompt": "Painterly graphic sci-fi icon art, a single bold central subject on a dark smoky industrial background with orange rim light. Subject: a green energy tether draining glowing green charge out of a dark armoured silhouette and flowing up into a glowing green Lumen crystal, a stream of green light rising. Scorched gunmetal, rust, sickly green Lumen accent. High contrast, clean readable silhouette. No hands, no arms. No circle, no ring, no halo, no disc, no vignette. No text, no letters, no numbers, no symbols, no logos, no frame, no border, no watermark.",
+    "model": "nano-banana-2",
+    "task": "01a2c1ea-2313-73e7-b9fd-37f8853d919e",
+    "credits": 6,
+    "asset": "card_siphon_graft_r2"
   }
 ]
