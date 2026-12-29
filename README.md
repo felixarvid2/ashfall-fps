@@ -227,3 +227,8 @@ The following has not been verified here:
    - The ash on `rock_ridge` and `wreck_ribs` is beige, against grey ground.
    - The cliff faces cover 6–8 m of the 12 m cliff walls.
    - There is no crawler-specific sound yet; it reuses the hound's charge.
+9. **Texture memory.** Decoded textures (with mips) come to about 0.90 GB at boot (`node scripts/assets/audit.mjs` plus the core set from `src/render/assetSets.ts`), and the chosen branch adds 0.13 GB (Slag), 0.32 GB (Cinder) or 0.34 GB (Vaults). The three starter viewmodels are 2048 px; rack weapons, enemies and heroes are 1024 px; props 512 px. Two headless SwiftShader runs ran out of memory during development. If low-memory devices crash, drop the starter viewmodels to 1024 px or free the CPU-side copies of uploaded textures.
+10. **Smaller open items.**
+    - The Undertow Driver's Covenant can only appear in the last draft, so its two upgrades are reachable only through the `undertow-deep` loadout.
+    - At 800x450 the Rivet Lance's recoil grazes the backup label; the viewmodel safe fit assumes 16:9.
+    - Smelter Priest, Smelter Zealot and Scorched Miner borrow the walker's gaits, so their feet may slide; hounds have no clip variants yet.
