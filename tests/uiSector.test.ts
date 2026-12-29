@@ -7,6 +7,7 @@ describe('sectorForObjective', () => {
     expect(sectorForObjective('Cross the Slag Fields. Break the swarm.')).toBe('slag');
     expect(sectorForObjective('Cross the Cinder Flats. Keep moving: the ash is not empty.')).toBe('cinder');
     expect(sectorForObjective('Destroy the Cargo Loader. Cut the Relay 9 uplink.')).toBe('relay');
+    expect(sectorForObjective('Purge the Hydroponic Vaults. The overgrowth is awake.')).toBe('vaults');
   });
   it('ignores the fork prompt that names both branches', () => {
     expect(

@@ -26,13 +26,14 @@ export function cardArtUrl(id: string): string | null {
   return CARD_ART_IDS.has(id) ? artUrl(`cards/${id}.webp`) : null;
 }
 
-export type SectorKey = 'yard' | 'slag' | 'relay' | 'cinder';
+export type SectorKey = 'yard' | 'slag' | 'relay' | 'cinder' | 'vaults';
 
 export const SECTOR_INFO: Record<SectorKey, { name: string; img: string }> = {
   yard: { name: 'Conveyor Loading Yard', img: 'ui/sector_yard.webp' },
   slag: { name: 'Slag Fields', img: 'ui/sector_slag.webp' },
   relay: { name: 'Relay Platform', img: 'ui/sector_relay.webp' },
   cinder: { name: 'Cinder Flats', img: 'ui/sector_cinder.webp' },
+  vaults: { name: 'Hydroponic Vaults', img: 'ui/sector_vaults.webp' },
 };
 
 /**
@@ -44,6 +45,7 @@ export function sectorForObjective(text: string): SectorKey | null {
   const hits: SectorKey[] = [];
   if (/relay|uplink/.test(t)) hits.push('relay');
   if (/cinder|route 7/.test(t)) hits.push('cinder');
+  if (/vault|hydroponic/.test(t)) hits.push('vaults');
   if (/slag/.test(t)) hits.push('slag');
   if (/yard|loading/.test(t)) hits.push('yard');
   // A line that names several sectors (e.g. the fork prompt "north to the Slag Fields or west to
