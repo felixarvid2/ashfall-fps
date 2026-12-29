@@ -16,6 +16,8 @@ export type SfxId =
   | 'splicer_fire' | 'splicer_empty' | 'splicer_equip'
   | 'caster_fire' | 'caster_reload' | 'caster_empty' | 'caster_equip' | 'disc_ricochet'
   | 'harpoon_fire' | 'harpoon_reload' | 'harpoon_empty' | 'harpoon_equip' | 'harpoon_impact'
+  | 'undertow_fire' | 'undertow_reload' | 'undertow_empty' | 'undertow_equip' | 'well_open' | 'well_collapse'
+  | 'flak_fire' | 'flak_reload' | 'flak_empty' | 'flak_equip' | 'flak_burst'
   | 'arc_proc' | 'burst_proc' | 'backwash_proc' | 'ion_tag'
   | 'player_hurt' | 'player_die' | 'footstep' | 'jump' | 'land' | 'dash'
   | 'pickup_ammo' | 'pickup_health' | 'pickup_salvage' | 'pickup_weapon'

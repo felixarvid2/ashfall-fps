@@ -64,6 +64,9 @@ export function buildRenderFrame(run: Run, alpha: number, view: ViewState, setti
     tethers: w.tetherPoints(),
     discs: w.discs.map((d) => ({ id: d.id, pos: d.pos, vel: d.vel })),
     cable: w.cablePoint(),
+    orbs: w.orbs.map((o) => ({ id: o.id, pos: o.pos })),
+    wells: w.wells.map((q) => ({ id: q.id, pos: q.pos, radius: q.radius, left01: clamp(q.left / q.total, 0, 1) })),
+    shells: w.shells.map((s) => ({ id: s.id, pos: s.pos, vel: s.vel })),
     canisters: w.canisters.map((c) => ({
       id: c.id,
       pos: c.pos,

@@ -12,6 +12,8 @@ import type { PlayerStats, WeaponDef, WeaponId, MainWeaponId, AmmoType } from '.
  *  - Lumen Splicer: 60 dps on the first target, 42 on each chained one, within 11 m.
  *  - Shear Caster: a 62 damage blade that ricochets four times (-15% each), blade to body or off walls.
  *  - Tow Harpoon: 42 per bolt, drags and pins light enemies; 2x on anything too heavy to move.
+ *  - Undertow Driver: a well that drags light enemies together for 1.6 s, then collapses (36 over time + 75).
+ *  - Flak Culverin: a 70 damage airburst at the crosshair or beside a passing enemy; 2x against fliers.
  */
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   coil_carbine: {
@@ -215,6 +217,56 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     audio: { fire: 'harpoon_fire', reload: 'harpoon_reload', empty: 'harpoon_empty', impact: 'harpoon_impact', equip: 'harpoon_equip' },
     fx: { tracerColor: 0xd8c8a8, flashColor: 0xffe8c0, tracerWidth: 0.045, tracerLife: 0.22 },
   },
+  undertow_driver: {
+    id: 'undertow_driver',
+    name: 'Undertow Driver',
+    slot: 'main',
+    fireModel: 'vortex',
+    automatic: false,
+    ammo: 'well_cores',
+    damage: 75,
+    pellets: 1,
+    spreadDeg: 0,
+    rangeEffective: 30,
+    rangeMax: 30,
+    falloffMinMul: 1,
+    fireInterval: 1.2,
+    capacity: 3,
+    reloadTime: 2.3,
+    reserveMax: 18,
+    startReserve: 12,
+    equipTime: 0.45,
+    vortex: { speed: 26, range: 30, radius: 6, seconds: 1.6, pull: 0.9, tick: 0.25, tickDamage: 6, collapseFrac: 0.7, maxTargets: 10 },
+    recoil: { pitch: 3.2, yawJitter: 0.4, recover: 0.18, kickBack: 0.14 },
+    sockets: 2,
+    audio: { fire: 'undertow_fire', reload: 'undertow_reload', empty: 'undertow_empty', impact: 'well_open', equip: 'undertow_equip' },
+    fx: { tracerColor: 0x8a6cff, flashColor: 0xb8a0ff, tracerWidth: 0.05, tracerLife: 0.08 },
+  },
+  flak_culverin: {
+    id: 'flak_culverin',
+    name: 'Flak Culverin',
+    slot: 'main',
+    fireModel: 'flak',
+    automatic: false,
+    ammo: 'flak_shells',
+    damage: 70,
+    pellets: 1,
+    spreadDeg: 0.3,
+    rangeEffective: 45,
+    rangeMax: 45,
+    falloffMinMul: 1,
+    fireInterval: 0.7,
+    capacity: 5,
+    reloadTime: 2.0,
+    reserveMax: 30,
+    startReserve: 20,
+    equipTime: 0.45,
+    flak: { speed: 55, range: 45, proximity: 2.2, radius: 3.6, edgeMul: 0.45, airMul: 2, maxTargets: 8 },
+    recoil: { pitch: 3.4, yawJitter: 0.5, recover: 0.16, kickBack: 0.14 },
+    sockets: 2,
+    audio: { fire: 'flak_fire', reload: 'flak_reload', empty: 'flak_empty', impact: 'flak_burst', equip: 'flak_equip' },
+    fx: { tracerColor: 0xffd070, flashColor: 0xffc060, tracerWidth: 0.05, tracerLife: 0.08 },
+  },
   service_emitter: {
     id: 'service_emitter',
     name: 'Service Emitter',
@@ -243,10 +295,10 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 };
 
 /** Coil and arc stay first: iteration order feeds the drop rolls. */
-export const MAIN_WEAPONS: MainWeaponId[] = ['coil_carbine', 'arc_scattergun', 'rivet_lance', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon'];
+export const MAIN_WEAPONS: MainWeaponId[] = ['coil_carbine', 'arc_scattergun', 'rivet_lance', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon', 'undertow_driver', 'flak_culverin'];
 
 /** Weapons found on the mid-run racks (their covenants are offered at reward 2/3). */
-export const RACK_WEAPONS: MainWeaponId[] = ['rivet_lance', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon'];
+export const RACK_WEAPONS: MainWeaponId[] = ['rivet_lance', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon', 'undertow_driver', 'flak_culverin'];
 
 export const AMMO_LABEL: Record<AmmoType, string> = {
   coil_cells: 'COIL CELLS',
@@ -257,6 +309,8 @@ export const AMMO_LABEL: Record<AmmoType, string> = {
   lumen_charge: 'LUMEN CHARGE',
   saw_discs: 'SAW DISCS',
   gaff_bolts: 'GAFF BOLTS',
+  well_cores: 'WELL CORES',
+  flak_shells: 'FLAK SHELLS',
 };
 
 export const AMMO_OF: Record<MainWeaponId, AmmoType> = {
@@ -268,10 +322,12 @@ export const AMMO_OF: Record<MainWeaponId, AmmoType> = {
   lumen_splicer: 'lumen_charge',
   shear_caster: 'saw_discs',
   tow_harpoon: 'gaff_bolts',
+  undertow_driver: 'well_cores',
+  flak_culverin: 'flak_shells',
 };
 
 /** Ammo pickup sizes (before Salvage Funnel). */
-export const AMMO_PICKUP: Record<AmmoType, number> = { coil_cells: 60, arc_charges: 10, lance_rivets: 8, array_cells: 45, heat_canisters: 5, lumen_charge: 90, saw_discs: 8, gaff_bolts: 6 };
+export const AMMO_PICKUP: Record<AmmoType, number> = { coil_cells: 60, arc_charges: 10, lance_rivets: 8, array_cells: 45, heat_canisters: 5, lumen_charge: 90, saw_discs: 8, gaff_bolts: 6, well_cores: 3, flak_shells: 6 };
 
 /** World pickup kind carrying each ammo type. */
 export const AMMO_PICKUP_KIND = {
@@ -283,6 +339,8 @@ export const AMMO_PICKUP_KIND = {
   lumen_charge: 'ammo_lumen',
   saw_discs: 'ammo_disc',
   gaff_bolts: 'ammo_gaff',
+  well_cores: 'ammo_well',
+  flak_shells: 'ammo_flak',
 } as const satisfies Record<AmmoType, string>;
 
 export const AMMO_OF_PICKUP: Record<string, AmmoType> = Object.fromEntries(
@@ -290,7 +348,7 @@ export const AMMO_OF_PICKUP: Record<string, AmmoType> = Object.fromEntries(
 );
 
 /** Relative worth of one round, in coil cells (drives pact / replacement redirection). */
-export const AMMO_WORTH: Record<AmmoType, number> = { coil_cells: 1, arc_charges: 5, lance_rivets: 7, array_cells: 1.5, heat_canisters: 10, lumen_charge: 0.6, saw_discs: 7, gaff_bolts: 8 };
+export const AMMO_WORTH: Record<AmmoType, number> = { coil_cells: 1, arc_charges: 5, lance_rivets: 7, array_cells: 1.5, heat_canisters: 10, lumen_charge: 0.6, saw_discs: 7, gaff_bolts: 8, well_cores: 12, flak_shells: 8 };
 
 /** Rounds of `to` one round of `from` turns into. */
 export function ammoConversion(from: AmmoType, to: AmmoType): number {

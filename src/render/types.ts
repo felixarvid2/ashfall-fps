@@ -16,6 +16,8 @@ export const MUZZLE_OFFSET: Record<WeaponId, Vec3> = {
   lumen_splicer: { x: 0.165, y: -0.17, z: -0.76 },
   shear_caster: { x: 0.155, y: -0.2, z: -0.78 },
   tow_harpoon: { x: 0.155, y: -0.18, z: -0.9 },
+  undertow_driver: { x: 0.165, y: -0.19, z: -0.8 },
+  flak_culverin: { x: 0.16, y: -0.18, z: -0.88 },
 };
 
 export interface ViewmodelState {
@@ -112,6 +114,10 @@ export interface RenderFrame {
   discs?: { id: number; pos: Vec3; vel: Vec3 }[];
   /** Tow Harpoon: the enemy being reeled in (the cable is drawn from the muzzle). */
   cable?: Vec3 | null;
+  /** Undertow charges in flight, open wells (with their remaining fraction) and flak shells. */
+  orbs?: { id: number; pos: Vec3 }[];
+  wells?: { id: number; pos: Vec3; radius: number; left01: number }[];
+  shells?: { id: number; pos: Vec3; vel: Vec3 }[];
   /** Screen flash 0..1 (damage) and color. */
   flash: { amount: number; color: number };
 }

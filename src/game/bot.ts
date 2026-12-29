@@ -391,12 +391,15 @@ export class Bot {
     if (has('furnace_lobber') && d !== null && d > 6 && d < 24 && (w.current === 'furnace_lobber' || pack >= 2)) return 'furnace_lobber';
     // The caster clears packs (blades hop between bodies); the harpoon is for what is left standing.
     if (has('shear_caster') && (d === null || d < 26)) return 'shear_caster';
+    // Wells are for packs; flak is the all-round (and anti-air) gun.
+    if (has('undertow_driver') && d !== null && d > 6 && d < 26 && (w.current === 'undertow_driver' || pack >= 2)) return 'undertow_driver';
+    if (has('flak_culverin') && (d === null || (d > 5 && d < 38))) return 'flak_culverin';
     // One bolt at a time: with the carbine in hand the harpoon only hooks what is still far off.
     if (has('tow_harpoon') && (!has('coil_carbine') || (d !== null && d > (w.current === 'tow_harpoon' ? 9 : 13) && d < 28))) return 'tow_harpoon';
     if (has('induction_array') && (d === null || d < 24) && !(w.overheated && !w.canVent())) return 'induction_array';
     // Slow to cycle: the lance takes the long shots when the carbine is also in hand.
     if (has('rivet_lance') && (!has('coil_carbine') || (d !== null && d > (w.current === 'rivet_lance' ? 14 : 18)))) return 'rivet_lance';
-    const others = (['coil_carbine', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon'] as const).filter(has);
+    const others = (['coil_carbine', 'induction_array', 'furnace_lobber', 'lumen_splicer', 'shear_caster', 'tow_harpoon', 'undertow_driver', 'flak_culverin'] as const).filter(has);
     if (has('arc_scattergun') && (others.length === 0 || (d !== null && d < (w.current === 'arc_scattergun' ? 10 : 7)))) return 'arc_scattergun';
     return others[0] ?? 'service_emitter';
   }
@@ -545,8 +548,8 @@ export class Bot {
   }
 }
 
-const RANGE: Record<WeaponId, number> = { coil_carbine: 55, arc_scattergun: 15, service_emitter: 25, rivet_lance: 60, induction_array: 24, furnace_lobber: 24, lumen_splicer: 10.5, shear_caster: 28, tow_harpoon: 28 };
-const PREF: Record<WeaponId, number> = { coil_carbine: 14, arc_scattergun: 5, service_emitter: 14, rivet_lance: 16, induction_array: 11, furnace_lobber: 13, lumen_splicer: 6, shear_caster: 10, tow_harpoon: 11 };
+const RANGE: Record<WeaponId, number> = { coil_carbine: 55, arc_scattergun: 15, service_emitter: 25, rivet_lance: 60, induction_array: 24, furnace_lobber: 24, lumen_splicer: 10.5, shear_caster: 28, tow_harpoon: 28, undertow_driver: 28, flak_culverin: 40 };
+const PREF: Record<WeaponId, number> = { coil_carbine: 14, arc_scattergun: 5, service_emitter: 14, rivet_lance: 16, induction_array: 11, furnace_lobber: 13, lumen_splicer: 6, shear_caster: 10, tow_harpoon: 11, undertow_driver: 13, flak_culverin: 14 };
 
 /** Launch pitch that drops a canister `dy` above the eye at horizontal distance `x` (low arc). */
 function lobPitch(x: number, dy: number): number {

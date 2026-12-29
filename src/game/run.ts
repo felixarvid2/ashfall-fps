@@ -651,7 +651,9 @@ export class Run {
       case 'ammo_canister':
       case 'ammo_lumen':
       case 'ammo_disc':
-      case 'ammo_gaff': {
+      case 'ammo_gaff':
+      case 'ammo_well':
+      case 'ammo_flak': {
         const type: AmmoType = AMMO_OF_PICKUP[p.kind]!;
         const r = this.weapons.addAmmoPickup(type, mul, p.amount > 0 ? p.amount : undefined);
         if (!r || r.added <= 0) return false;

@@ -1420,6 +1420,9 @@ const WEAPON_RACKS: NonNullable<LevelDef['racks']> = [
   // Each branch's own weapon (appended: rack index is the pickup id).
   { arena: 'slag', weapon: 'shear_caster', pos: V(-7, 0, -74), yaw: Math.PI / 2 },
   { arena: 'cinder', weapon: 'tow_harpoon', pos: V(-117, 0, -40), yaw: Math.PI / 2 },
+  // Second yard choice, mirroring the Array across the closed Slag gate; and a last one beside the approach cache.
+  { arena: 'yard', weapon: 'flak_culverin', pos: V(6.2, 0, 31.3), yaw: 0 },
+  { arena: 'approach', weapon: 'undertow_driver', pos: V(-6.5, 0, -156), yaw: 0 },
 ];
 for (const r of WEAPON_RACKS) props.push({ asset: 'meshy.props.weapon_rack_t25', pos: r.pos, yaw: r.yaw, height: 1.5, collider: null });
 

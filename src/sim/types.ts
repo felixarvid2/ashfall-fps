@@ -30,7 +30,9 @@ export type MainWeaponId =
   | 'furnace_lobber'
   | 'lumen_splicer'
   | 'shear_caster'
-  | 'tow_harpoon';
+  | 'tow_harpoon'
+  | 'undertow_driver'
+  | 'flak_culverin';
 export type WeaponId = MainWeaponId | 'service_emitter';
 export type AmmoType =
   | 'coil_cells'
@@ -40,10 +42,12 @@ export type AmmoType =
   | 'heat_canisters'
   | 'lumen_charge'
   | 'saw_discs'
-  | 'gaff_bolts';
+  | 'gaff_bolts'
+  | 'well_cores'
+  | 'flak_shells';
 
-/** 'charge' = hold/release line shot, 'stream' = heat-limited pulses, 'lob' = fused canisters, 'tether' = chaining links, 'disc' = ricocheting saw blades, 'harpoon' = winch that drags or anchors. */
-export type FireModel = 'hitscan' | 'pellets' | 'charge' | 'stream' | 'lob' | 'tether' | 'disc' | 'harpoon';
+/** 'charge' = hold/release line shot, 'stream' = heat-limited pulses, 'lob' = fused canisters, 'tether' = chaining links, 'disc' = ricocheting saw blades, 'harpoon' = winch that drags or anchors, 'vortex' = a charge that opens a pulling well, 'flak' = airbursting shells. */
+export type FireModel = 'hitscan' | 'pellets' | 'charge' | 'stream' | 'lob' | 'tether' | 'disc' | 'harpoon' | 'vortex' | 'flak';
 
 export interface ChargeDef {
   /** Seconds of holding fire for a full charge. */
@@ -125,6 +129,37 @@ export interface HarpoonDef {
   minPullDist: number;
 }
 
+export interface VortexDef {
+  speed: number;
+  /** The charge opens here at the latest. */
+  range: number;
+  /** Reach of the pull and of the tick damage. */
+  radius: number;
+  /** How long the well holds before it collapses. */
+  seconds: number;
+  /** Impulse (m/s) towards the centre added every tick to light enemies. */
+  pull: number;
+  tick: number;
+  tickDamage: number;
+  /** Collapse reach as a fraction of `radius`; the collapse deals the weapon's shot damage. */
+  collapseFrac: number;
+  maxTargets: number;
+}
+
+export interface FlakDef {
+  speed: number;
+  /** A shell that meets nothing bursts at the aim point, never further than this. */
+  range: number;
+  /** A shell passing this close to an enemy bursts. */
+  proximity: number;
+  radius: number;
+  /** Damage fraction at the rim. */
+  edgeMul: number;
+  /** Damage multiplier against fliers. */
+  airMul: number;
+  maxTargets: number;
+}
+
 export interface RecoilDef {
   /** Camera kick per shot, degrees. */
   pitch: number;
@@ -166,6 +201,8 @@ export interface WeaponDef {
   tether?: TetherDef;
   disc?: DiscDef;
   harpoon?: HarpoonDef;
+  vortex?: VortexDef;
+  flak?: FlakDef;
   /** Base shot damage card procs scale from, for weapons whose single pulse is tiny (default: `damage`). */
   procDamage?: number;
   /** Emitter only: charge regen per second and capacity. */
@@ -228,7 +265,9 @@ export type CardScope =
   | 'lobber_pact'
   | 'splicer_pact'
   | 'caster_pact'
-  | 'harpoon_pact';
+  | 'harpoon_pact'
+  | 'undertow_pact'
+  | 'flak_pact';
 
 export type StatKey =
   | 'damageBonus' // additive, +0.10 per rank
@@ -274,7 +313,11 @@ export type TriggerKind =
   | 'flywheel' // caster: more ricochets
   | 'honed_rim' // caster: ricochets gain damage instead of losing it
   | 'barbed_line' // harpoon: hooked targets bleed
-  | 'wrecking_tow'; // harpoon: the drag flattens neighbours
+  | 'wrecking_tow' // harpoon: the drag flattens neighbours
+  | 'deep_well' // vortex: wider, longer wells
+  | 'crush_depth' // vortex: the collapse grows with the bodies caught
+  | 'proximity_net' // flak: wider fuse and burst
+  | 'aftershock'; // flak: every burst repeats
 
 export interface TriggeredEffect {
   kind: TriggerKind;
@@ -478,6 +521,12 @@ export interface WeaponTraits {
   /** Harpoon pact upgrades. */
   bleed: { dps: number; seconds: number; tick: number } | null;
   wreck: { damage: number; radius: number; maxTargets: number; stagger: number } | null;
+  /** Vortex pact upgrades. */
+  deepWell: { seconds: number; radius: number } | null;
+  crush: { perBody: number; cap: number } | null;
+  /** Flak pact upgrades. */
+  net: { radius: number; proximity: number } | null;
+  echo: { delay: number; gain: number } | null;
 }
 
 /** What a trigger pull looks like after cards (asked right before tracing). */

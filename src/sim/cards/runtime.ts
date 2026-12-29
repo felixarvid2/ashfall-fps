@@ -90,6 +90,10 @@ export class CardRuntime {
     const ab = p('afterburn');
     const bl = p('barbed_line');
     const wt = p('wrecking_tow');
+    const dw = p('deep_well');
+    const cd = p('crush_depth');
+    const pn = p('proximity_net');
+    const as = p('aftershock');
     return {
       recapture: rr ? { recoveryMul: 1 - (rr.recoveryCut ?? 0), refund: rr.refund ?? 0 } : null,
       hot: wh ? { threshold: wh.threshold ?? 1, bonus: wh.bonus ?? 0 } : null,
@@ -101,6 +105,10 @@ export class CardRuntime {
       bounceMul: this.has('honed_rim') ? 1 + (paramsOf('honed_rim', 'honed_rim').gain ?? 0) : null,
       bleed: bl ? { dps: bl.dps ?? 0, seconds: bl.seconds ?? 0, tick: bl.tick ?? 0.5 } : null,
       wreck: wt ? { damage: wt.damage ?? 0, radius: wt.radius ?? 0, maxTargets: wt.maxTargets ?? 0, stagger: wt.stagger ?? 0 } : null,
+      deepWell: dw ? { seconds: dw.seconds ?? 0, radius: dw.radius ?? 0 } : null,
+      crush: cd ? { perBody: cd.perBody ?? 0, cap: cd.cap ?? 0 } : null,
+      net: pn ? { radius: pn.radius ?? 0, proximity: pn.proximity ?? 0 } : null,
+      echo: as ? { delay: as.delay ?? 0, gain: as.gain ?? 0 } : null,
     };
   }
 

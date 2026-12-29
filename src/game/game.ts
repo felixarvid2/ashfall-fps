@@ -574,7 +574,7 @@ export class Game {
         a.play('array_overheat');
         break;
       case 'blast':
-        a.play(e.weapon === 'furnace_lobber' ? 'lobber_blast' : 'burst_proc', { pos: e.pos });
+        a.play(e.weapon === 'furnace_lobber' ? 'lobber_blast' : e.weapon === 'undertow_driver' ? 'well_collapse' : e.weapon === 'flak_culverin' ? 'flak_burst' : 'burst_proc', { pos: e.pos });
         break;
       case 'enemy_hit':
         a.play(e.armorBreak ? 'armor_break' : e.kind === 'loader' || e.kind === 'colossus' || e.kind === 'ash_bombard' || e.kind === 'slag_brute' ? 'impact_metal' : 'impact_flesh', { pos: e.point });

@@ -117,6 +117,8 @@ export const ASSETS: Record<string, AssetEntry> = {
   'meshy.weapons.lumen_splicer': { id: 'meshy.weapons.lumen_splicer', file: 'meshy/weapons/lumen_splicer.glb', kind: 'model', forward: '-x', meshopt: true },
   'meshy.weapons.shear_caster': { id: 'meshy.weapons.shear_caster', file: 'meshy/weapons/shear_caster.glb', kind: 'model', forward: '-x', meshopt: true },
   'meshy.weapons.tow_harpoon': { id: 'meshy.weapons.tow_harpoon', file: 'meshy/weapons/tow_harpoon.glb', kind: 'model', forward: '-x', meshopt: true },
+  'meshy.weapons.undertow_driver': { id: 'meshy.weapons.undertow_driver', file: 'meshy/weapons/undertow_driver.glb', kind: 'model', forward: '-x', meshopt: true },
+  'meshy.weapons.flak_culverin': { id: 'meshy.weapons.flak_culverin', file: 'meshy/weapons/flak_culverin.glb', kind: 'model', forward: '-x', meshopt: true },
   'meshy.weapons.rivet_lance': { id: 'meshy.weapons.rivet_lance', file: 'meshy/weapons/rivet_lance.glb', kind: 'model', forward: '-x', meshopt: true },
 
 

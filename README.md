@@ -85,16 +85,18 @@ The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/musi
 
 ## Weapons
 
-You start with the Coil Carbine and take the Arc Scattergun from the yard gate rack. Six more weapons hang on racks further in (E takes one in place of the active main), and each has a Covenant card with two pact upgrades. `?give=<id>` starts a dev run holding one; `?loadout=<key>` adds its cards.
+You start with the Coil Carbine and take the Arc Scattergun from the yard gate rack. Eight more weapons hang on racks further in (E takes one in place of the active main), and each has a Covenant card with two pact upgrades. `?give=<id>` starts a dev run holding one; `?loadout=<key>` adds its cards.
 
 | Weapon (`id`) | Rack | Fire model | Loadout |
 |---|---|---|---|
 | Induction Array (`induction_array`) | Conveyor Yard | heat-limited pulse stream with a vent | `array-purge` |
+| **Flak Culverin** (`flak_culverin`) | Conveyor Yard | shells that burst at the crosshair or beside a passing enemy; double damage on fliers | `flak-net` |
 | Furnace Lobber (`furnace_lobber`) | Slag Fields | fused canisters | `lobber-tar` |
 | **Shear Caster** (`shear_caster`) | Slag Fields | saw blade that ricochets from body to body and off walls | `caster-wheel` |
 | Rivet Lance (`rivet_lance`) | Cinder Flats | hold to charge a piercing line shot | `lance-breaker` |
 | **Tow Harpoon** (`tow_harpoon`) | Cinder Flats | reels in and pins light enemies; double damage on heavy ones | `harpoon-barb` |
 | Lumen Splicer (`lumen_splicer`) | Hydroponic Vaults | chaining tether | `splicer-graft` |
+| **Undertow Driver** (`undertow_driver`) | Relay approach | opens a gravity well that drags light enemies together, then collapses | `undertow-deep` |
 
 The backup Service Emitter (Q) recharges on its own.
 

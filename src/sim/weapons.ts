@@ -79,7 +79,7 @@ interface WState {
   held: boolean;
 }
 
-const NO_TRAITS: WeaponTraits = { recapture: null, hot: null, stick: false, burn: null, extraLinks: 0, siphon: 0, extraBounces: 0, bounceMul: null, bleed: null, wreck: null };
+const NO_TRAITS: WeaponTraits = { recapture: null, hot: null, stick: false, burn: null, extraLinks: 0, siphon: 0, extraBounces: 0, bounceMul: null, bleed: null, wreck: null, deepWell: null, crush: null, net: null, echo: null };
 
 /** A heat canister in flight, lying on its fuse, or stuck to an enemy. */
 export interface Canister {
@@ -125,6 +125,41 @@ interface Hook {
   reel: number;
   bleed: number;
   acc: number;
+}
+
+/** An Undertow charge: in flight until it opens into a well. */
+export interface Orb {
+  id: number;
+  shotId: number;
+  pos: Vec3;
+  vel: Vec3;
+  travelled: number;
+}
+/** An open gravity well. */
+export interface Well {
+  id: number;
+  shotId: number;
+  pos: Vec3;
+  radius: number;
+  left: number;
+  total: number;
+  acc: number;
+}
+/** A flak shell in flight. */
+export interface Shell {
+  id: number;
+  shotId: number;
+  pos: Vec3;
+  vel: Vec3;
+  travelled: number;
+  /** Distance at which it bursts on its own. */
+  fuse: number;
+}
+/** A burst still to be repeated (Aftershock). */
+interface Echo {
+  shotId: number;
+  pos: Vec3;
+  left: number;
 }
 
 const EPS = 1e-9;
@@ -181,6 +216,11 @@ export class WeaponSystem {
   readonly discs: Disc[] = [];
   private hooks: Hook[] = [];
   private nextDiscId = 1;
+  readonly orbs: Orb[] = [];
+  readonly wells: Well[] = [];
+  readonly shells: Shell[] = [];
+  private echoes: Echo[] = [];
+  private nextShellId = 1;
   private feet: Vec3 = { x: 0, y: 0, z: 0 };
 
   constructor(private deps: WeaponDeps, starter: MainWeaponId) {
@@ -188,7 +228,7 @@ export class WeaponSystem {
     this.st = {
       coil_carbine: mk(), arc_scattergun: mk(), service_emitter: mk(),
       rivet_lance: mk(), induction_array: mk(), furnace_lobber: mk(), lumen_splicer: mk(),
-      shear_caster: mk(), tow_harpoon: mk(),
+      shear_caster: mk(), tow_harpoon: mk(), undertow_driver: mk(), flak_culverin: mk(),
     };
     this.mains = [starter];
     this.current = starter;
@@ -513,6 +553,9 @@ export class WeaponSystem {
     this.stepPools(dt);
     this.stepDiscs(dt);
     this.stepHooks(dt);
+    this.stepOrbs(dt);
+    this.stepWells(dt);
+    this.stepShells(dt);
 
     // Emitter recharges whenever it is not being fired this very tick.
     const em = WEAPONS.service_emitter;
@@ -567,6 +610,8 @@ export class WeaponSystem {
     else if (def.lob) this.lob(view);
     else if (def.disc) this.throwDisc(view);
     else if (def.harpoon) this.harpoon(view);
+    else if (def.vortex) this.launchOrb(view);
+    else if (def.flak) this.flak(view);
     else this.fire(w, view);
   }
 
@@ -1013,6 +1058,166 @@ export class WeaponSystem {
     const k = this.hooks.find((q) => q.reel > 0);
     const e = k ? this.deps.world().getEnemy(k.id) : undefined;
     return e?.alive ? { ...e.center } : null;
+  }
+
+  // -- undertow driver -----------------------------------------------------------
+
+  private launchOrb(view: WeaponView): void {
+    const w = 'undertow_driver';
+    const v = WEAPONS[w].vortex!;
+    const aim = this.aimFrom(w, view, v.range);
+    const start = aim.barrel ? { ...view.eye } : aim.muzzle;
+    const dir = normalize(sub(aim.point, start));
+    const shotId = this.spend(w);
+    this.orbs.push({ id: this.nextShellId++, shotId, pos: { ...start }, vel: { x: dir.x * v.speed, y: dir.y * v.speed, z: dir.z * v.speed }, travelled: 0 });
+    this.deps.emit({ type: 'shot', shotId, weapon: w, origin: aim.muzzle, dir: aim.basis.forward, hits: [] });
+  }
+
+  private stepOrbs(dt: number): void {
+    const v = WEAPONS.undertow_driver.vortex!;
+    for (let i = this.orbs.length - 1; i >= 0; i--) {
+      const o = this.orbs[i]!;
+      const len = v.speed * dt;
+      const dir = normalize(o.vel);
+      const wall = this.deps.phys.raycast(o.pos, dir, len + 0.1);
+      const foe = this.deps.enemies.raycast(o.pos, dir, wall ? wall.dist : len, 1)[0];
+      o.travelled += len;
+      let open: Vec3 | null = null;
+      let normal = { x: -dir.x, y: -dir.y, z: -dir.z };
+      if (foe) open = { ...foe.point };
+      else if (wall) {
+        // Stand the well off the surface so it has room to gather.
+        normal = wall.normal;
+        open = { x: wall.point.x + normal.x * 0.8, y: wall.point.y + normal.y * 0.8, z: wall.point.z + normal.z * 0.8 };
+      } else {
+        o.pos = add(o.pos, { x: dir.x * len, y: dir.y * len, z: dir.z * len });
+        if (o.travelled >= v.range) open = { ...o.pos };
+      }
+      if (!open) continue;
+      this.orbs.splice(i, 1);
+      const deep = this.traits().deepWell;
+      const seconds = v.seconds + (deep?.seconds ?? 0);
+      this.wells.push({ id: o.id, shotId: o.shotId, pos: open, radius: v.radius + (deep?.radius ?? 0), left: seconds, total: seconds, acc: 0 });
+      this.deps.emit({ type: 'impact', weapon: 'undertow_driver', point: open, normal, surface: foe ? 'enemy' : 'world' });
+    }
+  }
+
+  /** Drags light enemies in and grinds what it holds, then collapses. */
+  private stepWells(dt: number): void {
+    const v = WEAPONS.undertow_driver.vortex!;
+    const world = this.deps.world();
+    for (let i = this.wells.length - 1; i >= 0; i--) {
+      const q = this.wells[i]!;
+      q.left -= dt;
+      q.acc += dt;
+      for (const e of world.enemiesInRadius(q.pos, q.radius)) {
+        if (!e.alive || e.heavy || !world.lineOfSight(q.pos, e.center)) continue;
+        const dx = q.pos.x - e.pos.x;
+        const dz = q.pos.z - e.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.5) world.pushEnemy(e.id, { x: dx / d, y: 0, z: dz / d }, v.pull * Math.min(1, d / 2));
+        world.staggerEnemy(e.id, 0.12);
+      }
+      if (q.acc >= v.tick - EPS) {
+        q.acc -= v.tick;
+        this.deps.cards.resolveArea?.('undertow_driver', q.shotId, q.pos, q.radius, v.tickDamage * (1 + this.deps.stats('undertow_driver').damageBonus), v.maxTargets, world);
+      }
+      if (q.left > EPS) continue;
+      this.wells.splice(i, 1);
+      this.collapse(q);
+    }
+  }
+
+  private collapse(q: Well): void {
+    const v = WEAPONS.undertow_driver.vortex!;
+    const world = this.deps.world();
+    const reach = q.radius * v.collapseFrac;
+    this.deps.emit({ type: 'blast', weapon: 'undertow_driver', pos: { ...q.pos }, radius: reach });
+    const caught = world
+      .enemiesInRadius(q.pos, reach + 1.6)
+      .filter((e) => e.alive && dist(q.pos, e.center) - (e.heavy ? 1.3 : 0.5) <= reach && world.lineOfSight(q.pos, e.center))
+      .slice(0, v.maxTargets);
+    if (caught.length === 0) return;
+    const crush = this.traits().crush;
+    const mul = 1 + (crush ? Math.min(crush.cap, crush.perBody * (caught.length - 1)) : 0);
+    this.deps.cards.resolveTargets?.('undertow_driver', q.shotId, { ...q.pos }, caught.map((e) => ({ id: e.id, mul, dist: 0 })), world);
+  }
+
+  // -- flak culverin ---------------------------------------------------------------
+
+  private flak(view: WeaponView): void {
+    const w = 'flak_culverin';
+    const f = WEAPONS[w].flak!;
+    const aim = this.aimFrom(w, view, f.range);
+    const start = aim.barrel ? { ...view.eye } : aim.muzzle;
+    const dir = normalize(sub(aim.point, start));
+    const shotId = this.spend(w);
+    this.shells.push({ id: this.nextShellId++, shotId, pos: { ...start }, vel: { x: dir.x * f.speed, y: dir.y * f.speed, z: dir.z * f.speed }, travelled: 0, fuse: dist(start, aim.point) });
+    this.deps.emit({ type: 'shot', shotId, weapon: w, origin: aim.muzzle, dir: aim.basis.forward, hits: [] });
+  }
+
+  private stepShells(dt: number): void {
+    for (let i = this.shells.length - 1; i >= 0; i--) {
+      const s = this.shells[i]!;
+      const at = this.flyShell(s, dt);
+      if (!at) continue;
+      this.shells.splice(i, 1);
+      this.airburst(s.shotId, at, 1);
+      const echo = this.traits().echo;
+      if (echo) this.echoes.push({ shotId: s.shotId, pos: at, left: echo.delay });
+    }
+    for (let i = this.echoes.length - 1; i >= 0; i--) {
+      const e = this.echoes[i]!;
+      e.left -= dt;
+      if (e.left > EPS) continue;
+      this.echoes.splice(i, 1);
+      this.airburst(e.shotId, e.pos, this.traits().echo?.gain ?? 0);
+    }
+  }
+
+  /** Moves one shell; returns where it bursts, or null while it flies on. */
+  private flyShell(s: Shell, dt: number): Vec3 | null {
+    const f = WEAPONS.flak_culverin.flak!;
+    const prox = f.proximity + (this.traits().net?.proximity ?? 0);
+    const dir = normalize(s.vel);
+    const len = Math.min(f.speed * dt, Math.max(0.01, s.fuse - s.travelled));
+    const wall = this.deps.phys.raycast(s.pos, dir, len + 0.1);
+    const reach = wall ? Math.min(len, wall.dist) : len;
+    const from = s.pos;
+    const along = (t: number): Vec3 => ({ x: from.x + dir.x * t, y: from.y + dir.y * t, z: from.z + dir.z * t });
+    const world = this.deps.world();
+    // The fuse arms a few metres out, then trips at the closest point to anything it passes.
+    if (s.travelled + reach > 3) {
+      let trip: number | null = null;
+      for (const e of world.enemiesInRadius(along(reach / 2), prox + reach / 2 + 0.5)) {
+        if (!e.alive) continue;
+        const t = clamp((e.center.x - from.x) * dir.x + (e.center.y - from.y) * dir.y + (e.center.z - from.z) * dir.z, 0, reach);
+        // Still closing: wait for the next step.
+        if (t >= reach - 1e-6 && s.travelled + reach < s.fuse && !wall) continue;
+        if (dist(along(t), e.center) <= prox && (trip === null || t < trip)) trip = t;
+      }
+      if (trip !== null) return along(trip);
+    }
+    if (wall && wall.dist <= len + 0.1) return { x: wall.point.x + wall.normal.x * 0.2, y: wall.point.y + wall.normal.y * 0.2, z: wall.point.z + wall.normal.z * 0.2 };
+    s.pos = along(len);
+    s.travelled += len;
+    return s.travelled >= s.fuse - 1e-6 ? { ...s.pos } : null;
+  }
+
+  private airburst(shotId: number, center: Vec3, gain: number): void {
+    const f = WEAPONS.flak_culverin.flak!;
+    const world = this.deps.world();
+    const radius = f.radius + (this.traits().net?.radius ?? 0);
+    this.deps.emit({ type: 'blast', weapon: 'flak_culverin', pos: { ...center }, radius });
+    const picks: DirectTarget[] = [];
+    for (const e of world.enemiesInRadius(center, radius + 1.6)) {
+      if (!e.alive) continue;
+      const d = Math.max(0, dist(center, e.center) - (e.heavy ? 1.3 : 0.5));
+      if (d > radius || !world.lineOfSight(center, e.center)) continue;
+      picks.push({ id: e.id, dist: d, mul: gain * (1 + (f.edgeMul - 1) * (d / radius)) * (e.kind === 'drone' ? f.airMul : 1) });
+    }
+    picks.sort((a, b) => a.dist - b.dist || a.id - b.id);
+    this.deps.cards.resolveTargets?.('flak_culverin', shotId, center, picks.slice(0, f.maxTargets), world);
   }
 
   private fire(w: WeaponId, view: WeaponView, charge?: number): void {

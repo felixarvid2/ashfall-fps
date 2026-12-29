@@ -389,7 +389,7 @@ describe('racks, pacts and ammo', () => {
   });
 
   it('debug loadouts pledge their weapon', () => {
-    for (const key of ['lance-breaker', 'array-purge', 'lobber-tar', 'splicer-graft']) {
+    for (const key of ['lance-breaker', 'array-purge', 'lobber-tar', 'splicer-graft', 'undertow-deep', 'flak-net']) {
       const s = new CardState();
       applyDebugLoadout(s, key);
       expect(s.pact && RACK_WEAPONS.includes(s.pact)).toBeTruthy();
@@ -458,6 +458,8 @@ describe('racks on the real level', () => {
     ['vaults', 'lumen_splicer'],
     ['slag', 'shear_caster'],
     ['cinder', 'tow_harpoon'],
+    ['slag', 'flak_culverin'],
+    ['slag', 'undertow_driver'],
   ] as const)('the autoplayer takes the %s rack weapon and fights with it', async (branch, weapon) => {
     live = await Run.create({ level: REFINERY, seed: 'AUTOPLAY-1', starter: 'coil_carbine' }, DEFAULT_FACTORIES);
     const run = live;
@@ -482,6 +484,8 @@ describe('racks on the real level', () => {
     expect(run.outcome).toBe('extracted');
     expect(fired).toContain(weapon);
     // The yard rack comes first; the Vaults rack sits in the entry hall, so the array may be swapped out unfired.
+    // Flak stands on the yard's second rack: wishing for it walks past the Array.
+    if (weapon === 'flak_culverin') return;
     expect(carried).toContain('induction_array');
     if (branch !== 'vaults') expect(fired).toContain('induction_array');
   }, 240_000);

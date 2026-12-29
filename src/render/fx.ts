@@ -59,6 +59,8 @@ export class Fx {
   private readonly tethers = new BeamPool(16);
   private readonly cable = new BeamPool(2);
   private discs = new Map<number, THREE.Group>();
+  /** Undertow charges and wells, and flak shells, keyed by their sim id. */
+  private orbs = new Map<string, THREE.Group>();
   private geoDisc = makeSawBlade();
   private canisters = new Map<number, CanisterObj>();
   private geoCan = new THREE.CylinderGeometry(0.09, 0.09, 0.26, 10).rotateX(Math.PI / 2);
@@ -127,6 +129,8 @@ export class Fx {
     this.cable.clear();
     for (const d of this.discs.values()) this.group.remove(d);
     this.discs.clear();
+    for (const o of this.orbs.values()) this.group.remove(o);
+    this.orbs.clear();
     for (const c of this.canisters.values()) this.group.remove(c.group, c.ring);
     this.canisters.clear();
     for (const f of this.flashes) {
@@ -163,6 +167,30 @@ export class Fx {
             const a = (i / 28) * Math.PI * 2;
             this.sparks.emit(p.x + Math.cos(a), p.y - 0.4, p.z + Math.sin(a), Math.cos(a) * ev.radius * 2.4, rnd(0, 1.5), Math.sin(a) * ev.radius * 2.4, rnd(0.25, 0.45), 0.75, 0.6, 1, 1, 0.07, 0.01, 2);
           }
+          break;
+        }
+        if (ev.weapon === 'undertow_driver') {
+          // The collapse: rings rush inward, then a white pop throws the debris up.
+          this.addFlash('ring', p, 0x9a7cff, 0.25, ev.radius * 1.4, 0.2, 0.9, 0);
+          this.addFlash('sphere', p, 0x7a50ff, 0.3, ev.radius * 0.7, 0.15, 0.7, 3);
+          this.addFlash('sphere', p, 0xffffff, 0.16, 0.2, ev.radius * 0.4, 0.8, 0);
+          for (let i = 0; i < 34; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const v = rnd(2, ev.radius * 2);
+            this.sparks.emit(p.x, p.y, p.z, Math.cos(a) * v, rnd(0.5, 5), Math.sin(a) * v, rnd(0.3, 0.7), 0.7, 0.55, 1, 1, 0.08, 0.012, 9);
+          }
+          break;
+        }
+        if (ev.weapon === 'flak_culverin') {
+          this.addFlash('sphere', p, 0xffc860, 0.18, 0.3, ev.radius * 0.6, 0.8, 3);
+          this.addFlash('ring', p, 0xffe0a0, 0.28, 0.4, ev.radius, 0.7, 0);
+          for (let i = 0; i < 30; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const up = rnd(-1, 1);
+            const v = rnd(6, ev.radius * 4) * Math.sqrt(1 - up * up);
+            this.sparks.emit(p.x, p.y, p.z, Math.cos(a) * v, up * ev.radius * 3, Math.sin(a) * v, rnd(0.15, 0.35), 1, 0.75, 0.35, 1, 0.07, 0.01, 4);
+          }
+          for (let i = 0; i < 7; i++) this.smoke.emit(p.x + rnd(-0.6, 0.6), p.y + rnd(-0.6, 0.6), p.z + rnd(-0.6, 0.6), rnd(-0.6, 0.6), rnd(-0.2, 0.6), rnd(-0.6, 0.6), rnd(0.7, 1.3), 0.14, 0.12, 0.11, 0.6, 0.35, 1.1);
           break;
         }
         this.addFlash('sphere', p, 0xff8a30, 0.4, 0.4, ev.radius * 0.8, 0.7, 3);
@@ -364,6 +392,17 @@ export class Fx {
       this.addLightFlash(muzzle, 0xffd8a0, 0.08, 1.2);
       return;
     }
+    if (ev.weapon === 'undertow_driver') {
+      // The charge itself is drawn from frame state.
+      for (let i = 0; i < 6; i++) this.sparks.emit(muzzle.x, muzzle.y, muzzle.z, dir.x * rnd(1, 3) + rnd(-1.2, 1.2), rnd(-0.8, 0.8), dir.z * rnd(1, 3) + rnd(-1.2, 1.2), rnd(0.15, 0.3), 0.65, 0.5, 1, 1, 0.05, 0.008, 0);
+      this.addLightFlash(muzzle, 0x9a7cff, 0.1, 1.2);
+      return;
+    }
+    if (ev.weapon === 'flak_culverin') {
+      for (let i = 0; i < 4; i++) this.smoke.emit(muzzle.x, muzzle.y, muzzle.z, dir.x * rnd(1.5, 3) + rnd(-0.5, 0.5), rnd(0, 0.6), dir.z * rnd(1.5, 3) + rnd(-0.5, 0.5), 0.4, 0.25, 0.22, 0.2, 0.4, 0.07, 0.4);
+      this.addLightFlash(muzzle, 0xffc060, 0.08, 1.4);
+      return;
+    }
     if (ev.weapon === 'lumen_splicer') {
       for (const h of ev.hits) this.sparks.emit(h.x, h.y, h.z, rnd(-1.5, 1.5), rnd(0, 2), rnd(-1.5, 1.5), rnd(0.12, 0.3), 0.45, 1, 0.5, 0.9, 0.05, 0.01, 4);
       return;
@@ -512,6 +551,7 @@ export class Fx {
     this.updateTethers(frame.tethers ?? [], cam);
     this.updateCable(frame.cable ?? null, cam);
     this.updateDiscs(frame.discs ?? [], dt, cam);
+    this.updateOrdnance(frame, dt, cam);
     this.updatePools(frame.pools ?? [], dt, cam);
     this.updatePickups(frame.pickups, frame.time);
   }
@@ -635,6 +675,70 @@ export class Fx {
     this.cable.update(0, cam.position);
   }
 
+  private ordnance(key: string, color: number, core: number, size: number): THREE.Group {
+    let o = this.orbs.get(key);
+    if (o) return o;
+    o = new THREE.Group();
+    const body = new THREE.Mesh(this.geoSphere, new THREE.MeshBasicMaterial({ color: core, fog: false }));
+    body.scale.setScalar(size);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+    glow.scale.setScalar(size * 7);
+    o.add(body, glow);
+    this.group.add(o);
+    this.orbs.set(key, o);
+    return o;
+  }
+
+  /** Undertow charges and wells, and flak shells, all drawn from frame state. */
+  private updateOrdnance(frame: RenderFrame, dt: number, cam: THREE.Camera): void {
+    const seen = new Set<string>();
+    for (const s of frame.orbs ?? []) {
+      seen.add(`o${s.id}`);
+      const o = this.ordnance(`o${s.id}`, 0x8a5cff, 0x150a30, 0.14);
+      o.position.set(s.pos.x, s.pos.y, s.pos.z);
+      this.sparks.emit(s.pos.x, s.pos.y, s.pos.z, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(0.15, 0.3), 0.6, 0.45, 1, 0.9, 0.06, 0.008, 0);
+      this.lightCands.push({ p: o.position, c: 0x8a5cff, i: 0.5, d: cam.position.distanceToSquared(o.position) - 60 });
+    }
+    for (const s of frame.wells ?? []) {
+      seen.add(`w${s.id}`);
+      let o = this.orbs.get(`w${s.id}`);
+      if (!o) {
+        o = this.ordnance(`w${s.id}`, 0x7a50ff, 0x08020f, 0.3);
+        for (const [k, c] of [[0, 0x9a7cff], [1, 0x6a4ad0]] as const) {
+          const ring = new THREE.Mesh(this.geoRing, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+          ring.userData.phase = k / 2;
+          o.add(ring);
+        }
+      }
+      o.position.set(s.pos.x, s.pos.y, s.pos.z);
+      // Rings close in on the core, faster as the collapse nears.
+      for (let k = 2; k < o.children.length; k++) {
+        const ring = o.children[k] as THREE.Mesh;
+        ring.userData.phase = (ring.userData.phase + dt * (0.8 + (1 - s.left01) * 1.6)) % 1;
+        ring.scale.setScalar(s.radius * (1 - ring.userData.phase * 0.85));
+      }
+      o.children[0]!.scale.setScalar(0.22 + (1 - s.left01) * 0.22);
+      for (let i = 0; i < 2; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = rnd(s.radius * 0.4, s.radius * 0.9);
+        const y = rnd(-0.6, 1.2);
+        this.sparks.emit(s.pos.x + Math.cos(a) * r, s.pos.y + y, s.pos.z + Math.sin(a) * r, -Math.cos(a) * r * 2.6 - Math.sin(a) * 2, -y * 2.2, -Math.sin(a) * r * 2.6 + Math.cos(a) * 2, 0.32, 0.65, 0.5, 1, 0.9, 0.07, 0.01, 0);
+      }
+      this.lightCands.push({ p: o.position, c: 0x8a5cff, i: 0.8, d: cam.position.distanceToSquared(o.position) - 120 });
+    }
+    for (const s of frame.shells ?? []) {
+      seen.add(`s${s.id}`);
+      const o = this.ordnance(`s${s.id}`, 0xffa040, 0xffe8b0, 0.08);
+      o.position.set(s.pos.x, s.pos.y, s.pos.z);
+      this.smoke.emit(s.pos.x, s.pos.y, s.pos.z, 0, 0.1, 0, 0.3, 0.22, 0.2, 0.18, 0.35, 0.05, 0.22);
+    }
+    for (const [key, o] of this.orbs) {
+      if (seen.has(key)) continue;
+      this.group.remove(o);
+      this.orbs.delete(key);
+    }
+  }
+
   private updateDiscs(list: NonNullable<RenderFrame['discs']>, dt: number, cam: THREE.Camera): void {
     const seen = new Set<number>();
     for (const s of list) {
@@ -713,6 +817,8 @@ export class Fx {
     else if (kind === 'ammo_canister') t = this.meshyPickup('meshy.pickups.coil_cell', 0.4, 0xff4010);
     else if (kind === 'ammo_disc') t = this.meshyPickup('meshy.pickups.coil_cell', 0.4, 0xffd040);
     else if (kind === 'ammo_gaff') t = this.meshyPickup('meshy.pickups.coil_cell', 0.42, 0xc8a878);
+    else if (kind === 'ammo_well') t = this.meshyPickup('meshy.pickups.arc_charge', 0.38, 0x8a6cff);
+    else if (kind === 'ammo_flak') t = this.meshyPickup('meshy.pickups.coil_cell', 0.42, 0xd8d060);
     else if (kind === 'ammo_lumen') t = this.meshyPickup('meshy.pickups.arc_charge', 0.36, 0x40ff50);
     else if (kind === 'health') t = this.meshyPickup('meshy.pickups.health_kit', 0.3, 0x40ffd0);
     else if (kind === 'salvage') t = this.meshyPickup('meshy.pickups.salvage', 0.35, 0xffb040);
@@ -756,6 +862,8 @@ export class Fx {
     if (kind === 'ammo_lumen') return 0x50ff60;
     if (kind === 'ammo_disc') return 0xffd040;
     if (kind === 'ammo_gaff') return 0xc8a878;
+    if (kind === 'ammo_well') return 0x8a6cff;
+    if (kind === 'ammo_flak') return 0xd8d060;
     if (kind === 'health') return 0xff5050;
     if (kind === 'salvage') return 0xffc040;
     if (kind === 'armor') return 0x60a0ff;

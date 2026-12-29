@@ -70,5 +70,53 @@
   ],
   "credits": 36,
   "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/service_emitter.webp"
+ },
+ {
+  "id": "meshy.weapons.undertow_driver",
+  "file": "meshy/weapons/undertow_driver.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.903,
+   1.009,
+   0.491
+  ],
+  "tris": 30000,
+  "bytes": 2538752,
+  "forward": "-x",
+  "role": "Undertow Driver held viewmodel (relay approach rack; gravity well)",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c286-ef37-7340-b848-799293b015d3",
+   "01a2c287-5118-766b-a8be-cf9e0d278167"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/undertow_driver.webp"
+ },
+ {
+  "id": "meshy.weapons.flak_culverin",
+  "file": "meshy/weapons/flak_culverin.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.904,
+   0.818,
+   0.472
+  ],
+  "tris": 30000,
+  "bytes": 2283372,
+  "forward": "-x",
+  "role": "Flak Culverin held viewmodel (Conveyor Yard rack; airburst)",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c286-f390-701e-9beb-67bca063d606",
+   "01a2c287-58ab-7141-b0e7-6e30cb3bf098"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/flak_culverin.webp"
  }
 ]

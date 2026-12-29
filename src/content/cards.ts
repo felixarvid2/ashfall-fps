@@ -261,6 +261,46 @@ export const CARDS: CardDef[] = [
     text: 'Hooking an enemy rips the line through its neighbours: {damage} damage and a stagger to up to {maxTargets} enemies within {radius} m.',
     group: 'proc', affectsWeapons: true,
   },
+  {
+    id: 'undertow_covenant', name: 'Undertow Covenant', rarity: 'rare', scope: 'pact', maxRank: 1,
+    requires: [], pactWeapon: 'undertow_driver', modifiers: [], effects: [fx('pact', { damageBonus: 0.1 })],
+    text: 'Commit to the Undertow Driver and unlock its exclusive cards. +{damageBonus%}% damage with the driver.',
+    drawback: 'Your other main weapon is surrendered for this run.', group: 'pact', affectsWeapons: true,
+  },
+  {
+    id: 'deep_well', name: 'Deep Well', rarity: 'uncommon', scope: 'undertow_pact', maxRank: 1,
+    requires: [], requiresPact: 'undertow_driver', modifiers: [],
+    effects: [fx('deep_well', { seconds: 1, radius: 1.5 })],
+    text: 'Wells hold {seconds} s longer and pull from {radius} m further out.',
+    group: 'proc', affectsWeapons: true,
+  },
+  {
+    id: 'crush_depth', name: 'Crush Depth', rarity: 'rare', scope: 'undertow_pact', maxRank: 1,
+    requires: [], requiresPact: 'undertow_driver', modifiers: [],
+    effects: [fx('crush_depth', { perBody: 0.15, cap: 0.9 })],
+    text: 'A collapse gains {perBody%}% damage for every extra enemy caught, up to +{cap%}%.',
+    group: 'damage', affectsWeapons: true,
+  },
+  {
+    id: 'flak_covenant', name: 'Flak Covenant', rarity: 'rare', scope: 'pact', maxRank: 1,
+    requires: [], pactWeapon: 'flak_culverin', modifiers: [], effects: [fx('pact', { damageBonus: 0.1 })],
+    text: 'Commit to the Flak Culverin and unlock its exclusive cards. +{damageBonus%}% damage with the culverin.',
+    drawback: 'Your other main weapon is surrendered for this run.', group: 'pact', affectsWeapons: true,
+  },
+  {
+    id: 'proximity_net', name: 'Proximity Net', rarity: 'uncommon', scope: 'flak_pact', maxRank: 1,
+    requires: [], requiresPact: 'flak_culverin', modifiers: [],
+    effects: [fx('proximity_net', { radius: 1.2, proximity: 1 })],
+    text: 'Shells trip {proximity} m further from a target and burst {radius} m wider.',
+    group: 'proc', affectsWeapons: true,
+  },
+  {
+    id: 'aftershock', name: 'Aftershock', rarity: 'rare', scope: 'flak_pact', maxRank: 1,
+    requires: [], requiresPact: 'flak_culverin', modifiers: [],
+    effects: [fx('aftershock', { delay: 0.3, gain: 0.5 })],
+    text: 'Every burst is followed by a second at {gain%}% damage.',
+    group: 'damage', affectsWeapons: true,
+  },
 ];
 
 const BY_ID = new Map(CARDS.map((c) => [c.id, c]));
@@ -309,4 +349,6 @@ export const DEBUG_LOADOUTS: Record<string, string[]> = {
   'splicer-graft': ['splicer_covenant', 'branching_graft', 'siphon_graft'],
   'caster-wheel': ['caster_covenant', 'flywheel', 'honed_rim'],
   'harpoon-barb': ['harpoon_covenant', 'barbed_line', 'wrecking_tow'],
+  'undertow-deep': ['undertow_covenant', 'deep_well', 'crush_depth'],
+  'flak-net': ['flak_covenant', 'proximity_net', 'aftershock'],
 };

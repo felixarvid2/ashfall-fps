@@ -29,6 +29,8 @@ const LOOK: Record<WeaponId, Look> = {
   lumen_splicer: look('lumen_splicer', 0.6, 0x6dff7a, 0.16, 0.12),
   shear_caster: look('shear_caster', 0.52, 0xffc060, 0.3, 0.07),
   tow_harpoon: look('tow_harpoon', 0.7, 0xffd8a0, 0.34, 0.08, 0.06),
+  undertow_driver: look('undertow_driver', 0.62, 0x9a7cff, 0.32, 0.1),
+  flak_culverin: look('flak_culverin', 0.72, 0xffc060, 0.46, 0.09, 0.06),
 };
 const WEAPON_IDS = Object.keys(LOOK) as WeaponId[];
 const STEAM = 10;
@@ -38,9 +40,9 @@ const STEAM = 10;
  */
 const SAFE_X = 0.83;
 const SAFE_Y = 0.6;
-const MIN_FIT = 0.6;
+const MIN_FIT = 0.45;
 /** Viewmodel kick: metres per metre of the weapon's kickBack, and muzzle climb in radians. */
-const KICK_BACK = 1.1;
+const KICK_BACK = 0.65;
 const KICK_PITCH = 0.06;
 
 interface Rig {
@@ -95,8 +97,8 @@ export class Viewmodel {
     const key = new THREE.DirectionalLight(0xffc896, 1.05);
     key.position.set(-1.5, 2, 1);
     this.scene.add(key);
-    const rim = new THREE.PointLight(0xff6a20, 4, 3, 1.5);
-    rim.position.set(0.6, -0.4, 0.2);
+    const rim = new THREE.PointLight(0xff6a20, 2.2, 3, 1.5);
+    rim.position.set(0.85, -0.35, -0.15);
     this.scene.add(rim);
 
     const fl = makeFlashTexture();

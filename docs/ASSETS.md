@@ -45,6 +45,12 @@ Licence: Meshy outputs are owned according to Meshy's terms for the plan the acc
 | `meshy/cards/harpoon_covenant.webp` | Card illustration: Winch Covenant | concept: nano-banana-2 text-to-image | concept `01a2c239-823a-7203-8361-2d3b7a825644` | 6 | WebP 512×382 px |
 | `meshy/cards/barbed_line.webp` | Card illustration: Barbed Line | concept: nano-banana-2 text-to-image | concept `01a2c239-8571-76a5-af89-83883dacd663` | 6 | WebP 512×382 px |
 | `meshy/cards/wrecking_tow.webp` | Card illustration: Wrecking Tow | concept: nano-banana-2 text-to-image | concept `01a2c23b-b34b-715c-a9f0-639c9497b834` | 12 (6 on the unused first take) | WebP 512×382 px |
+| `meshy/cards/undertow_covenant.webp` | Card illustration: Undertow Covenant | concept: nano-banana-2 text-to-image | concept `01a2c292-ffe4-7024-9766-d97a0f6e00c2` | 6 | WebP 512×382 px |
+| `meshy/cards/deep_well.webp` | Card illustration: Deep Well | concept: nano-banana-2 text-to-image | concept `01a2c293-02e6-7346-8bdd-b1b168fc8e84` | 6 | WebP 512×382 px |
+| `meshy/cards/crush_depth.webp` | Card illustration: Crush Depth | concept: nano-banana-2 text-to-image | concept `01a2c293-0613-736e-b0d7-22ba4144ac50` | 6 | WebP 512×382 px |
+| `meshy/cards/flak_covenant.webp` | Card illustration: Flak Covenant | concept: nano-banana-2 text-to-image | concept `01a2c293-09a2-71ca-93af-74280d86c24d` | 6 | WebP 512×382 px |
+| `meshy/cards/proximity_net.webp` | Card illustration: Proximity Net | concept: nano-banana-2 text-to-image | concept `01a2c293-0ce4-70aa-913a-3913be59b624` | 6 | WebP 512×382 px |
+| `meshy/cards/aftershock.webp` | Card illustration: Aftershock | concept: nano-banana-2 text-to-image | concept `01a2c293-0f92-73a3-8a37-d3966a370cd2` | 6 | WebP 512×382 px |
 
 
 ### Enemies
@@ -169,6 +175,8 @@ Licence: Meshy outputs are owned according to Meshy's terms for the plan the acc
 | `meshy/weapons/shear_caster.glb` | Shear Caster held viewmodel (Slag Fields rack; ricocheting saw blades) | concept: nano-banana-2 text-to-image → mesh: meshy-7.5 remesh 30000 | concept `01a2c22d-e16c-7392-b3c9-9ee20bf0005c`; mesh `01a2c22f-27ca-751d-af27-9bdfaa28304b` | 36 | embedded WebP textures, max edge 2048 px; meshopt; no LOD files; muzzle at -X, bbox-centre pivot |
 | `meshy/weapons/tow_harpoon.glb` | Tow Harpoon held viewmodel (Cinder Flats rack; winch harpoon) | concept: nano-banana-2 text-to-image → mesh: meshy-7.5 remesh 30000 | concept `01a2c22d-e51f-7450-9b28-1a775bc6d1d2`; mesh `01a2c22f-3061-7498-8453-4c3848fb5353` | 36 | embedded WebP textures, max edge 2048 px; meshopt; no LOD files; muzzle at -X, bbox-centre pivot |
 | `meshy/weapons/service_emitter.glb` | Service Emitter (backup, Q): compact pulse tool; replaces the 2026-11-30 wrist gauntlet | concept: nano-banana-2 text-to-image → mesh: meshy-7.5 remesh 30000 | concept `01a2c22d-e81d-7605-9422-7988ee13c88c`; mesh `01a2c22f-3903-70cf-b295-d3c18abbab3d` | 36 | embedded WebP textures, max edge 2048 px; meshopt; no LOD files; muzzle at -X, bbox-centre pivot |
+| `meshy/weapons/undertow_driver.glb` | Undertow Driver held viewmodel (relay approach rack; gravity-well charges) | concept: nano-banana-2 text-to-image → mesh: meshy-7.5 remesh 30000 | concept `01a2c286-ef37-7340-b848-799293b015d3`; mesh `01a2c287-5118-766b-a8be-cf9e0d278167` | 36 | embedded WebP textures, max edge 2048 px; meshopt; no LOD files; muzzle at -X, bbox-centre pivot |
+| `meshy/weapons/flak_culverin.glb` | Flak Culverin held viewmodel (Conveyor Yard rack; airburst shells) | concept: nano-banana-2 text-to-image → mesh: meshy-7.5 remesh 30000 | concept `01a2c286-f390-701e-9beb-67bca063d606`; mesh `01a2c287-58ab-7141-b0e7-6e30cb3bf098` | 36 | embedded WebP textures, max edge 2048 px; meshopt; no LOD files; muzzle at -X, bbox-centre pivot |
 
 ### Not shipped (`assets-src/meshy/later/**` and alternates)
 
