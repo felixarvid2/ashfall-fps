@@ -85,7 +85,7 @@ The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/musi
 
 ## Weapons
 
-You start with the Coil Carbine and take the Arc Scattergun from the yard gate rack. Five more weapons hang on racks further in (E takes one in place of the active main), and each has a Covenant card with two pact upgrades. `?give=<id>` starts a dev run holding one; `?loadout=<key>` adds its cards.
+You start with the Coil Carbine and take the Arc Scattergun from the yard gate rack. Six more weapons hang on racks further in (E takes one in place of the active main), and each has a Covenant card with two pact upgrades. `?give=<id>` starts a dev run holding one; `?loadout=<key>` adds its cards.
 
 | Weapon (`id`) | Rack | Fire model | Loadout |
 |---|---|---|---|

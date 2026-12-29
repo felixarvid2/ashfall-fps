@@ -32,38 +32,6 @@
   "notes": "Barrel along X, muzzle at -X, +Y up, pivot at bbox centre, X length 1.903 model units (scale to held length). Muzzle tip = front-most point at (x=-0.952, y=0.22). Textures 2048px WebP. Concept: assets-src/meshy/concepts/coil_carbine.webp"
  },
  {
-  "id": "meshy.weapons.service_emitter",
-  "file": "meshy/weapons/service_emitter.glb",
-  "kind": "model",
-  "lods": [
-   "service_emitter_lod1.glb",
-   "service_emitter_lod2.glb"
-  ],
-  "heightMeters": null,
-  "boundsModelUnits": [
-   1.903,
-   1.061,
-   0.728
-  ],
-  "tris": 29170,
-  "bytes": 2364584,
-  "forward": "-x",
-  "role": "Service Emitter wrist gauntlet (backup, Q), device only, no arm; nozzle at -X, strap loops underneath",
-  "conceptModel": "nano-banana-2",
-  "meshModel": "meshy-7.1 remesh 30000 enable_pbr, 2k textures",
-  "tasks": [
-   "01a22b80-6488-7057-9140-f8fc5f5a392b",
-   "01a22b81-f388-75af-9277-299204e3b9a3"
-  ],
-  "credits": 36,
-  "muzzleTipModelUnits": {
-   "x": -0.952,
-   "y": 0.178,
-   "z": 0.0
-  },
-  "notes": "Barrel along X, muzzle at -X, +Y up, pivot at bbox centre, X length 1.903 model units (scale to held length). Muzzle tip = front-most point at (x=-0.952, y=0.178). Textures 2048px WebP. Concept: assets-src/meshy/concepts/service_emitter.webp"
- },
- {
   "id": "meshy.weapons.furnace_lobber",
   "file": null,
   "later": "assets-src/meshy/later/weapons/furnace_lobber.glb",

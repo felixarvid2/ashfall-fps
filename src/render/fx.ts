@@ -734,8 +734,7 @@ export class Fx {
         g.add(gun);
         gun.position.y = 0.2;
       } else {
-        // Not loaded yet: ask for it, and do not cache the stand-in.
-        this.assets.request(id);
+        // Not loaded yet (it comes with its branch): do not cache the stand-in, or ask for it early.
         g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.15), new THREE.MeshStandardMaterial({ color: 0x888888 })));
         g.userData.placeholder = true;
         return g;

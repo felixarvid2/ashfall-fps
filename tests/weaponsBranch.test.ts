@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WeaponSystem, NO_WEAPON_INPUT, type WeaponInput } from '../src/sim/weapons';
-import { CardRuntime, CardState, computeWeaponStats, previewLines, getCard } from '../src/sim/cards';
+import { CardRuntime, CardState, computeWeaponStats, previewLines, getCard, applyDebugLoadout } from '../src/sim/cards';
 import { FakeWorld } from '../src/sim/cards/fakeWorld';
 import { AMMO_OF, WEAPONS, ammoConversion } from '../src/content/weapons';
 import { REFINERY } from '../src/content/level';
@@ -106,6 +106,17 @@ describe('Shear Caster', () => {
   });
 });
 
+describe('Shear Caster procs', () => {
+  it('Breaker Fuse bursts once per pull, however many bodies the blade cuts', () => {
+    const r = rig('shear_caster', ['ion_primer', 'breaker_fuse']);
+    for (let i = 1; i <= 8; i++) r.world.add(i, i % 2 ? -2 : 2, -8 - i, { hp: 10, maxHp: 10, ionizedUntil: 999 });
+    r.world.add(9, 0, -8, { hp: 10, maxHp: 10, ionizedUntil: 999 });
+    r.pull();
+    r.tick({}, r.secs(3));
+    expect(r.world.events.filter((e) => e.type === 'burst')).toHaveLength(1);
+  });
+});
+
 describe('Tow Harpoon', () => {
   const h = WEAPONS.tow_harpoon.harpoon!;
   const bolt = WEAPONS.tow_harpoon.damage;
@@ -160,6 +171,14 @@ describe('branch weapons: content', () => {
       expect(REFINERY.racks!.some((r) => r.arena === arena && r.weapon === w)).toBe(true);
       expect(sets.branch.get(arena)).toContain(`meshy.weapons.${w}`);
       expect(sets.core).not.toContain(`meshy.weapons.${w}`);
+    }
+  });
+
+  it('has a dev loadout each', () => {
+    for (const [key, weapon] of [['caster-wheel', 'shear_caster'], ['harpoon-barb', 'tow_harpoon']] as const) {
+      const state = new CardState(['coil_carbine']);
+      applyDebugLoadout(state, key);
+      expect(state.pact).toBe(weapon);
     }
   });
 

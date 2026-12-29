@@ -45,6 +45,7 @@ export class CardRuntime {
   private lastChargeback = -Infinity;
   private lastGroundLoop = -Infinity;
   private lastBackwash = -Infinity;
+  private lastBurstShot = -1;
 
   constructor(
     private readonly state: CardState,
@@ -300,9 +301,11 @@ export class CardRuntime {
     }
 
     // 5d. Breaker Fuse: one burst per shot, from the first (distance, id) kill on a pre-Ionized target.
-    if (this.has('breaker_fuse')) {
+    // (A saw blade resolves once per body it cuts, all under one shot id.)
+    if (this.has('breaker_fuse') && this.lastBurstShot !== trace.shotId) {
       const src = kills.find((d) => d.wasIonized);
       if (src) {
+        this.lastBurstShot = trace.shotId;
         const p = paramsOf('breaker_fuse', 'breaker_fuse');
         const radius = p.radius ?? 3;
         world.emit({ type: 'burst', pos: src.center, radius, origin: 'burst' });
