@@ -17,7 +17,14 @@ export function assetSetsFor(level: LevelDef): AssetSets {
   // Sector skins are chosen by spawn position, so they belong to their arena, not to every walker.
   const sectorSkins = (kind: string, arena: string) =>
     kind === 'walker' ? SECTOR_SKINS.filter((s) => s.arena === arena).map((s) => s.asset) : [];
-  // The Vaults' stair and exit corridor lie outside the arena's bounds: their atmosphere zones say they belong to it.
-  const corridors = (level.zones ?? []).filter((z) => z.id === 'vaults_stair' || z.id === 'vaults_exit').map((z) => ({ id: 'vaults', bounds: z }));
-  return deriveAssetSets({ ...level, arenas: [...level.arenas, ...corridors] }, Object.values(ENCOUNTERS), kinds, ids, sectorSkins);
+  // The Vaults' stair and exit corridor reach outside the arena's bounds (and under the yard's): whatever stands
+  // under their roofs belongs to the Vaults alone, so it is filed at the middle of that arena.
+  const roofs = level.boxes.filter((b) => b.id === 'ceil_vault_stair' || b.id === 'ceil_vault_exit');
+  const vaults = level.arenas.find((a) => a.id === 'vaults')?.bounds;
+  const props = level.props.map((p) =>
+    vaults && !p.asset.endsWith('.vault_door') && roofs.some((b) => Math.abs(p.pos.x - b.pos.x) < b.size.x / 2 && Math.abs(p.pos.z - b.pos.z) < b.size.z / 2)
+      ? { ...p, pos: { x: (vaults.min.x + vaults.max.x) / 2, y: p.pos.y, z: (vaults.min.z + vaults.max.z) / 2 } }
+      : p,
+  );
+  return deriveAssetSets({ ...level, props }, Object.values(ENCOUNTERS), kinds, ids, sectorSkins);
 }

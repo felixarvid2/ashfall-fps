@@ -58,3 +58,13 @@ describe('asset sets of the shipped level', () => {
     for (const list of sets.branch.values()) expect(list.length).toBeGreaterThan(0);
   });
 });
+
+describe('the Vaults corridors', () => {
+  it('keep their dressing out of the boot set', () => {
+    const { core } = assetSetsFor(REFINERY);
+    for (const n of ['wall_duct_bay', 'wall_grow_bay', 'ceiling_beam_roots', 'root_mound', 'lumen_pod_cluster', 'cryo_seed_unit', 'hanging_vines']) {
+      expect(core).not.toContain(`meshy.props.${n}`);
+    }
+    expect(core).not.toContain('ashfall.props.control_terminal');
+  });
+});
