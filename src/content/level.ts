@@ -920,12 +920,11 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
   for (const [x, z, h] of [[50.8, 74.7, 1.1], [63.2, 83.2, 1], [83.2, 74.8, 0.9], [43.5, -139.9, 1], [55.5, -150, 1.2], [70.5, -140.6, 0.9]] as const) {
     dress('lumen_pod_cluster', x, z, h, null, x);
   }
-  for (const [x, z, yaw] of [[66.5, 75.2, N], [47, 83, S], [73, -149.8, N]] as const) dress('ceiling_debris', x, z, 1, CYL(0.8, 0.9), yaw);
+  for (const [x, z, yaw] of [[63.8, 82.6, N], [52.3, 75, S], [73, -149.8, N]] as const) dress('ceiling_debris', x, z, 1, CYL(0.8, 0.9), yaw);
   dress('cryo_seed_unit', 46.5, 74.9, 2.3, BOXC(2, 2.3, 1.5), N);
   dress('cryo_seed_unit', 55.5, -139.9, 2.3, BOXC(2, 2.3, 1.5), S);
   props.push({ asset: 'ashfall.props.control_terminal', pos: V(36.8, 0, 83.4), yaw: S, height: 1.6, collider: BOXC(0.88, 1.6, 0.68) });
   props.push({ asset: 'ashfall.props.control_terminal', pos: V(45.2, 0, -150.5), yaw: N, height: 1.6, collider: BOXC(0.88, 1.6, 0.68) });
-  props.push({ asset: 'ashfall.props.pipe_section', pos: V(70, 0, 74.6), height: 1.2, collider: BOXC(6, 1.2, 1.11) });
   // What the last shift left on the way out.
   props.push({ asset: 'meshy.props.equipment_crates', pos: V(38.5, 0, 75), yaw: 0.2, height: 1, collider: BOXC(1.4, 1, 1) });
   props.push({ asset: 'meshy.props.barrel_cluster', pos: V(81.5, 0, -150), yaw: 0.6, height: 1, collider: CYL(1, 0.8) });

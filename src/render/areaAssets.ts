@@ -17,5 +17,7 @@ export function assetSetsFor(level: LevelDef): AssetSets {
   // Sector skins are chosen by spawn position, so they belong to their arena, not to every walker.
   const sectorSkins = (kind: string, arena: string) =>
     kind === 'walker' ? SECTOR_SKINS.filter((s) => s.arena === arena).map((s) => s.asset) : [];
-  return deriveAssetSets(level, Object.values(ENCOUNTERS), kinds, ids, sectorSkins);
+  // The Vaults' stair and exit corridor lie outside the arena's bounds: their atmosphere zones say they belong to it.
+  const corridors = (level.zones ?? []).filter((z) => z.id === 'vaults_stair' || z.id === 'vaults_exit').map((z) => ({ id: 'vaults', bounds: z }));
+  return deriveAssetSets({ ...level, arenas: [...level.arenas, ...corridors] }, Object.values(ENCOUNTERS), kinds, ids, sectorSkins);
 }
