@@ -6,6 +6,7 @@ import { ASSETS } from '../content/assets';
 import type { AssetLibrary } from './assets';
 import { columnGeometry, makeFlameMaterial } from './shaders';
 import { EnemyFx } from './enemyFx';
+import { BORROWS, CLIP_VARIANTS, pickVariant, retargetClip, type Variants } from './enemyClips';
 import { ASH_BOMBARD, ASH_LANCER, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, SLAG_FOREMAN, WARDEN } from '../content/enemies';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeGlowTexture, makeRingTexture } from './textures';
@@ -163,6 +164,9 @@ class EnemyInst {
   breakFlash = 0;
   fromWindup = false;
   extra = new Map<string, THREE.AnimationAction>();
+  /** Alternate clips built for this rig, and the ones this enemy id uses (null = the base clip). */
+  variants: { attack: (THREE.AnimationAction | null)[]; hit: (THREE.AnimationAction | null)[]; death: (THREE.AnimationAction | null)[] } = { attack: [], hit: [], death: [] };
+  picked: { attack: { action: THREE.AnimationAction; at: number } | null; hit: THREE.AnimationAction | null; death: { action: THREE.AnimationAction; speed: number } | null } = { attack: null, hit: null, death: null };
   /** Boss core glow and ground telegraphs (lane / cone). */
   core: THREE.Sprite | null = null;
   coreBack: THREE.Sprite | null = null;
@@ -258,6 +262,7 @@ export class EnemiesView {
           }
           e.extra.set(key, a);
         }
+        this.buildVariants(e, cfg.asset, root, byName);
       }
     } else {
       root = this.assets.makeStatic(cfg.asset, cfg.height, { lod: true, cloneMaterials: true });
@@ -296,6 +301,56 @@ export class EnemiesView {
     e.group.visible = false;
     this.group.add(e.group);
     return e;
+  }
+
+  private borrowed = new Map<string, Map<string, THREE.AnimationClip>>();
+
+  /** Clips this asset borrows from another rig (retargeted once per asset). */
+  private borrow(asset: string, root: THREE.Object3D): Map<string, THREE.AnimationClip> {
+    let out = this.borrowed.get(asset);
+    if (out) return out;
+    out = new Map();
+    const deal = BORROWS[asset];
+    if (deal) {
+      const src = this.assets.makeSkinned(deal.from);
+      if (src.placeholder) return out;
+      const names = new Set(deal.kinds.flatMap((k) => (CLIP_VARIANTS[asset]![k] ?? []).map((v) => (typeof v === 'string' ? v : v.clip))));
+      for (const clip of src.clips) if (names.has(clip.name)) out.set(clip.name.toLowerCase(), retargetClip(clip, src.root, root));
+    }
+    this.borrowed.set(asset, out);
+    return out;
+  }
+
+  /** One-shot actions for the asset's alternate clips. Call before the mixer moves the rig off its rest pose. */
+  private buildVariants(e: EnemyInst, asset: string, root: THREE.Object3D, own: Map<string, THREE.AnimationClip>): void {
+    const table: Variants | undefined = CLIP_VARIANTS[asset];
+    if (!table) return;
+    const extra = this.borrow(asset, root);
+    const make = (name: string) => {
+      const clip = own.get(name.toLowerCase()) ?? extra.get(name.toLowerCase());
+      if (!clip) return null;
+      const a = e.mixer!.clipAction(clip);
+      a.setLoop(THREE.LoopOnce, 1);
+      a.clampWhenFinished = true;
+      return a;
+    };
+    e.variants.attack = (table.attack ?? []).map((v) => make(v.clip));
+    e.variants.hit = (table.hit ?? []).map(make);
+    e.variants.death = (table.death ?? []).map((v) => make(v.clip));
+  }
+
+  private pickVariants(e: EnemyInst): void {
+    const table: Variants = CLIP_VARIANTS[e.cfg.asset] ?? {};
+    const a = pickVariant(e.id, e.variants.attack.length, 'attack') - 1;
+    const h = pickVariant(e.id, e.variants.hit.length, 'hit') - 1;
+    const d = pickVariant(e.id, e.variants.death.length, 'death') - 1;
+    const attack = e.variants.attack[a];
+    const death = e.variants.death[d];
+    e.picked = {
+      attack: attack ? { action: attack, at: table.attack![a]!.at } : null,
+      hit: e.variants.hit[h] ?? null,
+      death: death ? { action: death, speed: table.death![d]!.speed } : null,
+    };
   }
 
   /** The Cargo Loader's weak point: a glow that follows the wrist of its claw arm while it is exposed. */
@@ -390,6 +445,8 @@ export class EnemiesView {
         e.curAction = null;
         e.breakFlash = 0;
         e.extra.forEach((a) => a.reset());
+        for (const list of Object.values(e.variants)) for (const a of list) a?.reset();
+        this.pickVariants(e);
         e.fromWindup = false;
         e.shieldDrop = 0;
         e.open = 0;
@@ -500,6 +557,9 @@ export class EnemiesView {
             if (named) {
               const hit = ATTACK_CLIPS[cfg.asset]![attack!]!.hit;
               this.playAction(e, named, 'attack', 0.25, (named.getClip().duration * hit) / Math.max(st.stateDuration, 0.3));
+            } else if (e.picked.attack && !hasTell) {
+              const v = e.picked.attack;
+              this.playAction(e, v.action, 'attack', 0.15, (v.action.getClip().duration * v.at) / Math.max(st.stateDuration, 0.3));
             } else if (hasTell) {
               const a = e.actions.get('tell')!;
               this.play(e, 'tell', 0.2, THREE.MathUtils.clamp(a.getClip().duration / Math.max(st.stateDuration, 0.3), 0.3, 3), true);
@@ -511,16 +571,18 @@ export class EnemiesView {
             break;
           }
           case 'attack': {
-            if (e.extra.has(st.boss?.attack ?? st.loader?.attack ?? '')) break; // the windup clip carries through the blow
+            if (e.extra.has(st.boss?.attack ?? st.loader?.attack ?? '') || (e.picked.attack && e.curAction === e.picked.attack.action)) break; // the windup clip carries through the blow
             const a = this.play(e, 'attack', 0.05, 1, true);
             if (a && wasWindup) a.time = a.getClip().duration * WINDUP_FRAC;
             break;
           }
           case 'stagger':
-            if (!this.play(e, 'hit', 0.05, 1, true)) this.play(e, 'idle', 0.1);
+            if (e.picked.hit) this.playAction(e, e.picked.hit, 'hit', 0.05, 1);
+            else if (!this.play(e, 'hit', 0.05, 1, true)) this.play(e, 'idle', 0.1);
             break;
           case 'dead':
-            this.play(e, 'death', 0.1, 1, true);
+            if (e.picked.death) this.playAction(e, e.picked.death.action, 'death', 0.1, e.picked.death.speed);
+            else this.play(e, 'death', 0.1, 1, true);
             e.deathStarted = true;
             break;
           default:
@@ -545,7 +607,7 @@ export class EnemiesView {
                 : THREE.MathUtils.clamp(e.speed / 1.4, 0.7, 2);
           this.play(e, run ? 'run' : 'walk', 0.2, ts);
         } else this.play(e, 'idle', 0.2, 1);
-      } else if (st.state === 'windup' && !hasTell && !e.extra.has(st.boss?.attack ?? st.loader?.attack ?? (st.kind === 'sapper' ? 'plant' : ''))) {
+      } else if (st.state === 'windup' && !hasTell && !e.picked.attack && !e.extra.has(st.boss?.attack ?? st.loader?.attack ?? (st.kind === 'sapper' ? 'plant' : ''))) {
         // slow creep through the first part of the attack clip so the tell is readable
         const a = e.actions.get('attack');
         if (a) {
