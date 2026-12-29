@@ -116,6 +116,9 @@ const YARD: EncounterTemplate = {
 const bossSupply = (x: number, z: number): NonNullable<WaveTemplate['resupply']> => [
   { kind: 'ammo_coil', pos: { x: x - 8, y: 0, z }, amount: 90 },
   { kind: 'ammo_coil', pos: { x: x + 8, y: 0, z }, amount: 90 },
+  // The plated mini-bosses take a while: two more cells, and shells for the reinforcements.
+  { kind: 'ammo_coil', pos: { x: x - 3, y: 0, z: z + 14 }, amount: 90 },
+  { kind: 'ammo_coil', pos: { x: x + 3, y: 0, z: z - 12 }, amount: 90 },
   { kind: 'ammo_arc', pos: { x, y: 0, z: z + 8 }, amount: 14 },
   { kind: 'health', pos: { x: x - 6, y: 0, z: z + 10 }, amount: 50 },
   { kind: 'health', pos: { x: x + 6, y: 0, z: z - 8 }, amount: 50 },

@@ -33,7 +33,7 @@ const CODEX: { img: string; name: string; note: string }[] = [
   {
     img: 'ui/codex_crucible_sow.webp',
     name: 'Crucible Sow',
-    note: 'She pours the Slag Fields onto you. Keep off the marked circles; hit her while the crucible cools.',
+    note: 'She pours the Slag Fields onto you. Keep off the marked circles. Her plate sheds fire; unload while the crucible cools.',
   },
   {
     img: 'ui/codex_ash_lancer.webp',
@@ -43,7 +43,7 @@ const CODEX: { img: string; name: string; note: string }[] = [
   {
     img: 'ui/codex_dune_bombard.webp',
     name: 'Dune Bombard',
-    note: 'Shells walk after you. Keep moving, jump its breech ring, shoot the core while it reloads.',
+    note: 'Shells walk after you. Keep moving, jump its breech ring. Its plate sheds fire; wait for the reload.',
   },
 ];
 

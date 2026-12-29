@@ -6,6 +6,7 @@ import { assetSetsFor } from '../src/render/areaAssets';
 import { Rng } from '../src/core/rng';
 import { Director } from '../src/sim/director';
 import { EnemyManager, FakePhysics, type PlayerTarget } from '../src/sim/enemies';
+import { WEAPONS } from '../src/content/weapons';
 import { SIM_DT, type GameEvent } from '../src/sim/types';
 
 function setup(seed = 'S') {
@@ -203,5 +204,34 @@ describe('lazy loading of the sector units', () => {
         expect(sets.core).not.toContain(`meshy.enemies.${id}`);
       }
     }
+  });
+});
+
+describe('mini-boss length', () => {
+  // What a starting carbine sustains once reloads, turning and misses are counted: a bit over half its paper rate.
+  const gun = WEAPONS.coil_carbine;
+  const dps = 0.55 * (gun.damage / gun.fireInterval);
+
+  for (const [kind, P] of [['crucible_sow', CRUCIBLE_SOW], ['ash_bombard', ASH_BOMBARD]] as const) {
+    it(`${P.name} takes about a minute of the starting carbine`, () => {
+      const s = setup(kind);
+      const id = s.mgr.spawn(kind, { x: -130, y: 0, z: -40 });
+      s.player.pos = { x: -130, y: 0, z: -24 };
+      let t = 0;
+      for (; t < 200 && s.mgr.info(id)?.alive; t += 0.1) {
+        s.run(0.1);
+        s.mgr.applyDamage(id, dps * 0.1, at, 'direct');
+      }
+      expect(t).toBeGreaterThan(45);
+      expect(t).toBeLessThan(95);
+    });
+  }
+
+  it('plating takes the edge off fire outside the core window', () => {
+    const s = setup();
+    const id = s.mgr.spawn('crucible_sow', { x: -130, y: 0, z: -40 });
+    const before = s.mgr.info(id)!.hp;
+    s.mgr.applyDamage(id, 100, at, 'direct');
+    expect(before - s.mgr.info(id)!.hp).toBeCloseTo(100 * CRUCIBLE_SOW.shellMul!);
   });
 });

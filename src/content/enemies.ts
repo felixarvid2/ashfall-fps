@@ -357,6 +357,8 @@ interface BossProfileBase extends BaseProfile {
   attackDelay: number;
   /** Damage multiplier while the core is exposed (recovery after an attack). */
   coreMul: number;
+  /** Damage multiplier the rest of the time: the plating of the sector mini-bosses (1 when absent). */
+  shellMul?: number;
   call: { windup: number; recover: number; thresholds: number[]; adds: number[] };
 }
 
@@ -605,7 +607,7 @@ export const ASH_LANCER: LancerProfile = {
 export const CRUCIBLE_SOW: SowProfile = {
   kind: 'crucible_sow',
   name: 'Crucible Sow',
-  hp: 1600,
+  hp: 4500,
   radius: 1.5,
   height: 4.0,
   heavy: true,
@@ -616,15 +618,16 @@ export const CRUCIBLE_SOW: SowProfile = {
   walkSpeed: 1.6,
   attackDelay: 1.0,
   coreMul: 2,
-  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [6, 1] },
-  pour: { range: 34, windup: 1.4, count: 4, spread: [3.2, 6], damage: 18, recover: 2.6, duration: 0.45, pool: { radius: 2.4, duration: 8, arm: 0.5, dps: 11 } },
+  shellMul: 0.55,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [7, 1] },
+  pour: { range: 34, windup: 1.4, count: 4, spread: [3.2, 6], damage: 18, recover: 2.6, duration: 0.45, pool: { radius: 2.4, duration: 6, arm: 0.5, dps: 9 } },
   slam: { range: 6, windup: 1.1, duration: 0.35, radius: 5.5, damage: 28, recover: 2.6 },
 };
 
 export const ASH_BOMBARD: BombardProfile = {
   kind: 'ash_bombard',
   name: 'Dune Bombard',
-  hp: 1500,
+  hp: 3900,
   radius: 1.5,
   height: 4.2,
   heavy: true,
@@ -635,7 +638,8 @@ export const ASH_BOMBARD: BombardProfile = {
   walkSpeed: 2.0,
   attackDelay: 1.0,
   coreMul: 2,
-  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [8, 2] },
+  shellMul: 0.55,
+  call: { windup: 1.4, recover: 1.6, thresholds: [0.66, 0.33], adds: [10, 3] },
   holdRange: 20,
   fireRange: 42,
   barrage: { windup: 1.3, count: 7, interval: 0.36, fall: 1.25, radius: 2.4, damage: 15, lead: 0.55, jitter: 1.6, recover: 2.8 },
