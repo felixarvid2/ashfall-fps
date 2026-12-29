@@ -305,6 +305,7 @@
 .sw-codex .sw-codex-item img { width: 100%; height: clamp(40px, 9vh, 80px) !important; }
 .sw-codex .sw-codex-item b { font-size: 15px; letter-spacing: 0.03em; }
 .sw-codex .sw-codex-item span { display: none; }
+@media (max-width: 1000px) { .sw-codex .sw-codex-item b { font-size: 12px; letter-spacing: 0; } .sw-codex-item { padding: 4px; } }
 
 /* ---------- draft card art ---------- */
 .sw-card .art { position: relative; flex: none; height: clamp(90px, 16vh, 170px); overflow: hidden; background: #140f0c; }

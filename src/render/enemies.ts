@@ -356,7 +356,7 @@ export class EnemiesView {
     const face = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.55, roughness: 0.6 });
     e.shieldMat = face;
     const shield = new THREE.Group();
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.7, 0.14), face);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 0.14), face);
     slab.castShadow = true;
     shield.add(slab);
     e.shield = shield;
@@ -657,7 +657,7 @@ export class EnemiesView {
     const k = e.shieldDrop;
     const push = st.state === 'attack' ? 0.35 : st.state === 'windup' ? -0.2 : 0;
     const s = e.shield!;
-    s.position.set(-0.3 - 0.45 * k, 1.15 - 0.85 * k, -1.0 - push);
+    s.position.set(-0.38 - 0.4 * k, 1.0 - 0.72 * k, -0.95 - push);
     s.rotation.set(-1.25 * k, 0.12, 0.35 * k);
     s.visible = !dead || st.stateTime < 1.2;
     // A hit on the slab flashes it hot, so blocked fire reads as blocked.
@@ -691,7 +691,7 @@ export class EnemiesView {
     const len = Math.min(ASH_LANCER.range, Math.hypot(h, dy) + 6);
     const locked = st.state === 'attack' || prog >= ASH_LANCER.lockAt;
     const shot = st.state === 'attack';
-    const w = shot ? 0.32 : locked ? 0.09 : 0.035;
+    const w = shot ? 0.18 : locked ? 0.09 : 0.035;
     e.beam.rotation.set(Math.atan2(dy, h), Math.atan2(-dx, -dz) - st.yaw, 0);
     e.beam.scale.set(w, w, len);
     e.beamMat!.color.setHex(shot ? 0xd8fff8 : locked ? 0xff3020 : 0x40ffe0);
@@ -710,7 +710,7 @@ export class EnemiesView {
     if (st.state === 'windup') {
       const c = new THREE.Color(cfg.tell);
       const pulse = 0.55 + 0.45 * Math.sin(time * (14 + prog * 20));
-      const k = (0.04 + prog * 0.22) * pulse;
+      const k = (0.04 + prog * 0.22) * pulse * (isBigBoss(st.kind) ? 0.55 : 1);
       f.x += c.r * k;
       f.y += c.g * k;
       f.z += c.b * k;
