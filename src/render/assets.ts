@@ -97,17 +97,54 @@ export class AssetLibrary {
 
   /**
    * Artifact builds (VITE_MODEL_FORMAT=json) ship each GLB as `<file>.json` = {"glb": base64}
-   * because the artifact host does not serve .glb. Decode and parse the same bytes.
+   * because the artifact host does not serve .glb. LOD files ride inside their LOD0 pack as
+   * `lods["<name>_lod1.glb"]` (the host caps file counts). Decode and parse the same bytes.
    */
+  private packs = new Map<string, Promise<{ glb?: string; lods?: Record<string, string | undefined> }>>();
   private async loadPacked(file: string): Promise<GLTF> {
-    const res = await fetch(assetUrl(file + '.json'));
-    if (!res.ok) throw new Error(`HTTP ${res.status} for ${file}.json`);
-    const { glb } = (await res.json()) as { glb: string };
-    const bin = atob(glb);
+    const lod = /^(.*)_lod\d+\.glb$/.exec(file);
+    let b64: string | undefined;
+    if (lod) {
+      const base = lod[1] + '.glb';
+      const pack = await this.pack(base).catch(() => null);
+      const name = file.slice(file.lastIndexOf('/') + 1);
+      b64 = pack?.lods?.[name];
+      if (pack?.lods) pack.lods[name] = undefined;
+      this.releasePack(base);
+    }
+    if (b64 === undefined) {
+      const pack = await this.pack(file);
+      b64 = pack.glb;
+      pack.glb = undefined;
+      this.releasePack(file);
+    }
+    if (b64 === undefined) throw new Error(`no data for ${file}`);
+    const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const url = assetUrl(file);
     return this.loader.parseAsync(bytes.buffer, url.slice(0, url.lastIndexOf('/') + 1));
+  }
+
+  /** Fetch (once) the packed JSON for a LOD0 file; shared by its LOD requests. */
+  private pack(file: string) {
+    let p = this.packs.get(file);
+    if (!p) {
+      p = fetch(assetUrl(file + '.json')).then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status} for ${file}.json`);
+        return res.json() as Promise<{ glb?: string; lods?: Record<string, string | undefined> }>;
+      });
+      this.packs.set(file, p);
+    }
+    return p;
+  }
+
+  /** Drop a pack once nothing in it is left to read, so its base64 strings can be collected. */
+  private releasePack(file: string) {
+    const p = this.packs.get(file);
+    void p?.then((o) => {
+      if (o.glb === undefined && !Object.values(o.lods ?? {}).some((v) => v !== undefined) && this.packs.get(file) === p) this.packs.delete(file);
+    }, () => this.packs.delete(file));
   }
 
   private async loadTexture(id: string): Promise<void> {

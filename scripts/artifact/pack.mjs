@@ -2,7 +2,8 @@
 /**
  * Artifact build: the claude.ai artifact host does not serve .glb files, so after
  * `VITE_MODEL_FORMAT=json vite build --outDir dist-artifact` every GLB in the output is replaced by
- * `<name>.glb.json` = {"glb": "<base64>"} (decoded by src/render/assets.ts), and dev-only
+ * `<name>.glb.json` = {"glb": "<base64>", "lods"?: {"<name>_lod1.glb": "<base64>"}} (decoded by
+ * src/render/assets.ts), and dev-only
  * licence text files stay as .txt. Usage: node scripts/artifact/pack.mjs dist-artifact
  *
  * Prints the file count and size against the publish limits (MCP publish_files: 256 files and
@@ -13,12 +14,23 @@ import path from 'node:path';
 
 const root = path.resolve(process.argv[2] ?? 'dist-artifact');
 let n = 0, bytes = 0;
+const LOD = /^(.*)_lod\d+\.glb$/;
 const walk = (dir) => {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const names = new Set(entries.map((e) => e.name));
+  for (const e of entries) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (e.name.endsWith('.glb')) {
-      const json = JSON.stringify({ glb: fs.readFileSync(p).toString('base64') });
+    else if (e.name.endsWith('.glb') && !(LOD.test(e.name) && names.has(e.name.replace(LOD, '$1.glb')))) {
+      // LOD files ride inside their LOD0 pack ({"lods": {"x_lod1.glb": base64}}) to stay under the
+      // artifact host's 512-file limit; src/render/assets.ts reads them from there.
+      const stem = e.name.slice(0, -'.glb'.length);
+      const lods = {};
+      for (const l of [...names].filter((x) => x.startsWith(stem + '_lod') && LOD.test(x) && x.replace(LOD, '$1') === stem).sort()) {
+        lods[l] = fs.readFileSync(path.join(dir, l)).toString('base64');
+        fs.rmSync(path.join(dir, l));
+      }
+      const json = JSON.stringify(Object.keys(lods).length ? { glb: fs.readFileSync(p).toString('base64'), lods } : { glb: fs.readFileSync(p).toString('base64') });
       fs.writeFileSync(p + '.json', json);
       fs.rmSync(p);
       n++;
