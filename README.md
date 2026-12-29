@@ -199,8 +199,16 @@ The following has not been verified here:
 4. **Skinned LODs.** Rigged enemies have a single LOD. If profiling shows a cost, add far-distance rigs.
 5. **`skipTo` objective text.** With `skipTo`, the first frame still shows the deployment objective. This only affects the dev flag.
 6. **Later content.** Feats, sidegrades and difficulty modifiers.
-7. **Cinder Flats polish.**
-   - The Flats are prop-heavy, at about 614k static triangles in view. Tighten LOD distances or merge clutter if real-GPU profiling shows a cost.
+7. **Scene cost (software GL, 1280x720, enemies cleared).** Static props are instanced per asset and LOD with per-instance culling (`src/render/propBatch.ts`).
+   | View | Draw calls before / after | Triangles before / after |
+   |---|---|---|
+   | Great Farm from the nursery door | 519 / 182 | 1.37M / 0.60M |
+   | Seed Nursery | 681 / 328 | 1.50M / 0.72M |
+   | Pump Hall | 130 / 85 | 0.39M / 0.26M |
+   | Cinder Flats, looking north-west | 246 / 127 | 0.58M / 0.55M |
+
+   Real-GPU frame times are still unmeasured. `lumen_growth`, `cable_bundle`, `damaged_radio` and several Ashfall props still have LODs that the renderer rejects (UV mismatch), so they draw at full detail; `node scripts/meshy/optimize.mjs --lods-only <glb>` can rebuild them.
+8. **Cinder Flats polish.**
    - The `fuel_seam_pipe` model lost its burnt stain.
    - The ash on `rock_ridge` and `wreck_ribs` is beige, against grey ground.
    - The cliff faces cover 6–8 m of the 12 m cliff walls.
