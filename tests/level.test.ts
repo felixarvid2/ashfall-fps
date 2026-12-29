@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASSETS } from '../src/content/assets';
 import { ENCOUNTERS } from '../src/content/encounters';
+import { ENEMIES } from '../src/content/enemies';
 import { REFINERY } from '../src/content/level';
 import type { Vec3 } from '../src/content/../sim/types';
 import { buildObstacles, buildRamps, ObstacleGrid } from '../src/sim/enemies/geometry';
@@ -51,7 +52,7 @@ const reach = (s: Set<string>, p: Vec3) => s.has(`${Math.round(p.x)},${Math.roun
 
 describe('level data', () => {
   it('has the expected beats and ids', () => {
-    expect(L.arenas.map((a) => a.id)).toEqual(['yard', 'slag', 'cinder', 'approach', 'relay']);
+    expect(L.arenas.map((a) => a.id)).toEqual(['yard', 'slag', 'cinder', 'vaults', 'approach', 'relay']);
     expect(L.relay.arena).toBe('relay');
     for (const a of L.arenas) expect(ENCOUNTERS[a.id]).toBeTruthy();
   });
@@ -198,19 +199,23 @@ describe('level data', () => {
   // -- Cinder Flats branch ---------------------------------------------------------------------
 
   it('declares the branch group and gate locks consistently', () => {
-    expect(L.branches).toEqual([{ id: 'mid', arenas: ['slag', 'cinder'] }]);
+    expect(L.branches).toEqual([{ id: 'mid', arenas: ['slag', 'cinder', 'vaults'] }]);
     const ids = new Set(L.arenas.map((a) => a.id));
     for (const b of L.boxes) for (const id of b.gateLocksOn ?? []) expect(ids.has(id), `${b.id} locks on ${id}`).toBe(true);
     const gate = (id: string) => L.boxes.find((b) => b.id === id)!;
-    // Both yard exits open when the yard clears; each locks when the OTHER branch is entered.
+    // All three yard exits open when the yard clears; each locks when another branch is entered.
     expect(gate('gate_yard').gateOpensAfter).toBe('yard');
-    expect(gate('gate_yard').gateLocksOn).toEqual(['cinder']);
+    expect(gate('gate_yard').gateLocksOn).toEqual(['cinder', 'vaults']);
     expect(gate('gate_yard_w').gateOpensAfter).toBe('yard');
-    expect(gate('gate_yard_w').gateLocksOn).toEqual(['slag']);
+    expect(gate('gate_yard_w').gateLocksOn).toEqual(['slag', 'vaults']);
+    expect(gate('gate_yard_e').gateOpensAfter).toBe('yard');
+    expect(gate('gate_yard_e').gateLocksOn).toEqual(['slag', 'cinder']);
     // Far-end gates of each branch lock too, so the other branch cannot be entered from the approach side.
-    expect(gate('gate_slag').gateLocksOn).toEqual(['cinder']);
+    expect(gate('gate_slag').gateLocksOn).toEqual(['cinder', 'vaults']);
+    expect(gate('gate_vault_x').gateOpensAfter).toBe('vaults');
+    expect(gate('gate_vault_x').gateLocksOn).toEqual(['slag', 'cinder']);
     expect(gate('gate_cinder_x').gateOpensAfter).toBe('cinder');
-    expect(gate('gate_cinder_x').gateLocksOn).toEqual(['slag']);
+    expect(gate('gate_cinder_x').gateLocksOn).toEqual(['slag', 'vaults']);
     // Every gate has an explicit id (frame.gatesOpen is keyed by it).
     for (const b of L.boxes) if (b.gateOpensAfter || b.gateClosesOn || b.gateLocksOn) expect(b.id).toBeTruthy();
     // Cinder has its own tuning: reward cache, hazards, zone, and ember pits.
@@ -315,5 +320,113 @@ describe('level data', () => {
       const apart = o.bounds.min.x > a.bounds.max.x || o.bounds.max.x < a.bounds.min.x || o.bounds.min.z > a.bounds.max.z || o.bounds.max.z < a.bounds.min.z;
       expect(apart, `cinder vs ${o.id}`).toBe(true);
     }
+  });
+
+  // -- Hydroponic Vaults branch ----------------------------------------------------------------
+
+  it('all three routes connect; after a commit the other two are unreachable', () => {
+    const spots = {
+      slag: [{ x: 0, y: 0, z: -10 }, { x: 0, y: 0, z: -85 }],
+      cinder: [{ x: -97, y: 0, z: 52 }, { x: -125, y: 0, z: -44 }],
+      vaults: [{ x: 60, y: 0, z: 79 }, { x: 110, y: 0, z: 43 }, { x: 126, y: 0, z: -40 }, { x: 96, y: 0, z: -145 }, { x: 60, y: 0, z: -145 }],
+    } as const;
+    for (const taken of ['slag', 'cinder', 'vaults'] as const) {
+      const walk = flood(grid(['yard', 'slag', 'cinder', 'vaults'], taken), L.playerStart.pos, 0);
+      for (const p of spots[taken]) expect(reach(walk, p), `${taken} reaches ${p.x},${p.z}`).toBe(true);
+      expect(reach(walk, { x: -8, y: 0, z: -130 }), `${taken} rejoins the approach`).toBe(true);
+      for (const other of ['slag', 'cinder', 'vaults'] as const) {
+        if (other === taken) continue;
+        // The far-end corridor of the Vaults and the Flats' Route 7 exit stay sealed behind their gates.
+        const inner = other === 'slag' ? spots.slag[1]! : spots[other][1]!;
+        expect(reach(walk, inner), `${other} sealed after ${taken}`).toBe(false);
+      }
+    }
+    // Before the yard clears the east stair is shut; the Vaults exit is shut until the Vaults clear.
+    expect(reach(flood(grid(), L.playerStart.pos, 0), spots.vaults[0]!)).toBe(false);
+    const uncleared = flood(grid(['yard'], 'vaults'), L.playerStart.pos, 0);
+    expect(reach(uncleared, spots.vaults[3]!)).toBe(true);
+    expect(reach(uncleared, { x: -8, y: 0, z: -130 })).toBe(false);
+  });
+
+  it('the Vaults are roofed everywhere the floor is, above the tallest thing that flies in them', () => {
+    const roofs = L.boxes.filter((b) => b.id?.startsWith('ceil_vault_'));
+    const floors = L.boxes.filter((b) => b.id?.startsWith('floor_vault_'));
+    expect(floors.length).toBeGreaterThanOrEqual(8);
+    for (const f of floors) {
+      for (let x = f.pos.x - f.size.x / 2 + 0.25; x < f.pos.x + f.size.x / 2; x += 1) {
+        for (let z = f.pos.z - f.size.z / 2 + 0.25; z < f.pos.z + f.size.z / 2; z += 1) {
+          const roof = roofs.find((r) => Math.abs(x - r.pos.x) <= r.size.x / 2 && Math.abs(z - r.pos.z) <= r.size.z / 2);
+          expect(roof, `${f.id} at ${x},${z}`).toBeTruthy();
+        }
+      }
+    }
+    for (const r of roofs) expect(r.pos.y - r.size.y / 2).toBeGreaterThan(4);
+    // Farm hall: 10-14 m, clear of a drone hovering over the gallery deck.
+    const farm = roofs.find((r) => r.id === 'ceil_vault_b')!;
+    const under = farm.pos.y - farm.size.y / 2;
+    expect(under).toBeGreaterThanOrEqual(4.8 + 5.35 + 1);
+    expect(under).toBeLessThanOrEqual(14);
+    const a = L.arenas.find((q) => q.id === 'vaults')!;
+    for (const l of a.lanes) if (l.air) for (const p of [...l.spawns, ...l.path]) expect(p.y).toBeLessThan(under - 1);
+  });
+
+  it('Vaults galleries are walkable and the arena is disjoint from every other', () => {
+    const phys = new FakePhysics(L);
+    for (const x of [87, 165]) {
+      for (const [from, to] of [[-35, -26], [17, 8]] as const) {
+        let prev = 0;
+        for (let i = 1; i <= 36; i++) {
+          const h = phys.groundHeight(x, from + ((to - from) * i) / 36, prev)!;
+          expect(h - prev).toBeLessThan(0.3);
+          expect(h).toBeGreaterThanOrEqual(prev - 0.05);
+          prev = h;
+        }
+        expect(prev).toBeCloseTo(4.8, 1);
+      }
+    }
+    expect(phys.groundHeight(126, -9, 4.8)).toBeCloseTo(4.8, 1); // cross catwalk
+    // Everything that walks, the Matriarch included, passes under the galleries and the catwalk.
+    const tallest = Math.max(...Object.values(ENEMIES).map((e) => e.height));
+    for (const b of L.boxes) if (/^deck_vault/.test(b.id ?? '')) expect(b.pos.y - b.size.y / 2).toBeGreaterThan(tallest + 0.2);
+    const a = L.arenas.find((q) => q.id === 'vaults')!;
+    for (const o of L.arenas) {
+      if (o === a) continue;
+      const apart = o.bounds.min.x > a.bounds.max.x || o.bounds.max.x < a.bounds.min.x || o.bounds.min.z > a.bounds.max.z || o.bounds.max.z < a.bounds.min.z;
+      expect(apart, `vaults vs ${o.id}`).toBe(true);
+    }
+    expect(L.zones?.find((z) => z.id === 'vaults')?.interior).toBe(true);
+    expect(L.hazards.filter((h) => h.kind === 'spore_vent').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('the east stair doglegs: no sightline from the yard into the Vaults', () => {
+    const phys = new FakePhysics(L);
+    phys.setGateOpen('yard', true);
+    for (const y of [1.6, 4]) {
+      for (let a = 74.6; a <= 83.4; a += 0.4) {
+        for (let b = 74.6; b <= 83.4; b += 0.4) {
+          expect(phys.lineOfSight({ x: 34, y, z: a }, { x: 86, y, z: b }), `${a} -> ${b}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('the bot route through the Vaults is clear of solid obstacles', () => {
+    const g = grid(['yard', 'vaults']);
+    const route = routeFor('vaults');
+    let legs = 0;
+    for (let i = 0; i + 1 < route.length; i++) {
+      const a = route[i]!;
+      const b = route[i + 1]!;
+      if (Math.min(a.x, b.x) < 36 || a.z < -146 || b.z < -146) continue;
+      legs++;
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5);
+      for (let k = 0; k <= n; k++) {
+        const x = a.x + ((b.x - a.x) * k) / n;
+        const z = a.z + ((b.z - a.z) * k) / n;
+        const hit = g.list.find((o) => !o.gateId && o.yMin < 1.8 && o.yMax > 1 && g.overlap(o, x, z, 0.5));
+        expect(hit, `leg ${i} (${a.x},${a.z})->(${b.x},${b.z}) at ${x.toFixed(1)},${z.toFixed(1)}`).toBeUndefined();
+      }
+    }
+    expect(legs).toBeGreaterThanOrEqual(10);
   });
 });

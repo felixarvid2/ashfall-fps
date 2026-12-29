@@ -1,5 +1,6 @@
 import type { MainWeaponId } from '../types';
-import { DEBUG_LOADOUTS } from '../../content/cards';
+import { DEBUG_LOADOUTS, getCard } from '../../content/cards';
+import { RACK_WEAPONS } from '../../content/weapons';
 import { CardState } from './state';
 
 export { CARDS, DEBUG_LOADOUTS, getCard, SUPPLY_DEFS, DRAFT_RULES } from '../../content/cards';
@@ -14,7 +15,10 @@ export { cardText, cardDrawback } from './text';
 export function applyDebugLoadout(state: CardState, key: keyof typeof DEBUG_LOADOUTS | string): number {
   const ids = DEBUG_LOADOUTS[key];
   if (!ids) throw new Error(`Unknown debug loadout ${key}`);
-  (['coil_carbine', 'arc_scattergun'] as MainWeaponId[]).forEach((w) => state.equip(w));
+  // A new weapon's loadout brings that weapon instead of the two starters.
+  if (!ids.some((id) => { const w = getCard(id)?.pactWeapon; return !!w && RACK_WEAPONS.includes(w); })) {
+    (['coil_carbine', 'arc_scattergun'] as MainWeaponId[]).forEach((w) => state.equip(w));
+  }
   let heal = 0;
   for (const id of ids) {
     state.add(id);

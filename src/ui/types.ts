@@ -50,6 +50,8 @@ export interface HudModel {
   relayProgress: number | null; // 0..1
   interactPrompt: string | null;
   lowAmmo: boolean;
+  /** Weapon-specific meter (lance charge, array heat / vent, splicer links). */
+  gauge?: { label: string; value: number; tone: 'charge' | 'full' | 'heat' | 'alarm' | 'link' } | null;
   slots: { id: WeaponId; name: string; locked: boolean; active: boolean }[];
 }
 

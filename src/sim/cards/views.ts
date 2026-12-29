@@ -6,7 +6,10 @@ import { CardState } from './state';
 import { computePlayerStats, computeWeaponStats } from './stats';
 import { cardDrawback, cardText, fillTemplate } from './text';
 
-const SHORT: Record<string, string> = { coil_carbine: 'Carbine', arc_scattergun: 'Scattergun' };
+const SHORT: Record<string, string> = {
+  coil_carbine: 'Carbine', arc_scattergun: 'Scattergun', rivet_lance: 'Lance',
+  induction_array: 'Array', furnace_lobber: 'Lobber', lumen_splicer: 'Splicer',
+};
 
 function scopeLabel(c: CardDef): string {
   switch (c.scope) {
@@ -16,6 +19,10 @@ function scopeLabel(c: CardDef): string {
     case 'pact': return `${WEAPONS[c.pactWeapon!].name} pact`;
     case 'coil_pact': return 'Coil Covenant';
     case 'arc_pact': return 'Arc Covenant';
+    case 'lance_pact': return 'Lance Covenant';
+    case 'array_pact': return 'Array Covenant';
+    case 'lobber_pact': return 'Furnace Covenant';
+    case 'splicer_pact': return 'Lumen Covenant';
   }
 }
 
@@ -30,7 +37,10 @@ function weaponLines(before: WeaponStats, after: WeaponStats): string[] {
   if (differs(before.spreadDeg, after.spreadDeg)) out.push(`Spread ${f1(before.spreadDeg)}° → ${f1(after.spreadDeg)}°`);
   if (differs(before.fireInterval, after.fireInterval)) out.push(`Fire rate ${f1(1 / before.fireInterval)}/s → ${f1(1 / after.fireInterval)}/s`);
   if (differs(before.reloadTime, after.reloadTime)) out.push(`Reload ${f2(before.reloadTime)} s → ${f2(after.reloadTime)} s`);
-  if (before.capacity !== after.capacity) out.push(`Magazine ${before.capacity} → ${after.capacity}`);
+  if (before.capacity !== after.capacity) out.push(`${after.regenPerSec !== undefined ? 'Charge' : 'Magazine'} ${before.capacity} → ${after.capacity}`);
+  if (differs(before.chargeTime ?? 0, after.chargeTime ?? 0)) out.push(`Charge time ${f2(before.chargeTime ?? 0)} s → ${f2(after.chargeTime ?? 0)} s`);
+  if (differs(before.ventTime ?? 0, after.ventTime ?? 0)) out.push(`Vent ${f2(before.ventTime ?? 0)} s → ${f2(after.ventTime ?? 0)} s`);
+  if (differs(before.regenPerSec ?? 0, after.regenPerSec ?? 0)) out.push(`Recharge ${f1(before.regenPerSec ?? 0)}/s → ${f1(after.regenPerSec ?? 0)}/s`);
   if (before.pierce !== after.pierce) out.push(`Pierce ${before.pierce} → ${after.pierce}`);
   return out;
 }

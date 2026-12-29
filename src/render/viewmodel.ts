@@ -7,16 +7,29 @@ import type { AssetLibrary } from './assets';
 import { cloneMaterials } from './assets';
 import { makeFlashTexture, makeGlowTexture } from './textures';
 
-/** Held length of the weapon model in meters. */
-const HELD_LENGTH: Record<WeaponId, number> = { coil_carbine: 0.62, arc_scattergun: 0.6, service_emitter: 0.3 };
-const WEAPON_ASSET: Record<WeaponId, string> = { coil_carbine: 'meshy.weapons.coil_carbine', arc_scattergun: 'meshy.weapons.arc_scattergun', service_emitter: 'meshy.weapons.service_emitter' };
-/** Toe-in yaw (rad, +left) and pitch (rad) so the barrel points a little toward screen centre. */
-const TOE: Record<WeaponId, { yaw: number; pitch: number; roll: number }> = {
-  coil_carbine: { yaw: 0.07, pitch: 0.02, roll: 0 },
-  arc_scattergun: { yaw: 0.07, pitch: 0.02, roll: 0 },
-  service_emitter: { yaw: 0.12, pitch: -0.4, roll: 0 },
+/** Per-weapon look: held length (m), asset, toe-in (rad, +left), accent colour, muzzle flash size and seconds. */
+interface Look {
+  length: number;
+  asset: string;
+  yaw: number;
+  pitch: number;
+  color: number;
+  flash: number;
+  flashTime: number;
+}
+const look = (name: string, length: number, color: number, flash: number, flashTime = 0.06, yaw = 0.07, pitch = 0.02): Look =>
+  ({ asset: `meshy.weapons.${name}`, length, color, flash, flashTime, yaw, pitch });
+const LOOK: Record<WeaponId, Look> = {
+  coil_carbine: look('coil_carbine', 0.62, 0xffa030, 0.34),
+  arc_scattergun: look('arc_scattergun', 0.6, 0x70c8ff, 0.4, 0.09),
+  service_emitter: look('service_emitter', 0.3, 0x8affc8, 0.2, 0.05, 0.12, -0.4),
+  rivet_lance: look('rivet_lance', 0.82, 0xffe0b0, 0.55, 0.11, 0.06),
+  induction_array: look('induction_array', 0.62, 0xb48cff, 0.2, 0.05),
+  furnace_lobber: look('furnace_lobber', 0.6, 0xff6a20, 0.36, 0.08),
+  lumen_splicer: look('lumen_splicer', 0.6, 0x6dff7a, 0.16, 0.12),
 };
-const CELL_COLOR: Record<WeaponId, number> = { coil_carbine: 0xffa030, arc_scattergun: 0x70c8ff, service_emitter: 0x8affc8 };
+const WEAPON_IDS = Object.keys(LOOK) as WeaponId[];
+const STEAM = 10;
 
 interface Rig {
   id: WeaponId;
@@ -54,6 +67,10 @@ export class Viewmodel {
   private tmp = new THREE.Vector3();
   private time = 0;
   private prevReload: number | null = null;
+  /** Vent steam and overheat wisps off the Induction Array. */
+  private steam: { sprite: THREE.Sprite; life: number; max: number; vel: THREE.Vector3 }[] = [];
+  private steamAcc = 0;
+  private steamNext = 0;
 
   constructor(private assets: AssetLibrary, env: THREE.Texture) {
     this.camera.position.set(0, 0, 0);
@@ -77,7 +94,16 @@ export class Viewmodel {
     this.flashLight = new THREE.PointLight(0xffc070, 0, 4, 1.4);
     this.scene.add(this.flashSprite, this.flashCore, this.flashLight);
 
-    for (const id of ['coil_carbine', 'arc_scattergun', 'service_emitter'] as WeaponId[]) {
+    const puff = makeGlowTexture('rgba(255,255,255,0.8)', 'rgba(255,255,255,0.35)');
+    for (let i = 0; i < STEAM; i++) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xc8c0d0, transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
+      sprite.visible = false;
+      sprite.renderOrder = 18;
+      this.scene.add(sprite);
+      this.steam.push({ sprite, life: 0, max: 1, vel: new THREE.Vector3() });
+    }
+
+    for (const id of WEAPON_IDS) {
       const rig = this.buildGun(id);
       rig.root.visible = false;
       this.scene.add(rig.root);
@@ -97,7 +123,7 @@ export class Viewmodel {
   }
 
   private addCell(rig: Rig, id: WeaponId): void {
-    const mat = new THREE.MeshStandardMaterial({ color: 0x2a2622, emissive: CELL_COLOR[id], emissiveIntensity: 1.6, metalness: 0.6, roughness: 0.35 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2a2622, emissive: LOOK[id].color, emissiveIntensity: 1.6, metalness: 0.6, roughness: 0.35 });
     const geo = new THREE.BoxGeometry(0.045, 0.05, 0.13);
     const mk = () => {
       const c = new THREE.Mesh(geo, mat);
@@ -125,8 +151,8 @@ export class Viewmodel {
     const muzzle = new THREE.Object3D();
     muzzle.name = 'Muzzle';
     const mats: THREE.MeshStandardMaterial[] = [];
-    const src = this.assets.rawClone(WEAPON_ASSET[id]);
-    const L = HELD_LENGTH[id];
+    const src = this.assets.rawClone(LOOK[id].asset);
+    const L = LOOK[id].length;
     if (src) {
       cloneMaterials(src);
       src.traverse((o) => {
@@ -179,9 +205,9 @@ export class Viewmodel {
       orient.add(g);
       orient.scale.setScalar(L / 1.9);
     }
-    const toe = TOE[id];
+    const toe = LOOK[id];
     // model muzzle points -X; rotate so -X -> -Z
-    orient.rotation.set(toe.pitch, -Math.PI / 2 + toe.yaw, toe.roll, 'YXZ');
+    orient.rotation.set(toe.pitch, -Math.PI / 2 + toe.yaw, 0, 'YXZ');
     // align the Muzzle anchor to MUZZLE_OFFSET
     root.updateMatrixWorld(true);
     muzzle.getWorldPosition(this.tmp);
@@ -192,7 +218,7 @@ export class Viewmodel {
     const rig: Rig = { id, root, pose, muzzle, pivot, mats, cellBase: new THREE.Vector3() };
     this.addCell(rig, id);
     // cold-chamber / charge glow at the muzzle tip
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture(), color: id === 'arc_scattergun' ? 0x90d0ff : 0xffb050, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture(), color: id === 'arc_scattergun' ? 0x90d0ff : id === 'coil_carbine' || id === 'service_emitter' ? 0xffb050 : LOOK[id].color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
     glow.scale.setScalar(0.34 / orient.scale.x);
     glow.renderOrder = 19;
     muzzle.add(glow);
@@ -257,6 +283,13 @@ export class Viewmodel {
       const r = vm.reload;
       tilt = r < 0.18 ? smooth(r / 0.18) : r < 0.78 ? 1 : 1 - smooth((r - 0.78) / 0.22);
     }
+    // Vent: the gun rolls over to dump heat, shuddering.
+    const vent = vm.weapon === 'induction_array' ? (vm.vent ?? null) : null;
+    const dump = vent === null ? 0 : vent < 0.2 ? smooth(vent / 0.2) : vent < 0.75 ? 1 : 1 - smooth((vent - 0.75) / 0.25);
+    // Lance charge: the rail is drawn back and starts to buzz near full.
+    const charge = vm.weapon === 'rivet_lance' ? (vm.charge01 ?? 0) : 0;
+    const buzz = charge > 0.6 ? (charge - 0.6) * 0.006 * Math.sin(this.time * 90) : 0;
+    const shake = dump * 0.004 * Math.sin(this.time * 70);
     if (this.prevReload !== null && vm.reload === null) this.slap = 0.8;
     this.prevReload = vm.reload;
     this.slap = Math.max(0, this.slap - dt * 5);
@@ -264,11 +297,13 @@ export class Viewmodel {
     root.position.copy(rig.pivot);
     root.position.x += bx + this.swayX * sway + this.dashBlend * -0.04 - tilt * 0.05;
     root.position.y += by + this.swayY * sway + breathe - rsE * 0.4 - tilt * 0.06 + this.slap * -0.01;
-    root.position.z += kick * kickBack + rsE * 0.12 + this.slap * 0.02 + this.dashBlend * 0.03;
+    root.position.z += kick * kickBack + rsE * 0.12 + this.slap * 0.02 + this.dashBlend * 0.03 + charge * 0.07;
+    root.position.x += buzz + shake - dump * 0.03;
+    root.position.y += buzz * 0.5 - dump * 0.04;
     root.rotation.set(
-      kick * 0.09 - rsE * 0.9 + tilt * 0.18 + this.swayY * 1.2 * sway + by * 1.5 + this.slap * 0.05,
-      -this.swayX * 1.6 * sway + this.dashBlend * 0.18 + tilt * 0.25 + bx * 1.2,
-      tilt * 0.55 + this.swayX * 0.9 * sway + this.dashBlend * 0.12 - bx * 1.5,
+      kick * 0.09 - rsE * 0.9 + tilt * 0.18 + this.swayY * 1.2 * sway + by * 1.5 + this.slap * 0.05 + dump * 0.22 + charge * 0.03,
+      -this.swayX * 1.6 * sway + this.dashBlend * 0.18 + tilt * 0.25 + bx * 1.2 + dump * 0.12,
+      tilt * 0.55 + this.swayX * 0.9 * sway + this.dashBlend * 0.12 - bx * 1.5 + dump * 0.9,
       'YXZ',
     );
 
@@ -312,10 +347,26 @@ export class Viewmodel {
         const c = vm.charge;
         m.opacity = c * (0.45 + 0.25 * Math.sin(this.time * 12)) * (0.5 + 0.5 * flashScale);
         for (const mt of rig.mats) mt.emissiveIntensity = 0.3 + c * 2.6;
+      } else if (vm.weapon === 'rivet_lance') {
+        const full = charge >= 1;
+        const pulse = full ? 0.8 + 0.2 * Math.sin(this.time * 22) : 1;
+        m.opacity = charge * pulse * (0.4 + 0.6 * flashScale);
+        this.setGlow(rig, 0xffb060, charge * charge * 0.09 * pulse, 0.12 + charge * charge * 0.26);
+      } else if (vm.weapon === 'induction_array') {
+        const h = vm.heat ?? 0;
+        m.opacity = h * h * 0.55 * (0.4 + 0.6 * flashScale);
+        m.color.setHex(h > 0.75 ? 0xff5020 : 0xb48cff);
+        this.setGlow(rig, h > 0.45 ? 0xff4a10 : 0x8a5cff, 0.008 + h * h * 0.12, 0.34);
+      } else if (vm.weapon === 'lumen_splicer') {
+        const on = vm.tethering ? 1 : 0;
+        const pulse = 0.75 + 0.25 * Math.sin(this.time * 17);
+        m.opacity = on * pulse * (0.4 + 0.6 * flashScale);
+        this.setGlow(rig, 0x40ff60, on ? 0.035 * pulse : 0.006, 0.2);
       } else {
         m.opacity = 0;
       }
     }
+    this.updateSteam(vm, dt, root, vent);
 
     // muzzle flash
     if (vm.sinceShot < this.lastSinceShot - 0.0001) {
@@ -323,11 +374,11 @@ export class Viewmodel {
       this.flashSize = 0.8 + Math.random() * 0.5;
     }
     this.lastSinceShot = vm.sinceShot;
-    const fl = vm.weapon === 'service_emitter' ? 0.05 : vm.weapon === 'arc_scattergun' ? 0.09 : 0.06;
+    const fl = LOOK[vm.weapon].flashTime;
     if (vm.sinceShot < fl && vm.raise > 0.5) {
       const t = vm.sinceShot / fl;
       this.muzzleCameraSpace(vm.weapon, this.tmp);
-      const sz = (vm.weapon === 'arc_scattergun' ? 0.4 : vm.weapon === 'service_emitter' ? 0.2 : 0.34) * this.flashSize * (1 - t * 0.5);
+      const sz = LOOK[vm.weapon].flash * this.flashSize * (1 - t * 0.5);
       const fs = this.flashSprite;
       const col = def.fx.flashColor;
       fs.visible = this.flashCore.visible = true;
@@ -348,6 +399,46 @@ export class Viewmodel {
     }
   }
   private tmp2 = new THREE.Vector3();
+
+  private setGlow(rig: Rig, color: number, intensity: number, size: number): void {
+    const glow = rig.glow!;
+    const s = glow.parent!.getWorldScale(this.tmp2).x || 1;
+    glow.scale.setScalar(size / s);
+    for (const mt of rig.mats) {
+      mt.emissive.setHex(color);
+      mt.emissiveIntensity = intensity;
+    }
+  }
+
+  private updateSteam(vm: ViewmodelState, dt: number, root: THREE.Object3D, vent: number | null): void {
+    const heat = vm.weapon === 'induction_array' ? (vm.heat ?? 0) : 0;
+    const rate = vm.weapon !== 'induction_array' || vm.raise < 0.5 ? 0 : vent !== null ? 26 : heat > 0.6 ? (heat - 0.6) * 22 : 0;
+    this.steamAcc += rate * dt;
+    while (this.steamAcc >= 1) {
+      this.steamAcc -= 1;
+      const p = this.steam[this.steamNext]!;
+      this.steamNext = (this.steamNext + 1) % STEAM;
+      p.life = p.max = 0.45 + Math.random() * 0.35;
+      const m = MUZZLE_OFFSET.induction_array;
+      // Vent ports along the top of the body, moving with the gun.
+      p.sprite.position.set(m.x + (Math.random() - 0.5) * 0.08, m.y + 0.04, m.z + 0.2 + Math.random() * 0.25);
+      p.sprite.position.add(this.tmp2.copy(root.position).sub(this.rigs.get('induction_array')!.pivot));
+      p.vel.set((Math.random() - 0.5) * 0.15, 0.22 + Math.random() * 0.2, 0.05);
+      p.sprite.visible = true;
+    }
+    for (const p of this.steam) {
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.sprite.visible = false;
+        continue;
+      }
+      const t = 1 - p.life / p.max;
+      p.sprite.position.addScaledVector(p.vel, dt);
+      p.sprite.scale.setScalar(0.05 + t * 0.16);
+      p.sprite.material.opacity = (1 - t) * 0.32;
+    }
+  }
 }
 
 function smooth(x: number): number {

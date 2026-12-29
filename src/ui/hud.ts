@@ -44,6 +44,12 @@ export class Hud {
   private setBackupFill!: (v: string) => void;
   private setBackupFull!: (on: boolean) => void;
 
+  private gauge = el('div', 'hud-gauge', undefined, this.root);
+  private setGaugeLabel!: (v: string) => void;
+  private setGaugeFill!: (v: string) => void;
+  private hideGauge!: (h: boolean) => void;
+  private gaugeTone = '';
+
   private tickL!: HTMLElement; private tickR!: HTMLElement; private tickT!: HTMLElement; private tickB!: HTMLElement;
   private lastSpread = -1;
   private setRingOp!: (v: string) => void;
@@ -86,6 +92,10 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     this.buildCrosshair();
+    this.setGaugeLabel = textSetter(el('span', undefined, undefined, this.gauge));
+    this.setGaugeFill = styleSetter(el('i', undefined, undefined, el('div', 'hud-bar', undefined, this.gauge)), 'transform');
+    this.hideGauge = hiddenSetter(this.gauge);
+    this.hideGauge(true);
     this.buildHealth();
     this.buildTop();
     this.buildAmmo();
@@ -246,6 +256,17 @@ export class Hud {
     }
     this.setBackupFill(`scaleX(${clamp(m.backupCharge, 0, 1).toFixed(2)})`);
     this.setBackupFull(m.backupCharge >= 1);
+
+    // The interaction prompt sits in the same band: it wins.
+    this.hideGauge(!m.gauge || !!m.interactPrompt);
+    if (m.gauge) {
+      this.setGaugeLabel(m.gauge.label);
+      this.setGaugeFill(`scaleX(${clamp(m.gauge.value, 0, 1).toFixed(3)})`);
+      if (m.gauge.tone !== this.gaugeTone) {
+        this.gaugeTone = m.gauge.tone;
+        this.gauge.className = `hud-gauge ${m.gauge.tone}`;
+      }
+    }
 
     this.setSpread(m.crosshairSpread);
     if (m.reloading === null) {

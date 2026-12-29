@@ -85,6 +85,9 @@ export class Player {
   private landDip = 0;
   private prevLandDip = 0;
   shake = 0;
+  /** Root Hound snare: seconds left and the move-speed multiplier while it lasts (dashing is unaffected). */
+  rootLeft = 0;
+  private rootMul = 1;
   /** Seconds since the last damage (HUD flash). */
   sinceHurt = 99;
 
@@ -145,6 +148,12 @@ export class Player {
     return this.dashCooldownLeft <= 0 ? 1 : clamp(1 - this.dashCooldownLeft / cd, 0, 1);
   }
 
+  root(seconds: number, mul: number): void {
+    if (!this.alive) return;
+    this.rootLeft = Math.max(this.rootLeft, seconds);
+    this.rootMul = mul;
+  }
+
   get dashing(): boolean {
     return this.dashTimeLeft > 0;
   }
@@ -201,7 +210,9 @@ export class Player {
       wx /= wl;
       wz /= wl;
     }
-    const wishSpeed = this.stats.moveSpeed * inputMag;
+    this.rootLeft = Math.max(0, this.rootLeft - dt);
+    const rootK = this.rootLeft > 0 ? this.rootMul : 1;
+    const wishSpeed = this.stats.moveSpeed * inputMag * rootK;
 
     // Dash.
     if (input.dash && this.dashCooldownLeft <= 0 && this.dashTimeLeft <= 0) {
@@ -238,6 +249,12 @@ export class Player {
         this.emit({ type: 'player_jump' });
       }
       if (this.grounded) {
+        if (rootK < 1 && this.horizontalSpeed > this.stats.moveSpeed * rootK) {
+          // Snared: the roots take the momentum too, not just the input.
+          const k = (this.stats.moveSpeed * rootK) / this.horizontalSpeed;
+          this.vel.x *= k;
+          this.vel.z *= k;
+        }
         this.applyFriction(dt);
         this.accelerate(wx, wz, wishSpeed, MOVE.groundAccel, dt);
       } else {

@@ -1,15 +1,36 @@
 import * as THREE from 'three';
-import type { EnemyKind, GameEvent } from '../sim/types';
+import type { EnemyKind, GameEvent, Vec3 } from '../sim/types';
+import { REFINERY } from '../content/level';
 import type { EnemyRenderState } from './types';
 import { ASSETS } from '../content/assets';
 import type { AssetLibrary } from './assets';
 import { columnGeometry, makeFlameMaterial } from './shaders';
+import { EnemyFx } from './enemyFx';
+import { COLOSSUS, MATRIARCH } from '../content/enemies';
 import { makeGlowTexture, makeRingTexture } from './textures';
 
 type Logical = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death' | 'tell';
 
 /** Clips the AssetEntry clip map can't express (contract has no 'tell' key). */
 const TELL_CLIPS: Record<string, string> = { 'meshy.enemies.fire_bloater': 'Zombie_Scream' };
+/**
+ * Per-attack clips beyond the registry's clip map. `hit` is the fraction of the clip at which the blow
+ * lands, so the clip is stretched to put it on the end of the sim's windup.
+ */
+const ATTACK_CLIPS: Record<string, Record<string, { clip: string; hit: number }>> = {
+  'meshy.enemies.vine_stalker': { dormant: { clip: 'CrouchLookAroundBow', hit: 0 } },
+  'meshy.enemies.vault_matriarch': {
+    sweep: { clip: 'Heavy_Hammer_Swing', hit: 0.5 },
+    eruption: { clip: 'Charged_Ground_Slam', hit: 0.6 },
+    call: { clip: 'Chest_Pound_Taunt', hit: 0.7 },
+  },
+  'meshy.enemies.pyre_colossus': {
+    wave: { clip: 'Charged_Spell_Cast', hit: 0.55 },
+    shock: { clip: 'Charged_Ground_Slam', hit: 0.6 },
+    call: { clip: 'Chest_Pound_Taunt', hit: 0.7 },
+  },
+};
+const isPlantBoss = (k: EnemyKind) => k === 'matriarch' || k === 'colossus';
 /** Fraction of the attack clip crept through during windup (the attack then continues from there). */
 const WINDUP_FRAC = 0.3;
 
@@ -38,7 +59,7 @@ export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
   // Hydroponic Vaults natives and new bosses
   vine_stalker: { asset: 'meshy.enemies.vine_stalker', height: 1.95, yawOffset: PI, tell: 0xd8ff40, head: 2.0, radius: 0.5 },
   spore_carrier: { asset: 'meshy.enemies.spore_carrier', height: 1.9, yawOffset: PI, tell: 0xc8e040, head: 2.1, radius: 0.7 },
-  root_hound: { asset: 'meshy.enemies.root_hound', height: 1.3, yawOffset: PI, tell: 0x60ff90, head: 1.3, radius: 0.7 },
+  root_hound: { asset: 'meshy.enemies.root_hound', height: 1.15, yawOffset: PI, tell: 0x60ff90, head: 1.2, radius: 0.7 },
   matriarch: { asset: 'meshy.enemies.vault_matriarch', height: 4.2, yawOffset: PI, tell: 0xa0ff50, head: 4.4, radius: 1.8 },
   colossus: { asset: 'meshy.enemies.pyre_colossus', height: 4.2, yawOffset: PI, tell: 0xff6a18, head: 4.4, radius: 1.6 },
 };
@@ -50,15 +71,29 @@ const WALKER_SKINS: { asset: string; height: number }[] = [
 ];
 const PRIEST = { asset: 'meshy.enemies.smelter_priest', height: 2.0 };
 
-/** Resolve the concrete config (asset skin) for an enemy. */
-export function enemyCfg(kind: EnemyKind, id: number): KindCfg {
+/** Sector looks mixed into the walkers that first appear inside that arena: `share` percent of them. */
+const SECTOR_SKINS: { arena: string; asset: string; share: number }[] = [
+  { arena: 'cinder', asset: 'meshy.enemies.cinder_walker', share: 65 },
+  { arena: 'slag', asset: 'meshy.enemies.slag_walker', share: 45 },
+];
+const sectorSkin = (pos: Vec3, roll: number) => {
+  for (const s of SECTOR_SKINS) {
+    const b = REFINERY.arenas.find((a) => a.id === s.arena)?.bounds;
+    if (b && roll < s.share && pos.x >= b.min.x && pos.x <= b.max.x && pos.z >= b.min.z && pos.z <= b.max.z) return { asset: s.asset, height: 1.75 };
+  }
+  return null;
+};
+
+/** Resolve the concrete config (asset skin) for an enemy; `pos` (where it first appears) picks sector skins. */
+export function enemyCfg(kind: EnemyKind, id: number, pos?: Vec3): KindCfg {
   const base = ENEMY_CFG[kind];
   if (kind !== 'walker') return base;
   const h = Math.imul(id + 1, 2654435761) >>> 0;
-  const skin = h % 100 < 10 ? PRIEST : WALKER_SKINS[Math.floor(h / 100) % WALKER_SKINS.length];
+  const skin = (pos && sectorSkin(pos, (h >>> 8) % 100)) || (h % 100 < 10 ? PRIEST : WALKER_SKINS[Math.floor(h / 100) % WALKER_SKINS.length]!);
   return { ...base, ...skin, head: skin.height + 0.15 };
 }
 
+const dormant = (st: EnemyRenderState) => st.kind === 'vine_stalker' && st.state === 'flank';
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 /** One pooled enemy instance. */
@@ -95,6 +130,11 @@ class EnemyInst {
   curAction: THREE.AnimationAction | null = null;
   breakFlash = 0;
   fromWindup = false;
+  extra = new Map<string, THREE.AnimationAction>();
+  /** Boss core glow and ground telegraphs (lane / cone). */
+  core: THREE.Sprite | null = null;
+  lane: THREE.Mesh | null = null;
+  laneMat: THREE.MeshBasicMaterial | null = null;
   constructor(public kind: EnemyKind, public cfg: KindCfg) {}
 }
 
@@ -113,17 +153,26 @@ export class EnemiesView {
   private tmp = new THREE.Vector3();
   private frameCount = 0;
   private coneGeo = columnGeometry(0.12, 0.95, 18, 6).rotateX(-Math.PI / 2);
+  private fx = new EnemyFx();
 
-  constructor(private assets: AssetLibrary) {}
+  constructor(private assets: AssetLibrary) {
+    this.group.add(this.fx.group);
+  }
 
   reset(): void {
     for (const e of this.live.values()) this.release(e);
     this.live.clear();
+    this.fx.reset();
   }
 
   private release(e: EnemyInst): void {
     e.group.visible = false;
     e.id = -1;
+    if (e.placeholder) {
+      // The model may still be streaming in (per-branch loading): rebuild next time instead of pooling the box.
+      this.group.remove(e.group);
+      return;
+    }
     let l = this.free.get(e.cfg.asset);
     if (!l) this.free.set(e.cfg.asset, (l = []));
     l.push(e);
@@ -153,6 +202,16 @@ export class EnemiesView {
             }
             e.actions.set(logical as Logical, a);
           }
+        }
+        for (const [key, def] of Object.entries(ATTACK_CLIPS[cfg.asset] ?? {})) {
+          const clip = byName.get(def.clip.toLowerCase());
+          if (!clip) continue;
+          const a = e.mixer.clipAction(clip);
+          if (key !== 'dormant') {
+            a.setLoop(THREE.LoopOnce, 1);
+            a.clampWhenFinished = true;
+          }
+          e.extra.set(key, a);
         }
       }
     } else {
@@ -247,18 +306,19 @@ export class EnemiesView {
     for (const st of list) {
       seen.add(st.id);
       let e = this.live.get(st.id);
-      if (e && (e.kind !== st.kind || e.cfg.asset !== enemyCfg(st.kind, st.id).asset)) {
+      if (e && e.kind !== st.kind) {
         this.release(e);
         this.live.delete(st.id);
         e = undefined;
       }
       if (!e) {
-        const cfg = enemyCfg(st.kind, st.id);
+        const cfg = enemyCfg(st.kind, st.id, st.pos);
         e = this.free.get(cfg.asset)?.pop() ?? this.makeInst(st.kind, cfg);
         e.id = st.id;
         e.kind = st.kind;
         e.curAction = null;
         e.breakFlash = 0;
+        e.extra.forEach((a) => a.reset());
         e.fromWindup = false;
         e.group.scale.setScalar(1);
         e.lastPos.set(st.pos.x, st.pos.y, st.pos.z);
@@ -272,6 +332,7 @@ export class EnemiesView {
       }
       this.updateOne(e, st, dt, time, camera);
     }
+    this.fx.update(time);
     for (const [id, e] of this.live) {
       if (!seen.has(id)) {
         this.live.delete(id);
@@ -280,8 +341,9 @@ export class EnemiesView {
     }
   }
 
-  /** Sim events that need per-enemy visual state (armor break flash). */
+  /** Sim events that need per-enemy visual state (armor break flash) or world effects. */
   handleEvent(ev: GameEvent): void {
+    this.fx.handleEvent(ev);
     if (ev.type === 'enemy_hit' && ev.armorBreak) {
       const e = this.live.get(ev.id);
       if (e) e.breakFlash = 1;
@@ -308,6 +370,19 @@ export class EnemiesView {
     e.current = logical;
     e.curAction = a;
     return a;
+  }
+
+  /** Cross-fades to a specific action (the extra clips outside the logical set). */
+  private playAction(e: EnemyInst, a: THREE.AnimationAction, logical: Logical, fade: number, timeScale: number): void {
+    const prev = e.curAction;
+    a.enabled = true;
+    a.reset();
+    a.timeScale = timeScale;
+    a.play();
+    if (prev && prev !== a) a.crossFadeFrom(prev, fade, false);
+    else a.fadeIn(fade);
+    e.current = logical;
+    e.curAction = a;
   }
 
   private updateOne(e: EnemyInst, st: EnemyRenderState, dt: number, time: number, camera: THREE.PerspectiveCamera): void {
@@ -347,7 +422,11 @@ export class EnemiesView {
             this.play(e, 'idle', 0.05);
             break;
           case 'windup': {
-            if (hasTell) {
+            const named = st.boss?.attack ? e.extra.get(st.boss.attack) : undefined;
+            if (named) {
+              const hit = ATTACK_CLIPS[cfg.asset]![st.boss!.attack!]!.hit;
+              this.playAction(e, named, 'attack', 0.25, (named.getClip().duration * hit) / Math.max(st.stateDuration, 0.3));
+            } else if (hasTell) {
               const a = e.actions.get('tell')!;
               this.play(e, 'tell', 0.2, THREE.MathUtils.clamp(a.getClip().duration / Math.max(st.stateDuration, 0.3), 0.3, 3), true);
             } else {
@@ -358,6 +437,7 @@ export class EnemiesView {
             break;
           }
           case 'attack': {
+            if (st.boss?.attack && e.extra.has(st.boss.attack)) break; // the windup clip carries through the blow
             const a = this.play(e, 'attack', 0.05, 1, true);
             if (a && wasWindup) a.time = a.getClip().duration * WINDUP_FRAC;
             break;
@@ -373,21 +453,25 @@ export class EnemiesView {
             e.current = null; // movement states are re-picked below
         }
       }
-      if (st.state === 'advance' || st.state === 'flank' || st.state === 'recover' || st.state === 'spawning') {
-        const moving = e.speed > 0.35 && st.state !== 'recover' && st.state !== 'spawning';
+      const lurking = dormant(st);
+      if (lurking && e.extra.has('dormant') && e.curAction !== e.extra.get('dormant')) this.playAction(e, e.extra.get('dormant')!, 'idle', 0.25, 0.5);
+      if (!lurking && (st.state === 'advance' || st.state === 'flank' || st.state === 'recover' || st.state === 'spawning')) {
+        const stalker = st.kind === 'vine_stalker';
+        const moving = e.speed > 0.35 && st.state !== 'spawning' && (st.state !== 'recover' || stalker);
         if (moving) {
-          const heavy = st.kind === 'bloater' || st.kind === 'slagborn';
-          const run = st.kind === 'hound' || st.kind === 'crawler' || (st.kind === 'walker' && e.speed > 3.2);
+          const heavy = st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'spore_carrier' || isPlantBoss(st.kind);
+          const quad = st.kind === 'hound' || st.kind === 'crawler' || st.kind === 'root_hound';
+          const run = quad || stalker || (st.kind === 'walker' && e.speed > 3.2);
           const ts = heavy
             ? THREE.MathUtils.clamp(e.speed / 0.8, 0.8, 2.4)
-            : st.kind === 'hound' || st.kind === 'crawler'
+            : quad
               ? THREE.MathUtils.clamp(e.speed / (st.kind === 'crawler' ? 5 : 6), 0.7, 1.7)
               : run
                 ? THREE.MathUtils.clamp(e.speed / 5.5, 0.8, 1.6)
                 : THREE.MathUtils.clamp(e.speed / 1.4, 0.7, 2);
           this.play(e, run ? 'run' : 'walk', 0.2, ts);
         } else this.play(e, 'idle', 0.2, 1);
-      } else if (st.state === 'windup' && !hasTell) {
+      } else if (st.state === 'windup' && !hasTell && !(st.boss?.attack && e.extra.has(st.boss.attack))) {
         // slow creep through the first part of the attack clip so the tell is readable
         const a = e.actions.get('attack');
         if (a) {
@@ -444,6 +528,9 @@ export class EnemiesView {
         m.rotation.z += t * 0.25;
         m.position.y -= t * 0.3;
       }
+    } else if (dormant(st)) {
+      // lurking: pressed low into the growth
+      m.scale.set(1, 0.82, 1);
     } else if (e.placeholder) {
       m.position.y = Math.abs(Math.sin(time * 6 + st.id)) * 0.05 * clamp01(e.speed);
     }
@@ -458,7 +545,7 @@ export class EnemiesView {
       m.scale.setScalar(0.85 + 0.15 * p);
     } else if (st.state === 'spawning') {
       const p = prog;
-      sink = (1 - p) * 0.9;
+      sink = (1 - p) * (isPlantBoss(st.kind) ? cfg.height * 0.6 : 0.9);
       m.scale.setScalar(0.7 + 0.3 * p);
     }
     if (dead) {
@@ -479,6 +566,7 @@ export class EnemiesView {
     this.applyEmissive(e, st, cfg, prog, time);
     this.updateTells(e, st, cfg, prog, time);
     if (st.kind === 'loader') this.updateClaw(e, st, prog, time);
+    if (isPlantBoss(st.kind)) this.updateBossTells(e, st, cfg, prog, time);
   }
 
   private applyEmissive(e: EnemyInst, st: EnemyRenderState, cfg: KindCfg, prog: number, time: number): void {
@@ -527,9 +615,9 @@ export class EnemiesView {
       e.mark.scale.setScalar((0.42 + 0.06 * Math.sin(time * 9)) * Math.min(3.5, far));
     } else if (e.mark) e.mark.visible = false;
 
-    // walker / bloater / slagborn: flare at the chest
-    if (st.kind === 'walker' || st.kind === 'bloater' || st.kind === 'slagborn') {
-      const big = st.kind === 'walker' ? 1 : st.kind === 'bloater' ? 2 : 1.6;
+    // walker / bloater / slagborn / carrier / stalker: flare at the chest
+    if (st.kind === 'walker' || st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'spore_carrier' || st.kind === 'vine_stalker') {
+      const big = st.kind === 'walker' || st.kind === 'vine_stalker' ? 1 : st.kind === 'bloater' || st.kind === 'spore_carrier' ? 2 : 1.6;
       if (!e.tellSprite) {
         e.tellSprite = this.spr(cfg.tell, 1);
         e.tellSprite.position.set(0, cfg.height * 0.7, -0.35 * big);
@@ -541,6 +629,20 @@ export class EnemiesView {
         const k = winding ? prog : 1 - st.stateTime / 0.2;
         e.tellSprite.scale.setScalar((0.5 + k * 1.4 + Math.sin(time * 40) * 0.05) * far * big);
         (e.tellSprite.material as THREE.SpriteMaterial).opacity = 0.35 + 0.65 * k;
+      }
+    }
+    // root hound: a green snare ring under it while it crouches, the cue that this bite roots
+    if (st.kind === 'root_hound') {
+      if (!e.slamRing) {
+        e.arcMat = new THREE.MeshBasicMaterial({ color: 0x40ff70, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+        e.slamRing = new THREE.Mesh(new THREE.RingGeometry(0.75, 1, 36).rotateX(-Math.PI / 2), e.arcMat);
+        e.slamRing.position.y = 0.09;
+        e.group.add(e.slamRing);
+      }
+      e.slamRing.visible = winding;
+      if (winding) {
+        e.arcMat!.opacity = 0.45 + 0.55 * prog;
+        e.slamRing.scale.setScalar(1.7 - prog * 0.7);
       }
     }
     // hound: red eye streak (crawler: green Lumen glare, lower and further forward)
@@ -583,6 +685,47 @@ export class EnemiesView {
         e.coneMat!.uniforms.uTime.value = time;
         e.coneMat!.uniforms.uIntensity.value = winding ? 0.35 + prog * 0.9 : 1.4;
       }
+    }
+  }
+
+  /** Exposed core glow, vine-lane / flame-cone ground telegraphs and the slam ring of the Vaults-era bosses. */
+  private updateBossTells(e: EnemyInst, st: EnemyRenderState, cfg: KindCfg, prog: number, time: number): void {
+    const plant = st.kind === 'matriarch';
+    const atk = st.boss?.attack ?? null;
+    const winding = st.state === 'windup';
+    const attacking = st.state === 'attack';
+    if (!e.core) {
+      e.core = this.spr(plant ? 0xb8ff50 : 0xffb040, 1.2);
+      e.core.position.set(0, cfg.height * 0.62, -cfg.height * 0.22);
+      e.group.add(e.core);
+      e.laneMat = new THREE.MeshBasicMaterial({ color: plant ? 0x90ff40 : 0xff6a10, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const geo = plant
+        ? new THREE.PlaneGeometry(MATRIARCH.sweep.halfWidth * 2, MATRIARCH.sweep.range).rotateX(-Math.PI / 2).translate(0, 0, -MATRIARCH.sweep.range / 2)
+        : new THREE.CircleGeometry(COLOSSUS.wave.range, 24, Math.PI / 2 - (COLOSSUS.wave.halfArcDeg * Math.PI) / 180, (COLOSSUS.wave.halfArcDeg * Math.PI) / 90).rotateX(-Math.PI / 2);
+      e.lane = new THREE.Mesh(geo, e.laneMat);
+      e.lane.position.y = 0.1;
+      e.lane.renderOrder = 3;
+      e.group.add(e.lane);
+      e.slamRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2), e.laneMat);
+      e.slamRing.position.y = 0.11;
+      e.group.add(e.slamRing);
+    }
+    const exposed = !!st.boss?.coreExposed && st.state !== 'dead';
+    e.core.visible = exposed || winding;
+    if (e.core.visible) {
+      const p = 0.65 + 0.35 * Math.sin(time * (exposed ? 14 : 24));
+      (e.core.material as THREE.SpriteMaterial).opacity = exposed ? 0.55 + 0.45 * p : 0.25 + 0.5 * prog;
+      e.core.scale.setScalar((exposed ? 2.1 + 0.8 * p : 0.6 + 1.4 * prog) * Math.min(1.8, Math.max(1, e.dist / 14)));
+    }
+    const lane = (atk === 'sweep' || atk === 'wave') && (winding || (attacking && st.stateTime < 0.3));
+    const slam = atk === 'shock' && winding;
+    e.lane!.visible = lane;
+    e.slamRing!.visible = slam;
+    if (lane || slam) {
+      const k = winding ? prog : 1;
+      const pulse = 0.65 + 0.35 * Math.sin(time * (10 + 22 * k));
+      e.laneMat!.opacity = (0.1 + 0.34 * k) * pulse + 0.07;
+      if (slam) e.slamRing!.scale.setScalar(COLOSSUS.shock.impactRadius * (0.5 + 0.5 * k));
     }
   }
 

@@ -22,11 +22,80 @@ export const SIM_DT = 1 / SIM_HZ;
 // Weapons
 // ---------------------------------------------------------------------------
 
-export type MainWeaponId = 'coil_carbine' | 'arc_scattergun';
+export type MainWeaponId =
+  | 'coil_carbine'
+  | 'arc_scattergun'
+  | 'rivet_lance'
+  | 'induction_array'
+  | 'furnace_lobber'
+  | 'lumen_splicer';
 export type WeaponId = MainWeaponId | 'service_emitter';
-export type AmmoType = 'coil_cells' | 'arc_charges';
+export type AmmoType =
+  | 'coil_cells'
+  | 'arc_charges'
+  | 'lance_rivets'
+  | 'array_cells'
+  | 'heat_canisters'
+  | 'lumen_charge';
 
-export type FireModel = 'hitscan' | 'pellets';
+/** 'charge' = hold/release line shot, 'stream' = heat-limited pulses, 'lob' = fused canisters, 'tether' = chaining links. */
+export type FireModel = 'hitscan' | 'pellets' | 'charge' | 'stream' | 'lob' | 'tether';
+
+export interface ChargeDef {
+  /** Seconds of holding fire for a full charge. */
+  time: number;
+  /** A release before this is a cancel. */
+  minTime: number;
+  /** Damage multiplier of a release at zero charge (1 at full). */
+  minDamageMul: number;
+  /** Extra enemies passed through at full charge. */
+  maxPierce: number;
+}
+
+export interface HeatDef {
+  perPulse: number;
+  coolPerSec: number;
+  coolDelay: number;
+  /** After overheating the weapon unlocks once heat drops to this. */
+  unlockAt: number;
+  lockCoolPerSec: number;
+  ventTime: number;
+  ventCooldown: number;
+  ventMinHeat: number;
+  pulsesPerCell: number;
+  /** Half width of the pulse fan in degrees. */
+  fanDeg: number;
+}
+
+export interface LobDef {
+  speed: number;
+  gravity: number;
+  /** Launch pitch added to the aim. */
+  upDeg: number;
+  /** Seconds from first contact to the blast. */
+  fuse: number;
+  /** Hard cap on airtime. */
+  life: number;
+  radius: number;
+  /** Damage fraction at the rim. */
+  edgeMul: number;
+  maxTargets: number;
+}
+
+export interface TetherDef {
+  range: number;
+  /** Half angle of the cone the first link latches in. */
+  acquireDeg: number;
+  linkRange: number;
+  /** Total linked targets, the first included. */
+  links: number;
+  /** Damage fraction of chained links. */
+  chainMul: number;
+  /** Charge (magazine) spent per tick with at least one link. */
+  costPerTick: number;
+  regenPerSec: number;
+  regenDelay: number;
+}
 
 export interface RecoilDef {
   /** Camera kick per shot, degrees. */
@@ -63,6 +132,12 @@ export interface WeaponDef {
   reserveMax: number;
   startReserve: number;
   equipTime: number;
+  charge?: ChargeDef;
+  heat?: HeatDef;
+  lob?: LobDef;
+  tether?: TetherDef;
+  /** Base shot damage card procs scale from, for weapons whose single pulse is tiny (default: `damage`). */
+  procDamage?: number;
   /** Emitter only: charge regen per second and capacity. */
   rechargePerSec?: number;
   recoil: RecoilDef;
@@ -91,6 +166,12 @@ export interface WeaponStats {
   pierceDamageMul: number;
   /** false when surrendered by a pact. */
   active: boolean;
+  /** Charge weapons: seconds to full charge. */
+  chargeTime?: number;
+  /** Heat weapons: seconds a vent takes. */
+  ventTime?: number;
+  /** Tether weapons: charge regained per second from reserve. */
+  regenPerSec?: number;
 }
 
 export interface PlayerStats {
@@ -105,7 +186,17 @@ export interface PlayerStats {
 // ---------------------------------------------------------------------------
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
-export type CardScope = 'both_mains' | 'ammo' | 'player' | 'pact' | 'coil_pact' | 'arc_pact';
+export type CardScope =
+  | 'both_mains'
+  | 'ammo'
+  | 'player'
+  | 'pact'
+  | 'coil_pact'
+  | 'arc_pact'
+  | 'lance_pact'
+  | 'array_pact'
+  | 'lobber_pact'
+  | 'splicer_pact';
 
 export type StatKey =
   | 'damageBonus' // additive, +0.10 per rank
@@ -139,7 +230,15 @@ export type TriggerKind =
   | 'backwash' // a shot that damages >= N enemies emits stagger cone
   | 'mass_driver' // pierce damage multiplier marker
   | 'on_pick' // one-shot effect applied when picked (e.g. heal)
-  | 'pact'; // weapon pact commitment marker
+  | 'pact' // weapon pact commitment marker
+  | 'line_breaker' // lance: each pierced enemy raises damage on the next
+  | 'recoil_recapture' // lance: full-charge kill shortens recovery, refunds a rivet
+  | 'white_hot' // array: bonus damage above a heat threshold
+  | 'purge_coil' // array: venting releases a blast
+  | 'tar_jacket' // lobber: canisters stick to enemies
+  | 'afterburn' // lobber: blasts leave burning pools
+  | 'branching_graft' // splicer: more links
+  | 'siphon_graft'; // splicer: kills restore charge
 
 export interface TriggeredEffect {
   kind: TriggerKind;
@@ -244,6 +343,10 @@ export type GameEvent =
   | { type: 'reload_start'; weapon: WeaponId; duration: number }
   | { type: 'reload_done'; weapon: WeaponId }
   | { type: 'reload_cancel'; weapon: WeaponId }
+  | { type: 'charge_start'; weapon: WeaponId; duration: number }
+  | { type: 'vent'; weapon: WeaponId; duration: number; heat: number }
+  | { type: 'overheat'; weapon: WeaponId }
+  | { type: 'blast'; weapon: WeaponId; pos: Vec3; radius: number }
   | { type: 'swap'; from: WeaponId; to: WeaponId; duration: number }
   | { type: 'enemy_hit'; id: number; kind: EnemyKind; amount: number; point: Vec3; origin: DamageOrigin; armorBreak?: boolean }
   | { type: 'enemy_die'; id: number; kind: EnemyKind; pos: Vec3; origin: DamageOrigin }
@@ -304,6 +407,31 @@ export interface ShotTrace {
   /** Cold Chamber slug shot. */
   slug: boolean;
   time: number;
+  /** Multiplier on direct damage (lance charge, array heat). Default 1. */
+  damageMul?: number;
+  /** Lance charge 0..1. */
+  charge?: number;
+  /** Extra enemies this shot's rays may pass through, when the weapon (not the cards) decides. */
+  pierce?: number;
+}
+
+/** A target picked by the weapon sim itself (blast, tether), resolved as direct damage. */
+export interface DirectTarget {
+  id: number;
+  /** Fraction of the weapon's shot damage (falloff, chain). */
+  mul: number;
+  dist: number;
+}
+
+/** Weapon-specific pact upgrade mechanics, read by the weapon sim. */
+export interface WeaponTraits {
+  recapture: { recoveryMul: number; refund: number } | null;
+  hot: { threshold: number; bonus: number } | null;
+  stick: boolean;
+  burn: { dps: number; radius: number; seconds: number; maxTargets: number; tick: number } | null;
+  extraLinks: number;
+  /** Charge restored per tether kill. */
+  siphon: number;
 }
 
 /** What a trigger pull looks like after cards (asked right before tracing). */

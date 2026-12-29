@@ -1,4 +1,7 @@
-import { BLOATER, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, DRONE, ENEMIES, HOUND, LOADER, OUT_OF_BOUNDS_TIME, SLAGBORN, WALKER } from '../../content/enemies';
+import { BLOATER, COLOSSUS, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, DRONE, ENEMIES, HOUND, LOADER, MATRIARCH, OUT_OF_BOUNDS_TIME, ROOT_HOUND, SLAGBORN, SPORE_CARRIER, WALKER } from '../../content/enemies';
+import { updateBoss } from './bosses';
+import { updateCarrier, updateRootHound, updateStalker } from './natives';
+import { ZoneField } from './zones';
 import type { ArenaDef, LaneDef, LevelDef } from '../../content/levelTypes';
 import type { PhysicsQueries } from '../../physics/types';
 import type { EnemyRenderState, ProjectileRenderState } from '../../render/types';
@@ -12,6 +15,10 @@ export interface PlayerTarget {
   vel: Vec3;
   alive: boolean;
   hurt(amount: number, from: Vec3): void;
+  /** Slows movement to `mul` of the normal speed for `seconds` (Root Hound bite). */
+  root?(seconds: number, mul: number): void;
+  /** True during a dash: shockwaves pass under it. */
+  readonly dashing?: boolean;
 }
 
 export interface SpawnOpts {
@@ -22,14 +29,38 @@ export interface SpawnOpts {
 }
 
 export interface CallRequest {
+  /** Id of the boss asking. */
   loader: number;
   /** 0-based call index (0 = 66%, 1 = 33%). */
   phase: number;
+  /** Seconds of warning before the adds arrive (default: the Cargo Loader's call windup). */
+  lead?: number;
+}
+
+/** What the AI modules (natives.ts, bosses.ts) may use of the manager. */
+export interface AiKit {
+  readonly time: number;
+  readonly rng: Rng;
+  readonly zones: ZoneField;
+  emit(e: GameEvent): void;
+  move(e: Enemy, dirx: number, dirz: number, speed: number, dt: number, accel: number): void;
+  /** Ballistic-straight dash along (e.ax, e.az), ignoring steering. */
+  lunge(e: Enemy, dt: number, speed: number): void;
+  faceToward(e: Enemy, dx: number, dz: number, rate: number, dt: number): void;
+  steer(e: Enemy, dx: number, dz: number): void;
+  pursue(e: Enemy, dt: number, pl: PlayerTarget, speed: number, near: number): void;
+  setState(e: Enemy, s: EnemyState, dur: number): void;
+  tell(e: Enemy, attack: string, duration: number): void;
+  release(e: Enemy, attack: string, pos?: Vec3): void;
+  callAdds(e: Enemy, phase: number, lead: number): void;
+  sporeCloud(e: Enemy): void;
+  firePatch(e: Enemy, pos: Vec3): void;
+  rootPlayer(e: Enemy, pl: PlayerTarget): void;
 }
 
 type LoaderAttack = 'sweep' | 'slam' | 'call';
 
-class Enemy {
+export class Enemy {
   id = 0;
   slot = 0;
   kind: EnemyKind = 'walker';
@@ -102,6 +133,9 @@ class Enemy {
   followMin = 0;
   fx = 0;
   fz = 0;
+  // Vaults bosses
+  lastBossAtk: string | null = null;
+  spots: Vec3[] | null = null;
 }
 
 interface Projectile {
@@ -144,6 +178,10 @@ export class EnemyManager {
   private nextProj = 1;
   private lanes = new Map<string, { lane: LaneDef; arena: ArenaDef }>();
   private calls: CallRequest[] = [];
+  /** Lingering spore clouds, burning patches and shockwaves. */
+  readonly zones = new ZoneField();
+  private rootReadyAt = 0;
+  private kit: AiKit;
   // spatial hash
   private gOx: number;
   private gOz: number;
@@ -172,6 +210,51 @@ export class EnemyManager {
     this.gH = Math.ceil((b.max.z - b.min.z) / GRID_CELL) + 2;
     this.gHead = new Int32Array(this.gW * this.gH).fill(-1);
     this.gNext = new Int32Array(256).fill(-1);
+    this.kit = this.makeKit();
+  }
+
+  private makeKit(): AiKit {
+    const m = this;
+    return {
+      get time() {
+        return m.time;
+      },
+      rng: m.rng,
+      zones: m.zones,
+      emit: (ev) => m.emit(ev),
+      move: (e, x, z, speed, dt, accel) => m.move(e, x, z, speed, dt, accel),
+      lunge: (e, dt, speed) => {
+        e.vx = e.ax * speed;
+        e.vz = e.az * speed;
+        e.x += e.vx * dt;
+        e.z += e.vz * dt;
+        e.yaw = Math.atan2(-e.ax, -e.az);
+      },
+      faceToward: (e, dx, dz, rate, dt) => m.faceToward(e, dx, dz, rate, dt),
+      steer: (e, dx, dz) => m.steer(e, dx, dz),
+      pursue: (e, dt, pl, speed, near) => m.pursue(e, dt, pl, speed, near),
+      setState: (e, s, dur) => m.setState(e, s, dur),
+      tell: (e, attack, dur) => m.tell(e, attack, dur),
+      release: (e, attack, pos) => m.release(e, attack, pos),
+      callAdds: (e, phase, lead) => m.calls.push({ loader: e.id, phase, lead }),
+      sporeCloud: (e) => m.sporeCloud(e),
+      firePatch: (e, pos) => {
+        m.zones.add('fire', pos, COLOSSUS.wave.patch);
+        m.emit({ type: 'enemy_attack', id: e.id, kind: e.kind, attack: 'fire_patch', pos });
+      },
+      rootPlayer: (e, pl) => {
+        if (!pl.root || m.time < m.rootReadyAt) return;
+        m.rootReadyAt = m.time + ROOT_HOUND.rootGuard;
+        pl.root(ROOT_HOUND.rootTime, ROOT_HOUND.rootMul);
+        m.release(e, 'snare', { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z });
+      },
+    };
+  }
+
+  private sporeCloud(e: Enemy): void {
+    const pos = { x: e.x, y: e.y, z: e.z };
+    this.zones.add('spore', pos, SPORE_CARRIER.cloud);
+    this.release(e, 'spore_cloud', pos);
   }
 
   // -------------------------------------------------------------------------
@@ -221,6 +304,7 @@ export class EnemyManager {
       e.phase = this.rng.range(0, TAU);
       e.attackAt = this.time + this.rng.range(2, 4);
     }
+    if (kind === 'spore_carrier') e.attackAt = this.time + this.rng.range(2, SPORE_CARRIER.ventEvery);
     if (kind === 'hound') e.flankR = this.rng.range(HOUND.flankRadius[0], HOUND.flankRadius[1]);
     if (laneId) {
       const rec = this.lanes.get(laneId);
@@ -321,6 +405,13 @@ export class EnemyManager {
     let armorBreak = false;
     if (e.kind === 'loader' && e.exposed) {
       dmg *= LOADER.jointMul;
+      if (!e.armorBroken) {
+        e.armorBroken = true;
+        armorBreak = true;
+      }
+    }
+    if ((e.kind === 'matriarch' || e.kind === 'colossus') && e.exposed) {
+      dmg *= (e.kind === 'matriarch' ? MATRIARCH : COLOSSUS).coreMul;
       if (!e.armorBroken) {
         e.armorBroken = true;
         armorBreak = true;
@@ -435,6 +526,8 @@ export class EnemyManager {
     this.byId.clear();
     this.projs.length = 0;
     this.calls.length = 0;
+    this.zones.clear();
+    this.rootReadyAt = 0;
     this.live = 0;
   }
 
@@ -476,6 +569,7 @@ export class EnemyManager {
         const atk = e.attack === 'sweep' || e.attack === 'slam' || e.attack === 'call' ? e.attack : null;
         rs.loader = { attack: atk, jointExposed: e.exposed, clawYaw: e.clawYaw };
       }
+      if (e.kind === 'matriarch' || e.kind === 'colossus') rs.boss = { attack: e.attack, coreExposed: e.exposed };
       out.push(rs);
     }
     return out;
@@ -523,6 +617,7 @@ export class EnemyManager {
       this.finishMove(e, dt, pl);
     }
     this.stepProjectiles(dt, pl);
+    this.zones.step(dt, pl);
     // Recycle corpses.
     for (let i = this.active.length - 1; i >= 0; i--) {
       const e = this.active[i]!;
@@ -595,6 +690,7 @@ export class EnemyManager {
       e.fuseT = BLOATER.deathFuse;
       this.emit({ type: 'enemy_tell', id: e.id, kind: e.kind, attack: 'detonate', pos: { x: e.x, y: e.y, z: e.z }, duration: BLOATER.deathFuse });
     }
+    if (e.kind === 'spore_carrier') this.sporeCloud(e); // bursts into a cloud where it falls
     this.emit({ type: 'enemy_die', id: e.id, kind: e.kind, pos: { x: e.x, y: e.y, z: e.z }, origin });
   }
 
@@ -808,6 +904,19 @@ export class EnemyManager {
         break;
       case 'crawler':
         this.updateCrawler(e, dt, pl);
+        break;
+      case 'vine_stalker':
+        updateStalker(this.kit, e, dt, pl);
+        break;
+      case 'spore_carrier':
+        updateCarrier(this.kit, e, dt, pl);
+        break;
+      case 'root_hound':
+        updateRootHound(this.kit, e, dt, pl);
+        break;
+      case 'matriarch':
+      case 'colossus':
+        updateBoss(this.kit, e, dt, pl);
         break;
     }
   }
@@ -1572,7 +1681,9 @@ export class EnemyManager {
     if (this.frame >= e.gNext) {
       e.gNext = this.frame + 5 + (e.id % 3);
       const g = this.phys.groundHeight(e.x, e.z, e.y + (e.air ? 0 : 0.2));
-      if (g !== null) e.gy = g;
+      // A flyer never takes "ground" above itself: passing through an interior wall it would otherwise read the
+      // solid's inside as floor, climb out through the roof and stay there, unreachable.
+      if (g !== null) e.gy = e.air && g > e.y ? e.gy : g;
       else e.gy = Number.NEGATIVE_INFINITY;
     }
     if (e.air) {

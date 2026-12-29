@@ -290,8 +290,8 @@
 /* ---------- menu: field notes ---------- */
 .sw-codex { margin-top: 30px; max-width: 600px; }
 .sw-codex .sw-label { margin-top: 0; }
-.sw-codex-row { display: flex; gap: 14px; }
-.sw-codex-item { margin: 0; flex: 1 1 0; min-width: 0; display: flex; gap: 10px; align-items: center; padding: 8px; background: rgba(12,9,7,0.82); border: 1px solid var(--line-hi); border-left: 3px solid var(--lumen); }
+.sw-codex-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.sw-codex-item { margin: 0; flex: 1 1 260px; min-width: 0; display: flex; gap: 10px; align-items: center; padding: 8px; background: rgba(12,9,7,0.82); border: 1px solid var(--line-hi); border-left: 3px solid var(--lumen); }
 .sw-codex-item img { width: 92px; height: 72px; object-fit: cover; flex: none; border: 1px solid var(--line); }
 .sw-codex-item figcaption { display: flex; flex-direction: column; gap: 2px; font-size: 16px; line-height: 1.2; min-width: 0; }
 .sw-codex-item b { font-size: 19px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--lumen); }
@@ -318,3 +318,26 @@
 .hud-sector.show { opacity: 1; transform: none; }
 .hud-sector small { font-size: 15px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--orange); }
 .hud-sector b { font-size: 40px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.05; }
+
+/* Rack-weapon meter under the crosshair (lance charge, array heat, splicer links). */
+.hud-gauge {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 54px);
+  width: 150px;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: #ffd9b0;
+  text-shadow: 0 1px 2px #000;
+  --gauge: #ffb060;
+}
+.hud-gauge[hidden] { display: none; }
+.hud-gauge .hud-bar { height: 4px; margin-top: 3px; }
+.hud-gauge .hud-bar > i { display: block; height: 100%; transform-origin: left; background: var(--gauge); }
+.hud-gauge.full { --gauge: #fff2dc; color: #fff2dc; }
+.hud-gauge.heat { --gauge: #ff8a30; }
+.hud-gauge.alarm { --gauge: #ff3a20; color: #ff8a70; }
+.hud-gauge.link { --gauge: #6dff7a; color: #c6ffcc; }

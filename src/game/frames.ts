@@ -3,6 +3,7 @@ import type { EnemyRenderState, RenderFrame } from '../render/types';
 import { AMMO_LABEL, WEAPONS } from '../content/weapons';
 import type { Run } from './run';
 import { clamp } from './math';
+import { ENEMIES, isBoss } from '../content/enemies';
 
 export interface ViewState {
   yaw: number;
@@ -55,7 +56,19 @@ export function buildRenderFrame(run: Run, alpha: number, view: ViewState, setti
       slugReady: cur === 'arc_scattergun' && run.cardRuntime.coldChamberReady() === true,
       charge: w.chargeFrac(),
       dashing: p.dashing,
+      charge01: w.lanceCharge,
+      heat: w.heat,
+      vent: w.ventProgress,
+      tethering: w.linkCount > 0,
     },
+    tethers: w.tetherPoints(),
+    canisters: w.canisters.map((c) => ({
+      id: c.id,
+      pos: c.pos,
+      fuse: c.fuse === null ? null : clamp(1 - c.fuse / WEAPONS.furnace_lobber.lob!.fuse, 0, 1),
+      radius: WEAPONS.furnace_lobber.lob!.radius,
+    })),
+    pools: w.pools.map((q) => ({ id: q.id, pos: q.pos, radius: q.radius })),
     enemies,
     pickups: run.renderPickups(),
     hazards: run.level.hazards.map((h) => ({ id: h.id, ...run.hazardState(h) })),
@@ -67,8 +80,35 @@ export function buildRenderFrame(run: Run, alpha: number, view: ViewState, setti
     gatesLocked: run.phys.lockedGates(),
     storm: run.storm,
     projectiles: run.enemies.projectiles(),
-    flash: { amount: hurt * settings.flashIntensity, color: 0xff2a14 },
+    // Red on damage; a steady green while a Root Hound's snare holds.
+    flash: p.rootLeft > 0 && hurt < 0.25
+      ? { amount: 0.3 * settings.flashIntensity, color: 0x3cff6a }
+      : { amount: hurt * settings.flashIntensity, color: 0xff2a14 },
   };
+}
+
+/** The meter under the crosshair for the rack weapons. */
+function weaponGauge(run: Run): HudModel['gauge'] {
+  const w = run.weapons;
+  switch (WEAPONS[w.current].fireModel) {
+    case 'charge': {
+      const c = w.lanceCharge;
+      return c > 0 ? { label: c >= 1 ? 'RELEASE' : 'CHARGING', value: c, tone: c >= 1 ? 'full' : 'charge' } : null;
+    }
+    case 'stream': {
+      if (w.ventProgress !== null) return { label: 'VENTING', value: w.heat, tone: 'heat' };
+      if (w.heat < 0.01) return null;
+      if (w.overheated) return { label: w.ventWait <= 0 ? 'OVERHEAT  [R] VENT' : 'OVERHEAT', value: w.heat, tone: 'alarm' };
+      const label = w.ventWait > 0 ? `HEAT  ·  VENT IN ${Math.ceil(w.ventWait)}s` : w.heat >= WEAPONS.induction_array.heat!.ventMinHeat ? 'HEAT  ·  [R] VENT' : 'HEAT';
+      return { label, value: w.heat, tone: w.heat > 0.75 ? 'alarm' : 'heat' };
+    }
+    case 'tether': {
+      const n = w.linkCount;
+      return n > 0 ? { label: `TETHER  ${n}/${w.maxLinks}`, value: n / w.maxLinks, tone: 'link' } : null;
+    }
+    default:
+      return null;
+  }
 }
 
 export function buildHud(run: Run, settings: Settings, viewYaw: number, viewportWidth: number, enemies: EnemyRenderState[]): HudModel {
@@ -89,7 +129,7 @@ export function buildHud(run: Run, settings: Settings, viewYaw: number, viewport
   const half = Math.tan((spreadDeg * Math.PI) / 360) / Math.tan((settings.fov * Math.PI) / 360);
   const crosshairSpread = clamp(half * (viewportWidth / 2), 4, 90);
 
-  const boss = enemies.find((e) => e.kind === 'loader' && e.state !== 'dead');
+  const boss = enemies.find((e) => isBoss(e.kind) && e.state !== 'dead');
   const px = p.pos.x;
   const pz = p.pos.z;
 
@@ -121,10 +161,11 @@ export function buildHud(run: Run, settings: Settings, viewYaw: number, viewport
       // 0 = in front, +PI/2 = to the right (clockwise on screen).
       return { angle: -wrapPi(attackerYaw - viewYaw), alpha: clamp(1 - m.t / 2.2, 0, 1) };
     }),
-    bossHealth: boss ? { name: 'CARGO LOADER', frac: boss.hpFrac } : null,
+    bossHealth: boss ? { name: ENEMIES[boss.kind].name.toUpperCase(), frac: boss.hpFrac } : null,
     relayProgress: run.relay.active || run.relay.done || run.relay.progress > 0 ? run.relay.progress : null,
     interactPrompt: run.interactPrompt,
     lowAmmo: cur !== 'service_emitter' && reserve === 0 && mag <= Math.max(1, cap * 0.3),
+    gauge: weaponGauge(run),
     slots: w.slots().map((s) => ({ id: s.id, name: WEAPONS[s.id].name, locked: s.locked, active: s.active })),
   };
 }

@@ -93,7 +93,16 @@ export interface ArenaDef {
   objective: string;
 }
 
-export type PickupKind = 'ammo_coil' | 'ammo_arc' | 'health' | 'salvage' | 'armor';
+export type PickupKind =
+  | 'ammo_coil'
+  | 'ammo_arc'
+  | 'ammo_rivet'
+  | 'ammo_cell'
+  | 'ammo_canister'
+  | 'ammo_lumen'
+  | 'health'
+  | 'salvage'
+  | 'armor';
 
 export interface PickupDef {
   kind: PickupKind;
@@ -137,6 +146,8 @@ export interface LevelDef {
   pickups: PickupDef[];
   hazards: HazardDef[];
   weaponRack: { pos: Vec3; yaw: number; weapon: MainWeaponId };
+  /** Mid-run racks holding a new weapon; taking one replaces the active main. */
+  racks?: { pos: Vec3; yaw: number; weapon: MainWeaponId; arena: string }[];
   relay: { pos: Vec3; interactRadius: number; shutdownTime: number; arena: string };
   extraction: { pos: Vec3; radius: number };
   radio: { pos: Vec3; lines: { speaker: string; text: string }[] }[];

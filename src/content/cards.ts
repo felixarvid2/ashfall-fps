@@ -146,6 +146,83 @@ export const CARDS: CardDef[] = [
     text: 'A normal shot that damages at least {minTargets} different enemies emits a short-range stagger cone. Affects up to {maxTargets} nearby targets; at most once per {cooldown} s.',
     group: 'proc', affectsWeapons: true,
   },
+  {
+    id: 'lance_covenant', name: 'Lance Covenant', rarity: 'rare', scope: 'pact', maxRank: 1,
+    requires: [], pactWeapon: 'rivet_lance', modifiers: [], effects: [fx('pact', { damageBonus: 0.1 })],
+    text: 'Commit to the Rivet Lance and unlock its exclusive cards. +{damageBonus%}% damage with the lance.',
+    drawback: 'Your other main weapon is surrendered for this run.', group: 'pact', affectsWeapons: true,
+  },
+  {
+    id: 'line_breaker', name: 'Line Breaker', rarity: 'rare', scope: 'lance_pact', maxRank: 1,
+    requires: [], requiresPact: 'rivet_lance', modifiers: [],
+    effects: [fx('line_breaker', { perPierce: 0.2, maxBonus: 0.8 })],
+    text: 'Each enemy a line shot passes through raises its damage against the next by {perPierce%}%, up to {maxBonus%}%.',
+    group: 'damage', affectsWeapons: true,
+  },
+  {
+    id: 'recoil_recapture', name: 'Recoil Recapture', rarity: 'uncommon', scope: 'lance_pact', maxRank: 1,
+    requires: [], requiresPact: 'rivet_lance', modifiers: [],
+    effects: [fx('recoil_recapture', { recoveryCut: 0.6, refund: 1 })],
+    text: 'A full-charge shot that kills cuts its recovery by {recoveryCut%}% and returns {refund} rivet to reserve.',
+    group: 'handling', affectsWeapons: true,
+  },
+  {
+    id: 'array_covenant', name: 'Array Covenant', rarity: 'rare', scope: 'pact', maxRank: 1,
+    requires: [], pactWeapon: 'induction_array', modifiers: [], effects: [fx('pact', { damageBonus: 0.1 })],
+    text: 'Commit to the Induction Array and unlock its exclusive cards. +{damageBonus%}% damage with the array.',
+    drawback: 'Your other main weapon is surrendered for this run.', group: 'pact', affectsWeapons: true,
+  },
+  {
+    id: 'white_hot', name: 'White Hot', rarity: 'uncommon', scope: 'array_pact', maxRank: 1,
+    requires: [], requiresPact: 'induction_array', modifiers: [],
+    effects: [fx('white_hot', { threshold: 0.6, bonus: 0.35 })],
+    text: 'Above {threshold%}% heat, pulses deal {bonus%}% more damage.',
+    group: 'damage', affectsWeapons: true,
+  },
+  {
+    id: 'purge_coil', name: 'Purge Coil', rarity: 'rare', scope: 'array_pact', maxRank: 1,
+    requires: [], requiresPact: 'induction_array', modifiers: [],
+    effects: [fx('purge_coil', { damage: 110, radius: 5, maxTargets: 6 })],
+    text: 'Venting releases the dumped heat as a blast: up to {damage} damage, scaled by heat vented, to {maxTargets} enemies within {radius} m in line of sight.',
+    group: 'proc', affectsWeapons: true,
+  },
+  {
+    id: 'lobber_covenant', name: 'Furnace Covenant', rarity: 'rare', scope: 'pact', maxRank: 1,
+    requires: [], pactWeapon: 'furnace_lobber', modifiers: [], effects: [fx('pact', { damageBonus: 0.1 })],
+    text: 'Commit to the Furnace Lobber and unlock its exclusive cards. +{damageBonus%}% damage with the lobber.',
+    drawback: 'Your other main weapon is surrendered for this run.', group: 'pact', affectsWeapons: true,
+  },
+  {
+    id: 'tar_jacket', name: 'Tar Jacket', rarity: 'uncommon', scope: 'lobber_pact', maxRank: 1,
+    requires: [], requiresPact: 'furnace_lobber', modifiers: [], effects: [fx('tar_jacket', {})],
+    text: 'Canisters stick to the first enemy they touch and carry the fuse with it.',
+    group: 'proc', affectsWeapons: true,
+  },
+  {
+    id: 'afterburn', name: 'Afterburn', rarity: 'rare', scope: 'lobber_pact', maxRank: 1,
+    requires: [], requiresPact: 'furnace_lobber', modifiers: [],
+    effects: [fx('afterburn', { seconds: 3, dps: 24, radius: 2.6, maxTargets: 6, tick: 0.5 })],
+    text: 'Each blast leaves a burning pool for {seconds} s that deals {dps} damage per second to up to {maxTargets} enemies within {radius} m.',
+    group: 'proc', affectsWeapons: true,
+  },
+  {
+    id: 'splicer_covenant', name: 'Lumen Covenant', rarity: 'rare', scope: 'pact', maxRank: 1,
+    requires: [], pactWeapon: 'lumen_splicer', modifiers: [], effects: [fx('pact', { damageBonus: 0.1 })],
+    text: 'Commit to the Lumen Splicer and unlock its exclusive cards. +{damageBonus%}% damage with the splicer.',
+    drawback: 'Your other main weapon is surrendered for this run.', group: 'pact', affectsWeapons: true,
+  },
+  {
+    id: 'branching_graft', name: 'Branching Graft', rarity: 'uncommon', scope: 'splicer_pact', maxRank: 1,
+    requires: [], requiresPact: 'lumen_splicer', modifiers: [], effects: [fx('branching_graft', { links: 2 })],
+    text: 'The tether chains to {links} more targets.',
+    group: 'proc', affectsWeapons: true,
+  },
+  {
+    id: 'siphon_graft', name: 'Siphon Graft', rarity: 'rare', scope: 'splicer_pact', maxRank: 1,
+    requires: [], requiresPact: 'lumen_splicer', modifiers: [], effects: [fx('siphon_graft', { charge: 18 })],
+    text: 'A tether kill restores {charge} charge.',
+    group: 'ammo', affectsWeapons: true,
+  },
 ];
 
 const BY_ID = new Map(CARDS.map((c) => [c.id, c]));
@@ -188,4 +265,8 @@ export const DRAFT_RULES = {
 export const DEBUG_LOADOUTS: Record<string, string[]> = {
   'coil-cascade': ['ion_primer', 'coil_covenant', 'cascade_bus', 'rupture_relay'],
   'arc-backwash': ['quick_swap_coupler', 'arc_covenant', 'ion_fan', 'backwash'],
+  'lance-breaker': ['lance_covenant', 'line_breaker', 'recoil_recapture'],
+  'array-purge': ['array_covenant', 'white_hot', 'purge_coil'],
+  'lobber-tar': ['lobber_covenant', 'tar_jacket', 'afterburn'],
+  'splicer-graft': ['splicer_covenant', 'branching_graft', 'siphon_graft'],
 };

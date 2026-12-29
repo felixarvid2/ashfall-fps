@@ -1,5 +1,5 @@
 import { REFINERY } from '../content/level';
-import { WEAPONS } from '../content/weapons';
+import { MAIN_WEAPONS, WEAPONS } from '../content/weapons';
 import { DEBUG_LOADOUTS } from '../content/cards';
 import type { LevelDef } from '../content/levelTypes';
 import { normalizeSeed, randomSeed } from '../core/rng';
@@ -19,14 +19,21 @@ import { DEFAULT_FACTORIES } from './factories';
 import { FixedStepper, FrameStats } from './loop';
 import { buildDebug, buildHud, buildRenderFrame } from './frames';
 import { forwardOf } from './math';
+import type { EnemyKind } from '../sim/types';
+import { ENEMIES, isBoss } from '../content/enemies';
+import type { RelayBoss } from '../content/encounters';
 
 export interface DevParams {
   active: boolean;
   seed: string | null;
   loadout: string | null;
-  skipTo: 'yard' | 'slag' | 'cinder' | 'approach' | 'relay' | null;
+  skipTo: 'yard' | 'slag' | 'cinder' | 'vaults' | 'approach' | 'relay' | null;
+  /** Dev: start holding this main weapon (`?give=rivet_lance`). */
+  give?: MainWeaponId | null;
+  /** Dev: force the relay boss (`?boss=colossus|loader`). */
+  boss?: RelayBoss | null;
   /** Dev: branch alternative assumed by `skipTo` and followed by the dev bot (`?branch=cinder`). */
-  branch: 'slag' | 'cinder' | null;
+  branch: 'slag' | 'cinder' | 'vaults' | null;
   autostart: boolean;
   /** Treat pointer lock as granted (automation). */
   nolock: boolean;
@@ -38,22 +45,26 @@ export interface DevParams {
   assist: boolean;
 }
 
-/** `?seed=XXXX&loadout=coil-cascade|arc-backwash&skipTo=yard|slag|cinder|approach|relay[&branch=slag|cinder][&autostart=1]` */
+/** `?seed=XXXX&loadout=coil-cascade|arc-backwash&skipTo=yard|slag|cinder|vaults|approach|relay[&branch=slag|cinder|vaults][&autostart=1]` */
 export function parseDevParams(search: string): DevParams {
   const q = new URLSearchParams(search);
   const seed = normalizeSeed(q.get('seed') ?? '');
   const lo = q.get('loadout');
   const loadout = lo && DEBUG_LOADOUTS[lo] ? lo : null;
   const st = q.get('skipTo');
-  const skipTo = st === 'yard' || st === 'slag' || st === 'cinder' || st === 'approach' || st === 'relay' ? st : null;
+  const skipTo = st === 'yard' || st === 'slag' || st === 'cinder' || st === 'vaults' || st === 'approach' || st === 'relay' ? st : null;
   const br = q.get('branch');
-  const branch = br === 'slag' || br === 'cinder' ? br : null;
+  const branch = br === 'slag' || br === 'cinder' || br === 'vaults' ? br : null;
   const autostart = q.get('autostart') === '1';
   const nolock = q.get('nolock') === '1';
   const stress = Math.max(0, Math.min(400, Number(q.get('stress') ?? 0) || 0));
   const b = q.get('bot');
   const bot = b === 'none' || b === 'coil' || b === 'arc' ? b : null;
-  return { active: !!(seed || loadout || skipTo || autostart || nolock || stress || bot), seed, loadout, skipTo, branch, autostart, nolock, stress, bot, turbo: Math.max(0, Math.min(240, Number(q.get('turbo') ?? 0) || 0)), assist: q.get('assist') === '1' };
+  const bs = q.get('boss');
+  const boss = bs === 'colossus' || bs === 'loader' ? bs : null;
+  const gv = q.get('give');
+  const give = gv && (MAIN_WEAPONS as string[]).includes(gv) ? (gv as MainWeaponId) : null;
+  return { give, boss, active: !!(give || boss || seed || loadout || skipTo || autostart || nolock || stress || bot), seed, loadout, skipTo, branch, autostart, nolock, stress, bot, turbo: Math.max(0, Math.min(240, Number(q.get('turbo') ?? 0) || 0)), assist: q.get('assist') === '1' };
 }
 
 type Mode = 'loading' | 'menu' | 'playing' | 'draft' | 'paused' | 'resume' | 'resuming' | 'results';
@@ -64,6 +75,26 @@ const ENEMY_AUDIO_TELL: Record<string, SfxId> = {
   drone: 'drone_tell',
   loader: 'loader_tell',
   crawler: 'hound_charge', // emerge plume tell (no dedicated sfx yet)
+  vine_stalker: 'stalker_tell',
+  spore_carrier: 'spore_tell',
+  root_hound: 'root_tell',
+  matriarch: 'matriarch_tell',
+  colossus: 'colossus_tell',
+};
+
+/** Release sounds of the Vaults natives and new bosses, by `kind:attack` (unlisted ones are silent). */
+const ENEMY_AUDIO_ATTACK: Record<string, SfxId> = {
+  'vine_stalker:wake': 'stalker_tell',
+  'vine_stalker:lunge': 'stalker_lunge',
+  'spore_carrier:spore_cloud': 'spore_vent',
+  'root_hound:root': 'hound_lunge',
+  'root_hound:snare': 'root_snare',
+  'matriarch:sweep': 'matriarch_strike',
+  'matriarch:eruption': 'matriarch_strike',
+  'matriarch:call': 'boss_call',
+  'colossus:wave': 'colossus_wave',
+  'colossus:shock': 'colossus_shock',
+  'colossus:call': 'boss_call',
 };
 
 export class Game {
@@ -227,7 +258,7 @@ export class Game {
 
   private beginRun(seed: string, requestedStarter: MainWeaponId): void {
     this.endRun();
-    const devActive = !!(this.dev.loadout || this.dev.skipTo || this.dev.stress);
+    const devActive = !!(this.dev.loadout || this.dev.skipTo || this.dev.stress || this.dev.give);
     let starter = requestedStarter;
     if (starter === 'arc_scattergun' && !this.profile.unlocks.arcScattergun && !devActive) starter = 'coil_carbine';
     if (this.dev.loadout === 'arc-backwash') starter = 'arc_scattergun';
@@ -238,7 +269,7 @@ export class Game {
       }
       this.renderer.resetRun();
       const phys = PhysicsWorld.createSync(this.level);
-      this.run = new Run({ level: this.level, seed, starter, loadout: this.dev.loadout, skipTo: this.dev.skipTo, branch: this.dev.branch }, phys, DEFAULT_FACTORIES);
+      this.run = new Run({ level: this.level, seed, starter, loadout: this.dev.loadout, skipTo: this.dev.skipTo, branch: this.dev.branch, boss: this.dev.boss, give: this.dev.give }, phys, DEFAULT_FACTORIES);
     } catch (err) {
       console.error('[ashfall] failed to create run', err);
       this.mode = 'menu';
@@ -259,7 +290,7 @@ export class Game {
     this.ui.hideOverlays();
     this.ui.setHudVisible(true);
     this.audio.startAmbience();
-    this.devBot = this.dev.bot ? new Bot(this.dev.bot, this.input.yaw, this.dev.branch ?? (this.dev.skipTo === 'cinder' ? 'cinder' : 'slag')) : null;
+    this.devBot = this.dev.bot ? new Bot(this.dev.bot, this.input.yaw, this.dev.branch ?? (this.dev.skipTo === 'cinder' || this.dev.skipTo === 'vaults' ? this.dev.skipTo : 'slag')) : null;
     if (this.devBot) this.devBot.assistOn = this.dev.assist;
     if (this.devBot && this.dev.skipTo) this.devBot.syncTo(run);
     run.start({ skipDeployment: devActive });
@@ -372,7 +403,7 @@ export class Game {
     this.inspectOpen = false;
     const outcome = run.outcome ?? 'dead';
     let unlockedNow: string[] = [];
-    const devActive = !!(this.dev.loadout || this.dev.skipTo || this.dev.stress);
+    const devActive = !!(this.dev.loadout || this.dev.skipTo || this.dev.stress || this.dev.give);
     if (!devActive) {
       unlockedNow = recordRunEnd(this.profile, outcome, run.time);
       saveProfile(this.profile);
@@ -474,7 +505,11 @@ export class Game {
     for (const e of events) this.playEvent(e);
   }
 
+  /** Last boss that spawned (names the boss_phase banner). */
+  private bossKind: EnemyKind = 'loader';
+
   private playEvent(e: GameEvent): void {
+    if (e.type === 'enemy_spawn' && isBoss(e.kind)) this.bossKind = e.kind;
     const a = this.audio;
     const ui = this.ui;
     switch (e.type) {
@@ -493,16 +528,35 @@ export class Game {
       case 'swap':
         a.play(WEAPONS[e.to].audio.equip as SfxId);
         break;
+      case 'charge_start':
+        a.play('lance_charge');
+        break;
+      case 'vent':
+        a.play('array_vent');
+        break;
+      case 'overheat':
+        a.play('array_overheat');
+        break;
+      case 'blast':
+        a.play(e.weapon === 'furnace_lobber' ? 'lobber_blast' : 'burst_proc', { pos: e.pos });
+        break;
       case 'enemy_hit':
-        a.play(e.armorBreak ? 'armor_break' : e.kind === 'loader' ? 'impact_metal' : 'impact_flesh', { pos: e.point });
+        a.play(e.armorBreak ? 'armor_break' : e.kind === 'loader' || e.kind === 'colossus' ? 'impact_metal' : 'impact_flesh', { pos: e.point });
         break;
       case 'enemy_die':
         a.play('enemy_die', { pos: e.pos });
         break;
       case 'enemy_tell':
+        if (e.attack === 'eruption_spot') break; // the eruption windup already sounded
         a.play(ENEMY_AUDIO_TELL[e.kind] ?? 'walker_tell', { pos: e.pos });
         break;
       case 'enemy_attack': {
+        if (e.attack === 'snare') ui.banner('ROOTED — DASH TO BREAK AWAY', 'warn');
+        if (ENEMIES[e.kind] && (e.kind === 'vine_stalker' || e.kind === 'spore_carrier' || e.kind === 'root_hound' || e.kind === 'matriarch' || e.kind === 'colossus')) {
+          const sfx = ENEMY_AUDIO_ATTACK[`${e.kind}:${e.attack}`];
+          if (sfx) a.play(sfx, { pos: e.pos });
+          break;
+        }
         const id: SfxId =
           e.kind === 'hound' ? 'hound_lunge'
           : e.kind === 'drone' ? 'drone_flame'
@@ -568,9 +622,12 @@ export class Game {
         a.play('radio_blip');
         ui.subtitle(e.speaker, e.text, e.duration);
         break;
-      case 'boss_phase':
-        ui.banner(e.phase <= 1 ? 'CARGO LOADER: JOINT EXPOSED' : 'CARGO LOADER CALLS REINFORCEMENTS', 'warn');
+      case 'boss_phase': {
+        const boss = ENEMIES[this.bossKind];
+        const open = this.bossKind === 'loader' ? 'JOINT EXPOSED' : 'HIT THE CORE';
+        ui.banner(`${boss.name.toUpperCase()}${e.phase <= 1 ? `: ${open}` : ' CALLS REINFORCEMENTS'}`, 'warn');
         break;
+      }
       case 'relay_progress':
         if (e.value >= 1) a.play('relay_down');
         else if (Math.round(e.value * 100) % 20 === 0) a.play('relay_hum');

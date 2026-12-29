@@ -1,5 +1,5 @@
 import type {
-  CombatWorld, DamageEvent, DamageOrigin, EnemyInfo, MainWeaponId, ShotShape, ShotTrace, Vec3, WeaponId, WeaponStats,
+  CombatWorld, DamageEvent, DamageOrigin, DirectTarget, EnemyInfo, MainWeaponId, ShotShape, ShotTrace, Vec3, WeaponId, WeaponStats, WeaponTraits,
 } from '../types';
 import { WEAPONS } from '../../content/weapons';
 import { paramsOf } from '../../content/cards';
@@ -25,6 +25,15 @@ interface Agg {
 }
 interface Direct extends Agg {
   ev: DamageEvent;
+}
+/** Where a trigger pull (or blast, or tether tick) came from, for the arc-specific follow-ups. */
+interface ShotContext {
+  shotId: number;
+  weaponId: WeaponId;
+  origin: Vec3;
+  muzzle: Vec3;
+  dirs: Vec3[];
+  slug: boolean;
 }
 
 const dist3 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -72,6 +81,71 @@ export class CardRuntime {
     return this.has('cold_chamber') ? this.coldReady : null;
   }
 
+  /** Pact-upgrade mechanics the weapon sim applies itself. */
+  traits(): WeaponTraits {
+    const p = (id: string) => (this.has(id) ? paramsOf(id, id as never) : null);
+    const rr = p('recoil_recapture');
+    const wh = p('white_hot');
+    const ab = p('afterburn');
+    return {
+      recapture: rr ? { recoveryMul: 1 - (rr.recoveryCut ?? 0), refund: rr.refund ?? 0 } : null,
+      hot: wh ? { threshold: wh.threshold ?? 1, bonus: wh.bonus ?? 0 } : null,
+      stick: this.has('tar_jacket'),
+      burn: ab ? { dps: ab.dps ?? 0, radius: ab.radius ?? 0, seconds: ab.seconds ?? 0, maxTargets: ab.maxTargets ?? 0, tick: ab.tick ?? 0.5 } : null,
+      extraLinks: p('branching_graft')?.links ?? 0,
+      siphon: p('siphon_graft')?.charge ?? 0,
+    };
+  }
+
+  /** Secondary area damage (burning pool, vent blast): no card procs. */
+  resolveArea(w: WeaponId, shotId: number, center: Vec3, radius: number, amount: number, maxTargets: number, world: CombatWorld): ShotOutcome {
+    const outcome: ShotOutcome = { damage: [], tracerEnds: [], kills: 0 };
+    const picks = world
+      .enemiesInRadius(center, radius)
+      .filter((e) => e.alive && world.lineOfSight(center, e.center))
+      .map((e) => ({ e, d: dist3(center, e.center), id: e.id }))
+      .sort(byDistId)
+      .slice(0, maxTargets);
+    for (const { e } of picks) {
+      const ev = world.damageEnemy(e.id, amount, 'burst', shotId, w, e.center);
+      if (!ev) continue;
+      outcome.damage.push(ev);
+      if (ev.killed) outcome.kills++;
+    }
+    return outcome;
+  }
+
+  /** Vent blast (Purge Coil). */
+  onVent(w: WeaponId, shotId: number, pos: Vec3, heat: number, world: CombatWorld): void {
+    if (!this.has('purge_coil')) return;
+    const p = paramsOf('purge_coil', 'purge_coil');
+    const radius = p.radius ?? 5;
+    // Centred on the player: presented as a shockwave, never a fireball around the camera.
+    world.emit({ type: 'blast', weapon: w, pos, radius });
+    this.resolveArea(w, shotId, pos, radius, (p.damage ?? 0) * heat * (1 + this.stats(w).damageBonus), p.maxTargets ?? 6, world);
+  }
+
+  /**
+   * Direct damage on targets the weapon sim picked itself (canister blast, tether tick): the same
+   * pre-shot Ionized check and card follow-ups as a traced shot, once per call.
+   */
+  resolveTargets(w: WeaponId, shotId: number, origin: Vec3, targets: DirectTarget[], world: CombatWorld): ShotOutcome {
+    const def = WEAPONS[w];
+    const base = def.damage * (1 + this.stats(w).damageBonus);
+    const agg: Agg[] = [];
+    for (const t of targets) {
+      const info = world.getEnemy(t.id);
+      if (!info || !info.alive || t.mul <= 0 || agg.some((a) => a.id === t.id)) continue;
+      agg.push({
+        id: t.id, amount: base * t.mul, dist: t.dist, point: info.center, center: info.center, pos: info.pos,
+        heavy: info.heavy, wasIonized: info.ionizedUntil > world.time,
+      });
+    }
+    const outcome: ShotOutcome = { damage: [], tracerEnds: agg.map((a) => a.point), kills: 0 };
+    this.applyDirects({ shotId, weaponId: w, origin, muzzle: origin, dirs: [], slug: false }, agg, outcome, world);
+    return outcome;
+  }
+
   resolveShot(trace: ShotTrace, world: CombatWorld): ShotOutcome {
     const w = trace.weaponId;
     const def = WEAPONS[w];
@@ -80,12 +154,14 @@ export class CardRuntime {
     const slug = !emitter && trace.slug && w === 'arc_scattergun' && this.has('cold_chamber');
     if (slug) this.coldReady = false;
 
-    const baseShot = def.damage * (1 + stats.damageBonus);
-    const perPellet = baseShot / def.pellets;
+    const baseShot = def.damage * (1 + stats.damageBonus) * (trace.damageMul ?? 1);
+    // A stream pulse is a fan of rays: any ray touching a target lands the whole pulse, once.
+    const fan = def.fireModel === 'stream';
+    const perPellet = fan ? baseShot : baseShot / def.pellets;
+    const line = w === 'rivet_lance' && this.has('line_breaker') ? paramsOf('line_breaker', 'line_breaker') : null;
     const cold = paramsOf('cold_chamber', 'cold_chamber');
     const slugMul = [cold.damageFrac1 ?? 0.8, cold.damageFrac2 ?? 0.45];
-    const maxHits = 1 + (slug ? (cold.pierce ?? 1) : stats.pierce);
-    const ionBonus = paramsOf('ion_primer', 'ion_primer').ionizedBonus ?? 0.1;
+    const maxHits = 1 + (slug ? (cold.pierce ?? 1) : (trace.pierce ?? stats.pierce));
 
     const outcome: ShotOutcome = { damage: [], tracerEnds: [], kills: 0 };
     const falloff = (d: number): number => {
@@ -110,7 +186,8 @@ export class CardRuntime {
           infoCache.set(h.enemy, info);
         }
         if (!info || !info.alive) return;
-        const mul = slug ? (slugMul[i] ?? slugMul[slugMul.length - 1]!) : i === 0 ? 1 : stats.pierceDamageMul;
+        const through = def.charge ? 1 + (line ? Math.min(line.maxBonus ?? 0, (line.perPierce ?? 0) * i) : 0) : i === 0 ? 1 : stats.pierceDamageMul;
+        const mul = slug ? (slugMul[i] ?? slugMul[slugMul.length - 1]!) : through;
         const dmg = (slug ? baseShot : perPellet) * mul * falloff(h.dist);
         if (dmg <= 0) return;
         let a = agg.get(h.enemy);
@@ -121,13 +198,14 @@ export class CardRuntime {
           };
           agg.set(h.enemy, a);
         }
-        a.amount += dmg;
+        a.amount = fan ? Math.max(a.amount, dmg) : a.amount + dmg;
         if (h.dist < a.dist) {
           a.dist = h.dist;
           a.point = h.point;
         }
       });
-      const first = hits[0];
+      // A line shot's tracer runs through the line to whatever finally stops it.
+      const first = !def.charge ? hits[0] : hits.length >= maxHits ? hits[hits.length - 1] : undefined;
       const dir = p.dir;
       outcome.tracerEnds.push(
         first
@@ -142,9 +220,22 @@ export class CardRuntime {
       );
     }
 
-    // --- Step 3/4: apply direct damage once per target, deterministic order.
+    const ctx: ShotContext = { shotId: trace.shotId, weaponId: w, origin: trace.origin, muzzle: trace.muzzle, dirs: trace.pellets.map((p) => p.dir), slug };
+    this.applyDirects(ctx, [...agg.values()], outcome, world);
+    return outcome;
+  }
+
+  /** Steps 4-5: apply direct damage once per target in a deterministic order, then the bounded follow-ups. */
+  private applyDirects(ctx: ShotContext, agg: Agg[], outcome: ShotOutcome, world: CombatWorld): void {
+    const w = ctx.weaponId;
+    const def = WEAPONS[w];
+    const emitter = w === 'service_emitter';
+    const slug = ctx.slug;
+    const trace = ctx;
+    const baseShot = (def.procDamage ?? def.damage) * (1 + this.stats(w).damageBonus);
+    const ionBonus = paramsOf('ion_primer', 'ion_primer').ionizedBonus ?? 0.1;
     const origin: DamageOrigin = emitter ? 'emitter' : 'direct';
-    const targets = [...agg.values()].sort((a, b) => a.dist - b.dist || a.id - b.id);
+    const targets = agg.sort((a, b) => a.dist - b.dist || a.id - b.id);
     const directs: Direct[] = [];
     for (const t of targets) {
       let amount = t.amount;
@@ -156,9 +247,7 @@ export class CardRuntime {
       if (e2.killed) outcome.kills++;
       directs.push({ ...t, ev: e2 });
     }
-    if (emitter || directs.length === 0) {
-      return outcome;
-    }
+    if (emitter || directs.length === 0) return;
 
     const main = w as MainWeaponId;
     const time = world.time;
@@ -265,8 +354,8 @@ export class CardRuntime {
       if (directs.length >= (p.minTargets ?? 3) && time - this.lastBackwash >= (p.cooldown ?? 1)) {
         this.lastBackwash = time;
         let sx = 0, sy = 0, sz = 0;
-        for (const pel of trace.pellets) {
-          sx += pel.dir.x; sy += pel.dir.y; sz += pel.dir.z;
+        for (const d of ctx.dirs) {
+          sx += d.x; sy += d.y; sz += d.z;
         }
         const sl = Math.hypot(sx, sy, sz) || 1;
         const dir = { x: sx / sl, y: sy / sl, z: sz / sl };
@@ -287,7 +376,5 @@ export class CardRuntime {
         for (const x of picks) world.staggerEnemy(x.e.id, p.stagger ?? 0.9);
       }
     }
-
-    return outcome;
   }
 }

@@ -1,4 +1,4 @@
-import { ENCOUNTERS, STRESS_MIX, type EncounterTemplate, type SpawnGroup, type WaveTemplate } from '../content/encounters';
+import { ENCOUNTERS, relayEncounter, STRESS_MIX, type EncounterTemplate, type RelayBoss, type SpawnGroup, type WaveTemplate } from '../content/encounters';
 import { CRAWLER, ENEMIES } from '../content/enemies';
 import type { ArenaDef, LaneDef, LevelDef } from '../content/levelTypes';
 import type { Rng } from '../core/rng';
@@ -64,8 +64,11 @@ export class Director {
   private time = 0;
   private stress = false;
   private player: Vec3 = { x: 0, y: 0, z: 0 };
+  /** Which boss holds the relay this run (chosen by the run from its own 'boss' RNG fork). */
+  readonly relayBoss: RelayBoss;
 
-  constructor(level: LevelDef, enemies: EnemyManager, rng: Rng, emit: (e: GameEvent) => void) {
+  constructor(level: LevelDef, enemies: EnemyManager, rng: Rng, emit: (e: GameEvent) => void, relayBoss: RelayBoss = 'loader') {
+    this.relayBoss = relayBoss;
     this.level = level;
     this.enemies = enemies;
     this.rng = rng;
@@ -107,7 +110,7 @@ export class Director {
   startArena(id: string): void {
     if (this.active || this.stress || this.isCleared(id)) return;
     const arena = this.arenaById.get(id);
-    const tpl = ENCOUNTERS[id];
+    const tpl = id === 'relay' ? relayEncounter(this.relayBoss) : ENCOUNTERS[id];
     if (!arena || !tpl) return;
     this.active = { arena, tpl };
     this.waveIdx = -1;
@@ -149,7 +152,7 @@ export class Director {
     if (!act) return;
     // Boss add requests.
     const calls = this.enemies.consumeCallRequests();
-    for (const c of calls) this.planCall(act, c.phase);
+    for (const c of calls) this.planCall(act, c.phase, c.lead);
     this.pumpBursts();
     const wave = act.tpl.waves[this.waveIdx]!;
     const live = this.enemies.liveCount();
@@ -224,13 +227,12 @@ export class Director {
     }
   }
 
-  private planCall(act: { arena: ArenaDef; tpl: EncounterTemplate }, phase: number): void {
+  private planCall(act: { arena: ArenaDef; tpl: EncounterTemplate }, phase: number, lead = ENEMIES.loader.call.windup + 0.3): void {
     const g = act.tpl.calls?.[Math.min(phase, (act.tpl.calls?.length ?? 1) - 1)];
     if (!g) return;
     const n = this.roll(g);
     let cycle = this.rng.int(0, g.lanes.length - 1);
     let left = n;
-    const lead = ENEMIES.loader.call.windup + 0.3;
     for (let i = 0; left > 0; i++) {
       const take = Math.min(g.burst, left);
       left -= take;

@@ -323,10 +323,139 @@ const RELAY: EncounterTemplate = {
   ],
 };
 
+export type RelayBoss = 'loader' | 'colossus';
+
+const RELAY_ADDS = ['relay_west', 'relay_east', 'relay_north'];
+
+const RELAY_COLOSSUS: EncounterTemplate = {
+  arena: 'relay',
+  salvage: 100,
+  waves: [
+    wave('PYRE COLOSSUS', [{ kind: 'colossus', count: 1, lanes: ['relay_loader'], burst: 1, gap: 1 }], {
+      liveCap: 20, budget: ENEMIES.colossus.cost, advanceAt: 0, cooldown: 0, warn: 3.5, maxTime: 9999,
+    }),
+  ],
+  calls: [
+    { kind: 'walker', count: ENEMIES.colossus.call.adds[0]!, lanes: RELAY_ADDS, burst: 3, gap: 1.6, pick: 'cycle', charge: 0.3 },
+    { kind: 'walker', count: ENEMIES.colossus.call.adds[1]!, lanes: RELAY_ADDS, burst: 4, gap: 1.6, pick: 'cycle', charge: 0.5 },
+  ],
+};
+
+/** The relay boss pool: the run picks one per seed. */
+export function relayEncounter(boss: RelayBoss): EncounterTemplate {
+  return boss === 'colossus' ? RELAY_COLOSSUS : RELAY;
+}
+
+/**
+ * The Vault Matriarch climax, ready to drop into the Vaults encounter: put `wave` last in `waves` and
+ * assign `calls` to the encounter's `calls`. `boss` is the lane (with a roomy spawn) she enters from,
+ * `adds` the ground lanes her reinforcements use.
+ */
+export function matriarchBlock(lanes: { boss: string; adds: string[] }): { wave: WaveTemplate; calls: SpawnGroup[] } {
+  const [first, second] = ENEMIES.matriarch.call.adds;
+  return {
+    wave: wave('VAULT MATRIARCH', [{ kind: 'matriarch', count: 1, lanes: [lanes.boss], burst: 1, gap: 1 }], {
+      liveCap: 16, budget: ENEMIES.matriarch.cost, advanceAt: 0, cooldown: 0, warn: 3.5, maxTime: 9999,
+    }),
+    calls: [
+      { kind: 'vine_stalker', count: first!, lanes: lanes.adds, burst: 2, gap: 2, pick: 'cycle' },
+      // Second call: carriers, to deny ground around the player.
+      { kind: 'spore_carrier', count: Math.max(2, second! - 2), lanes: lanes.adds, burst: 1, gap: 2.5, pick: 'cycle' },
+    ],
+  };
+}
+
+const VAULT_DOORS = ['vault_w1', 'vault_w2', 'vault_e1', 'vault_e2'];
+const VAULT_GROUND = [...VAULT_DOORS, 'vault_pumps', 'vault_nursery'];
+const VAULT_BOSS = matriarchBlock({ boss: 'vault_pumps', adds: VAULT_DOORS });
+
+/**
+ * Hydroponic Vaults: an interior fight in the Great Farm. Pressure comes through the seed-lock bay doors from
+ * several sides at once, Vine Stalkers ambush out of the overgrowth, Root Hounds pin the player in the rack
+ * aisles, Spore Carriers deny ground, drones shoot from the gallery height. Climax: a full-room push, then the
+ * Vault Matriarch. Peak live in autoplay: 43-56 (THE HARVEST).
+ */
+const VAULTS: EncounterTemplate = {
+  arena: 'vaults',
+  salvage: 70,
+  waves: [
+    wave(
+      'SPROUTING',
+      [
+        { kind: 'walker', count: [6, 7], lanes: ['vault_w1', 'vault_e1'], burst: 3, gap: 4.5, pick: 'cycle' },
+        { kind: 'vine_stalker', count: 3, lanes: ['vault_w2', 'vault_e2'], burst: 1, gap: 3, pick: 'cycle', delay: 6 },
+      ],
+      { liveCap: 12, budget: 13, advanceAt: 2, cooldown: 5, warn: 3 },
+    ),
+    wave(
+      'ROOT RUNNERS',
+      [
+        { kind: 'root_hound', count: [5, 6], lanes: ['vault_e1', 'vault_e2'], burst: 2, gap: 4, pick: 'cycle' },
+        { kind: 'walker', count: [8, 9], lanes: ['vault_w1', 'vault_w2', 'vault_pumps'], burst: 4, gap: 4, pick: 'cycle', delay: 2, charge: 0.3 },
+      ],
+      { liveCap: 18, budget: 22, advanceAt: 3, cooldown: 4, maxTime: 55 },
+    ),
+    wave(
+      'GALLERY FIRE',
+      [
+        { kind: 'drone', count: 4, lanes: ['vault_air'], burst: 2, gap: 7 },
+        { kind: 'walker', count: [10, 12], lanes: ['vault_pumps', 'vault_nursery'], burst: 5, gap: 5, pick: 'cycle', charge: 0.4, delay: 1 },
+        { kind: 'spore_carrier', count: 2, lanes: ['vault_w1', 'vault_e1'], burst: 1, gap: 8, delay: 5, pick: 'cycle' },
+      ],
+      { liveCap: 22, budget: 34, advanceAt: 4, cooldown: 3 },
+    ),
+    wave(
+      'EVERY DOOR',
+      [
+        { kind: 'walker', count: [20, 22], lanes: VAULT_GROUND, burst: 5, gap: 2.6, pick: 'cycle', charge: 0.5 },
+        { kind: 'vine_stalker', count: 6, lanes: VAULT_DOORS, burst: 2, gap: 5, pick: 'cycle', delay: 4 },
+        { kind: 'bloater', count: 2, lanes: ['vault_pumps', 'vault_nursery'], burst: 1, gap: 9, delay: 6, pick: 'cycle' },
+      ],
+      { liveCap: 30, budget: 44, advanceAt: 5, cooldown: 3 },
+    ),
+    wave(
+      'THE HARVEST',
+      [
+        { kind: 'walker', count: [44, 46], lanes: VAULT_GROUND, burst: 12, gap: 2.8, pick: 'cycle', charge: 0.35, hpMul: 0.65 },
+        { kind: 'root_hound', count: 8, lanes: VAULT_DOORS, burst: 2, gap: 6, pick: 'cycle', delay: 3 },
+        { kind: 'vine_stalker', count: 6, lanes: VAULT_DOORS, burst: 2, gap: 7, pick: 'cycle', delay: 8 },
+        { kind: 'spore_carrier', count: 2, lanes: ['vault_pumps'], burst: 1, gap: 10, delay: 6 },
+        { kind: 'drone', count: 3, lanes: ['vault_air'], burst: 1, gap: 8, delay: 7 },
+        { kind: 'slagborn', count: 1, lanes: ['vault_pumps'], burst: 1, gap: 1, delay: 12 },
+      ],
+      {
+        liveCap: 56, budget: 110, advanceAt: 6, cooldown: 4, maxTime: 90,
+        resupply: [
+          { kind: 'ammo_coil', pos: { x: 120, y: 0, z: -14 }, amount: 90 },
+          { kind: 'ammo_coil', pos: { x: 132, y: 0, z: -14 }, amount: 90 },
+          { kind: 'ammo_coil', pos: { x: 126, y: 0, z: 2 }, amount: 90 },
+          { kind: 'ammo_arc', pos: { x: 122, y: 0, z: -4 }, amount: 12 },
+          { kind: 'ammo_arc', pos: { x: 130, y: 0, z: -4 }, amount: 12 },
+          { kind: 'health', pos: { x: 126, y: 0, z: -18 }, amount: 50 },
+          { kind: 'health', pos: { x: 110, y: 0, z: 26 }, amount: 50 },
+          { kind: 'health', pos: { x: 142, y: 0, z: 26 }, amount: 50 },
+        ],
+      },
+    ),
+    {
+      ...VAULT_BOSS.wave,
+      resupply: [
+        { kind: 'ammo_coil', pos: { x: 108, y: 0, z: -52 }, amount: 90 },
+        { kind: 'ammo_coil', pos: { x: 144, y: 0, z: -52 }, amount: 90 },
+        { kind: 'ammo_arc', pos: { x: 126, y: 0, z: -48 }, amount: 14 },
+        { kind: 'health', pos: { x: 110, y: 0, z: 0 }, amount: 50 },
+        { kind: 'health', pos: { x: 142, y: 0, z: 0 }, amount: 50 },
+      ],
+    },
+  ],
+  calls: VAULT_BOSS.calls,
+};
+
 export const ENCOUNTERS: Record<string, EncounterTemplate> = {
   yard: YARD,
   slag: SLAG,
   cinder: CINDER,
+  vaults: VAULTS,
   approach: APPROACH,
   relay: RELAY,
 };

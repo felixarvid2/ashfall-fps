@@ -10,6 +10,10 @@ export const MUZZLE_OFFSET: Record<WeaponId, Vec3> = {
   coil_carbine: { x: 0.2, y: -0.16, z: -0.78 },
   arc_scattergun: { x: 0.22, y: -0.19, z: -0.72 },
   service_emitter: { x: 0.19, y: -0.14, z: -0.76 },
+  rivet_lance: { x: 0.21, y: -0.17, z: -0.92 },
+  induction_array: { x: 0.22, y: -0.18, z: -0.78 },
+  furnace_lobber: { x: 0.22, y: -0.17, z: -0.76 },
+  lumen_splicer: { x: 0.21, y: -0.17, z: -0.76 },
 };
 
 export interface ViewmodelState {
@@ -33,6 +37,14 @@ export interface ViewmodelState {
   /** Service emitter charge 0..1 (wrist glow). */
   charge: number;
   dashing: boolean;
+  /** Rivet Lance charge 0..1. */
+  charge01?: number;
+  /** Induction Array heat 0..1. */
+  heat?: number;
+  /** Vent animation progress 0..1, or null. */
+  vent?: number | null;
+  /** Lumen Splicer currently linked. */
+  tethering?: boolean;
 }
 
 export interface EnemyRenderState {
@@ -53,6 +65,8 @@ export interface EnemyRenderState {
   fade: number;
   /** Cargo Loader extras. */
   loader?: { attack: 'sweep' | 'slam' | 'call' | null; jointExposed: boolean; clawYaw: number };
+  /** Vault Matriarch / Pyre Colossus extras. */
+  boss?: { attack: string | null; coreExposed: boolean };
 }
 
 export interface PickupRenderState {
@@ -78,8 +92,22 @@ export interface RenderFrame {
   /** Optional ash-storm gust intensity 0..1 (thickens fog, drives horizontal ash). Absent = 0. */
   storm?: number;
   projectiles: ProjectileRenderState[];
+  /** Player heat canisters in the air or waiting on their fuse. */
+  canisters?: CanisterRenderState[];
+  /** Lumen Splicer chain: the centres of the linked enemies, in link order (drawn from the muzzle). */
+  tethers?: Vec3[];
+  /** Burning pools left by canisters (Afterburn). */
+  pools?: { id: number; pos: Vec3; radius: number }[];
   /** Screen flash 0..1 (damage) and color. */
   flash: { amount: number; color: number };
+}
+
+export interface CanisterRenderState {
+  id: number;
+  pos: Vec3;
+  /** 0..1 toward detonation once the fuse is lit, else null. */
+  fuse: number | null;
+  radius: number;
 }
 
 export interface ProjectileRenderState {

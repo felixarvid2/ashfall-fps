@@ -25,26 +25,28 @@ const stand = (run: Run, x: number, z: number): void => {
 };
 const gate = (run: Run, id: string) => ({ open: run.phys.isGateOpen(id), locked: run.phys.isGateLocked(id) });
 
-describe('branch fork: Slag Fields or Cinder Flats', () => {
-  it('has four encounters and rewards 2/3 on either branch', async () => {
+describe('branch fork: Slag Fields, Cinder Flats or Hydroponic Vaults', () => {
+  it('has four encounters and rewards 2/3 on every branch', async () => {
     const run = await make();
     expect(run.encountersTotal).toBe(4);
     expect(ARENA_REWARD.cinder).toBe(ARENA_REWARD.slag);
     expect(ARENA_REWARD.cinder).toBe(2);
+    expect(ARENA_REWARD.vaults).toBe(2);
   });
 
-  it('clearing the yard opens both exits and announces the fork', async () => {
+  it('clearing the yard opens all three exits and announces the fork', async () => {
     const run = await make();
     expect(gate(run, 'gate_yard').open).toBe(false);
     expect(gate(run, 'gate_yard_w').open).toBe(false);
     run.emit({ type: 'encounter_clear', encounter: 'yard', salvage: 0 });
     expect(gate(run, 'gate_yard')).toEqual({ open: true, locked: false });
     expect(gate(run, 'gate_yard_w')).toEqual({ open: true, locked: false });
+    expect(gate(run, 'gate_yard_e')).toEqual({ open: true, locked: false });
     const evs = run.drainEvents();
     const line = evs.find((e) => e.type === 'subtitle');
-    expect(line && line.type === 'subtitle' && /north gate.*west gate/i.test(line.text)).toBe(true);
+    expect(line && line.type === 'subtitle' && /north gate.*west gate.*east stair/i.test(line.text)).toBe(true);
     const obj = evs.filter((e) => e.type === 'objective').map((e) => (e.type === 'objective' ? e.text : ''));
-    expect(obj.some((t) => /Slag Fields/.test(t) && /Cinder Flats/.test(t))).toBe(true);
+    expect(obj.some((t) => /Slag Fields/.test(t) && /Cinder Flats/.test(t) && /Hydroponic Vaults/.test(t))).toBe(true);
   });
 
   it('entering the Cinder trigger locks the Slag exits for good', async () => {
@@ -78,6 +80,30 @@ describe('branch fork: Slag Fields or Cinder Flats', () => {
     run.emit({ type: 'encounter_clear', encounter: 'slag', salvage: 70 });
     expect(gate(run, 'gate_slag').open).toBe(true);
     expect(gate(run, 'gate_cinder_x').open).toBe(false);
+  });
+
+  it('entering the Vaults trigger locks both other branches', async () => {
+    const run = await make();
+    run.emit({ type: 'encounter_clear', encounter: 'yard', salvage: 0 });
+    stand(run, 110, 43); // vaults trigger
+    expect(run.director.status.arena).toBe('vaults');
+    for (const id of ['gate_yard', 'gate_yard_w', 'gate_slag', 'gate_cinder_x']) expect(gate(run, id), id).toEqual({ open: false, locked: true });
+    expect(gate(run, 'gate_yard_e')).toEqual({ open: true, locked: false });
+    run.emit({ type: 'encounter_clear', encounter: 'vaults', salvage: 70 });
+    expect(gate(run, 'gate_vault_x').open).toBe(true);
+    expect(run.caches.find((c) => c.arena.id === 'vaults')!.available).toBe(true);
+    expect(run.encountersTotal).toBe(4);
+  });
+
+  it('dev skipTo honours the Vaults', async () => {
+    const run = await make({ skipTo: 'vaults' });
+    expect(run.player.pos.x).toBeGreaterThan(90);
+    expect(run.player.pos.y).toBeCloseTo(0, 1);
+    expect(gate(run, 'gate_yard_e').open).toBe(true);
+    expect(gate(run, 'gate_yard').locked).toBe(true);
+    const late = await make({ skipTo: 'approach', branch: 'vaults' });
+    expect(gate(late, 'gate_vault_x').open).toBe(true);
+    expect(gate(late, 'gate_cinder_x').locked).toBe(true);
   });
 
   it('dev skipTo honours the branch', async () => {

@@ -56,6 +56,14 @@ export function computeWeaponStats(def: WeaponDef, state: CardState): WeaponStat
   base.capacity = Math.ceil(def.capacity * Math.min(L.maxCapacityMul, 1 + s.capacityBonus) - 1e-9);
   base.pierce = Math.max(0, s.pierce);
   base.pierceDamageMul = base.pierce > 0 ? pierceMul : 1;
+  const faster = Math.max(0.05, 1 + s.fireRate);
+  const handling = Math.max(0.05, 1 + s.reloadSpeed);
+  if (def.charge) base.chargeTime = Math.max(0.2, def.charge.time / faster);
+  if (def.heat) base.ventTime = Math.max(0.3, def.heat.ventTime / handling);
+  if (def.tether) {
+    base.regenPerSec = def.tether.regenPerSec * handling;
+    base.reloadTime = 0; // the splicer recharges; it never reloads
+  }
   return base;
 }
 

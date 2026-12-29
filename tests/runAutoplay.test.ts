@@ -85,8 +85,8 @@ afterEach(() => {
 const summary = (label: string, r: Result) =>
   `${label}: outcome=${r.outcome} time=${(r.time / 60).toFixed(1)}min cleared=${r.cleared.join(',')} kills=${r.kills} pact=${r.pact} picks=${r.picks.join('|')}`;
 
-const BRANCHES: Branch[] = ['slag', 'cinder'];
-const BRANCH_ARENA: Record<Branch, string[]> = { slag: ['approach', 'relay', 'slag', 'yard'], cinder: ['approach', 'cinder', 'relay', 'yard'] };
+const BRANCHES: Branch[] = ['slag', 'cinder', 'vaults'];
+const BRANCH_ARENA: Record<Branch, string[]> = { slag: ['approach', 'relay', 'slag', 'yard'], cinder: ['approach', 'cinder', 'relay', 'yard'], vaults: ['approach', 'relay', 'vaults', 'yard'] };
 const resources = (r: Result) =>
   r.atReward2 ? `t=${(r.atReward2.time / 60).toFixed(1)}min hp=${r.atReward2.health.toFixed(0)} coil=${r.atReward2.coil} arc=${r.atReward2.arc}` : 'none';
 
@@ -124,9 +124,9 @@ describe('autoplayer full runs on the real level', () => {
         expect(r.time).toBeGreaterThan(30);
       }
     }
-  }, 480_000);
+  }, 720_000);
 
-  it('rewards 2 and 3 offer the same cards on both branches for the same seed and picks', async () => {
+  it('rewards 2 and 3 offer the same cards on all three branches for the same seed and picks', async () => {
     for (const policy of ['none', 'coil'] as PactPolicy[]) {
       const a = await playRun('AUTOPLAY-1', policy, true, 25 * 60, 'slag');
       const b = await playRun('AUTOPLAY-1', policy, true, 25 * 60, 'cinder');
@@ -134,8 +134,11 @@ describe('autoplayer full runs on the real level', () => {
       expect(b.offers.length).toBe(4);
       expect(b.offers).toEqual(a.offers); // draft RNG and pick sequence do not depend on the branch
       expect(b.picks).toEqual(a.picks);
+      const c = await playRun('AUTOPLAY-1', policy, true, 25 * 60, 'vaults');
+      expect(c.offers).toEqual(a.offers);
+      expect(c.picks).toEqual(a.picks);
     }
-  }, 240_000);
+  }, 360_000);
 
   it('same seed + same picks gives identical offers; different seed differs', async () => {
     const a = await playRun('AUTOPLAY-2', 'coil');

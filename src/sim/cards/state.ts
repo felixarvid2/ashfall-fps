@@ -22,6 +22,11 @@ export class CardState {
     if (this.pact === null && !this.equipped.includes(w)) this.equipped.push(w);
   }
 
+  /** A main weapon left behind on a rack: its covenant stops being offered. Ignored under a pact. */
+  unequip(w: MainWeaponId): void {
+    if (this.pact === null) this.equipped = this.equipped.filter((x) => x !== w);
+  }
+
   /** Adds one rank; returns the new rank (unchanged when capped or a second pact). */
   add(id: string): number {
     const card = getCard(id);

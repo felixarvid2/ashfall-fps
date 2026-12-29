@@ -220,6 +220,110 @@ export const SFX: Record<SfxId, SfxDef> = {
     s.tone('sine', 500, 1200, 0, 0.15, { attack: 0.02, release: 0.25 });
   }),
 
+  // Rivet Lance: rising capacitor whine, then a hard rail crack with a metal ring.
+  lance_charge: d(0.75, 1, 1, (s) => {
+    s.tone('sawtooth', 160, 1300, 0, 0.1, { attack: 0.55, release: 0.12, filter: { type: 'lowpass', f0: 900, f1: 3200, q: 4 } });
+    s.tone('sine', 320, 2600, 0, 0.07, { attack: 0.55, release: 0.1 });
+  }),
+  lance_fire: d(0.7, 1, 3, (s) => {
+    s.tone('sine', 150, 34, 0, 0.65, { release: 0.35 });
+    s.noise(0, 0.55, { release: 0.05, filter: { type: 'highpass', f0: 2200 } });
+    s.tone('square', 2100, 260, 0, 0.22, { release: 0.12 });
+    s.tone('sine', 1870, 1840, 0.02, 0.14, { release: 0.55 });
+    s.tone('sine', 2790, 2760, 0.02, 0.06, { release: 0.4 });
+  }, 2, 0.03),
+  lance_reload: d(1.2, 1, 2, (s) => {
+    for (const t of [0.05, 0.38, 0.71]) {
+      s.noise(t, 0.5, { release: 0.025, filter: { type: 'bandpass', f0: 3200, q: 5 } });
+      s.tone('square', 340, 220, t, 0.14, { release: 0.06 });
+    }
+    s.noise(1.0, 0.55, { release: 0.08, filter: { type: 'bandpass', f0: 1100, q: 2 } });
+  }),
+  lance_empty: d(0.2, 1, 3, (s) => {
+    s.tone('sine', 900, 880, 0, 0.14, { release: 0.15 });
+    s.noise(0, 0.45, { release: 0.015, filter: { type: 'highpass', f0: 3500 } });
+  }),
+  lance_equip: d(0.55, 1, 2, (s) => {
+    s.noise(0, 0.35, { attack: 0.08, release: 0.18, filter: { type: 'bandpass', f0: 900, f1: 3000, q: 3 } });
+    s.noise(0.3, 0.55, { release: 0.04, filter: { type: 'bandpass', f0: 2200, q: 3 } });
+  }),
+  rivet_impact: d(0.45, 0, 4, (s) => {
+    s.tone('sine', 1240, 1190, 0, 0.3, { release: 0.4 });
+    s.tone('sine', 2630, 2600, 0, 0.14, { release: 0.25 });
+    s.noise(0, 0.6, { release: 0.04, filter: { type: 'bandpass', f0: 1800, q: 1 } });
+  }, 3, 0.06),
+  // Induction Array: a tight electric throb per pulse.
+  array_fire: d(0.11, 1, 5, (s) => {
+    s.tone('square', 190, 150, 0, 0.16, { release: 0.07, filter: { type: 'lowpass', f0: 1400, q: 6 } });
+    s.tone('sine', 920, 640, 0, 0.14, { release: 0.05 });
+    s.noise(0, 0.14, { release: 0.02, filter: { type: 'highpass', f0: 5000 } });
+  }, 3, 0.04),
+  array_reload: d(1.0, 1, 2, (s) => {
+    s.noise(0.02, 0.45, { release: 0.04, filter: { type: 'bandpass', f0: 1600, q: 3 } });
+    s.tone('sine', 220, 660, 0.35, 0.14, { attack: 0.3, release: 0.2 });
+    s.noise(0.82, 0.45, { release: 0.04, filter: { type: 'bandpass', f0: 2400, q: 3 } });
+  }),
+  array_empty: d(0.18, 1, 3, (s) => {
+    s.tone('square', 130, 90, 0, 0.14, { release: 0.1 });
+    s.noise(0, 0.35, { release: 0.02, filter: { type: 'bandpass', f0: 2600, q: 3 } });
+  }),
+  array_equip: d(0.45, 1, 2, (s) => {
+    s.tone('sine', 180, 720, 0, 0.14, { attack: 0.15, release: 0.2 });
+    s.noise(0.25, 0.4, { release: 0.03, filter: { type: 'bandpass', f0: 1800, q: 2 } });
+  }),
+  array_vent: d(0.95, 1, 2, (s) => {
+    s.noise(0, 0.55, { attack: 0.04, hold: 0.45, release: 0.35, filter: { type: 'highpass', f0: 3500, f1: 1500 } });
+    s.noise(0, 0.3, { attack: 0.04, hold: 0.4, release: 0.4, filter: { type: 'bandpass', f0: 700, f1: 300, q: 1 } });
+    s.noise(0, 0.6, { release: 0.03, filter: { type: 'bandpass', f0: 1300, q: 4 } });
+    s.noise(0.82, 0.55, { release: 0.04, filter: { type: 'bandpass', f0: 1900, q: 4 } });
+  }),
+  array_overheat: d(0.8, 2, 2, (s) => {
+    for (const t of [0, 0.18, 0.36]) s.tone('square', 660, 620, t, 0.16, { release: 0.1, filter: { type: 'lowpass', f0: 2000, q: 1 } });
+    s.noise(0.05, 0.35, { attack: 0.1, release: 0.55, filter: { type: 'highpass', f0: 4000 } });
+  }),
+  // Furnace Lobber: hollow pneumatic thump; the blast is low and long.
+  lobber_fire: d(0.35, 1, 3, (s) => {
+    s.tone('sine', 210, 70, 0, 0.8, { release: 0.2 });
+    s.noise(0, 0.55, { release: 0.1, filter: { type: 'lowpass', f0: 1100, f1: 300 } });
+    s.noise(0, 0.25, { release: 0.02, filter: { type: 'highpass', f0: 3000 } });
+  }, 2, 0.04),
+  lobber_reload: d(1.35, 1, 2, (s) => {
+    s.noise(0.05, 0.5, { release: 0.05, filter: { type: 'bandpass', f0: 700, q: 3 } });
+    for (const t of [0.4, 0.66, 0.92]) s.tone('sine', 310, 190, t, 0.3, { release: 0.09 });
+    s.noise(1.18, 0.6, { release: 0.06, filter: { type: 'bandpass', f0: 1500, q: 2 } });
+  }),
+  lobber_empty: d(0.2, 1, 3, (s) => {
+    s.tone('sine', 260, 130, 0, 0.3, { release: 0.12 });
+    s.noise(0, 0.3, { release: 0.02, filter: { type: 'bandpass', f0: 2000, q: 2 } });
+  }),
+  lobber_equip: d(0.5, 1, 2, (s) => {
+    s.tone('sine', 120, 200, 0, 0.3, { attack: 0.05, release: 0.2 });
+    s.noise(0.24, 0.55, { release: 0.05, filter: { type: 'bandpass', f0: 1000, q: 2 } });
+  }),
+  lobber_blast: d(1.3, 2, 3, (s) => {
+    s.tone('sine', 95, 28, 0, 1.0, { release: 0.8 });
+    s.noise(0, 0.9, { release: 0.12, filter: { type: 'lowpass', f0: 4200, f1: 900 } });
+    s.noise(0.03, 0.55, { attack: 0.02, release: 1.0, filter: { type: 'lowpass', f0: 700, f1: 140 } });
+    for (let i = 0; i < 6; i++) s.noise(0.1 + s.rnd() * 0.5, 0.12, { release: 0.02, filter: { type: 'highpass', f0: 3000 } });
+  }, 2, 0.05),
+  canister_clunk: d(0.2, 1, 4, (s) => {
+    s.tone('triangle', 420, 260, 0, 0.3, { release: 0.1 });
+    s.noise(0, 0.35, { release: 0.03, filter: { type: 'bandpass', f0: 1600, q: 3 } });
+  }, 2, 0.08),
+  // Lumen Splicer: soft organic hum, one short slice per tick.
+  splicer_fire: d(0.16, 0, 3, (s) => {
+    s.tone('sine', 330, 350, 0, 0.12, { attack: 0.02, release: 0.11 });
+    s.tone('sine', 497, 520, 0, 0.07, { attack: 0.02, release: 0.11, detune: 11 });
+    s.noise(0, 0.08, { attack: 0.01, release: 0.08, filter: { type: 'bandpass', f0: 2600, q: 7 } });
+  }, 3, 0.06),
+  splicer_empty: d(0.3, 1, 2, (s) => {
+    s.tone('sine', 420, 160, 0, 0.22, { release: 0.25 });
+  }),
+  splicer_equip: d(0.6, 1, 2, (s) => {
+    s.tone('sine', 220, 440, 0, 0.14, { attack: 0.2, release: 0.3 });
+    s.tone('sine', 330, 660, 0.1, 0.09, { attack: 0.2, release: 0.25 });
+  }),
+
   // --- Impacts ------------------------------------------------------------
   impact_world: d(0.1, 0, 6, (s) => {
     s.noise(0, 0.6, { release: 0.06, filter: { type: 'bandpass', f0: 1400, q: 2 } });
@@ -338,6 +442,61 @@ export const SFX: Record<SfxId, SfxDef> = {
     s.tone('sine', 120, 40, 0, 0.6, { release: 0.4 });
     s.noise(0, 0.6, { release: 0.8, filter: { type: 'lowpass', f0: 400 } });
     s.noise(0.05, 0.3, { release: 0.5, filter: { type: 'bandpass', f0: 1000, q: 1 } });
+  }),
+  // Vaults natives and the new bosses.
+  stalker_tell: d(0.7, 2, 4, (s) => {
+    // Dry leaf rattle rising into a hiss.
+    for (let i = 0; i < 8; i++) s.noise(i * 0.06, 0.12 + i * 0.02, { attack: 0.005, release: 0.04, filter: { type: 'bandpass', f0: 2200 + i * 300, q: 5 } });
+    s.noise(0.2, 0.2, { attack: 0.3, release: 0.15, filter: { type: 'highpass', f0: 3000, f1: 6000 } });
+  }, 2, 0.05),
+  stalker_lunge: d(0.4, 1, 3, (s) => {
+    s.noise(0, 0.45, { attack: 0.01, hold: 0.08, release: 0.25, filter: { type: 'bandpass', f0: 3200, f1: 700, q: 1.5 } });
+    s.tone('triangle', 520, 180, 0, 0.18, { release: 0.25 });
+  }, 2, 0.05),
+  spore_tell: d(1.0, 2, 3, (s) => {
+    s.tone('sine', 70, 170, 0, 0.35, { attack: 0.5, hold: 0.2, release: 0.2 });
+    s.noise(0.1, 0.15, { attack: 0.5, hold: 0.1, release: 0.2, filter: { type: 'bandpass', f0: 250, f1: 700, q: 4 } });
+  }),
+  spore_vent: d(1.4, 1, 3, (s) => {
+    s.tone('sine', 140, 50, 0, 0.3, { release: 0.3 });
+    s.noise(0, 0.45, { attack: 0.02, hold: 0.2, release: 1.1, filter: { type: 'lowpass', f0: 2600, f1: 500, q: 0.7 } });
+  }, 2, 0.05),
+  root_tell: d(0.6, 2, 4, (s) => {
+    // Creaking wood and a low growl.
+    s.tone('sawtooth', 95, 150, 0, 0.22, { attack: 0.05, hold: 0.3, release: 0.15, filter: { type: 'bandpass', f0: 500, f1: 900, q: 6 } });
+    s.tone('square', 46, 52, 0, 0.14, { attack: 0.05, hold: 0.35, release: 0.15 });
+  }, 2, 0.06),
+  root_snare: d(0.7, 2, 2, (s) => {
+    for (let i = 0; i < 5; i++) s.noise(i * 0.05, 0.4 - i * 0.05, { attack: 0.002, release: 0.05, filter: { type: 'bandpass', f0: 900 - i * 110, q: 3 } });
+    s.tone('sine', 180, 55, 0, 0.4, { release: 0.45 });
+  }),
+  matriarch_tell: d(1.6, 2, 3, (s) => {
+    s.tone('sawtooth', 65, 98, 0, 0.3, { attack: 0.3, hold: 0.9, release: 0.3, filter: { type: 'lowpass', f0: 500, f1: 1100, q: 3 } });
+    s.tone('sawtooth', 68, 104, 0, 0.2, { attack: 0.3, hold: 0.9, release: 0.3, filter: { type: 'lowpass', f0: 700, q: 2 } });
+    s.noise(0.3, 0.12, { attack: 0.5, hold: 0.4, release: 0.3, filter: { type: 'bandpass', f0: 1400, f1: 2400, q: 5 } });
+  }),
+  matriarch_strike: d(1.2, 2, 3, (s) => {
+    s.tone('sine', 75, 30, 0, 0.9, { release: 0.8 });
+    s.noise(0, 0.6, { release: 0.5, filter: { type: 'lowpass', f0: 800, f1: 200 } });
+    for (let i = 0; i < 4; i++) s.noise(0.04 + i * 0.07, 0.2, { release: 0.07, filter: { type: 'bandpass', f0: 1100 + i * 200, q: 3 } });
+  }, 2, 0.04),
+  colossus_tell: d(1.4, 2, 3, (s) => {
+    // Furnace roar drawing breath.
+    s.noise(0, 0.4, { attack: 0.9, hold: 0.2, release: 0.3, filter: { type: 'bandpass', f0: 180, f1: 900, q: 1.5 } });
+    s.tone('sawtooth', 52, 78, 0, 0.3, { attack: 0.4, hold: 0.7, release: 0.3, filter: { type: 'lowpass', f0: 420, q: 2 } });
+  }),
+  colossus_wave: d(1.3, 2, 2, (s) => {
+    s.noise(0, 0.8, { attack: 0.03, hold: 0.4, release: 0.8, filter: { type: 'bandpass', f0: 1100, f1: 350, q: 0.7 } });
+    s.noise(0, 0.5, { attack: 0.03, hold: 0.5, release: 0.6, filter: { type: 'lowpass', f0: 280 } });
+  }),
+  colossus_shock: d(1.8, 2, 2, (s) => {
+    s.tone('sine', 55, 22, 0, 1.0, { release: 1.5 });
+    s.noise(0, 0.6, { release: 1.2, filter: { type: 'lowpass', f0: 600, f1: 120 } });
+    s.tone('square', 440, 110, 0, 0.1, { release: 0.35, filter: { type: 'lowpass', f0: 1500 } });
+  }),
+  boss_call: d(1.3, 2, 2, (s) => {
+    s.tone('sawtooth', 110, 165, 0, 0.22, { attack: 0.2, hold: 0.7, release: 0.35, filter: { type: 'bandpass', f0: 600, q: 2 } });
+    s.tone('sawtooth', 164, 247, 0, 0.14, { attack: 0.3, hold: 0.6, release: 0.35, filter: { type: 'bandpass', f0: 900, q: 2 } });
   }),
   loader_call: d(1.0, 1, 2, (s) => {
     s.tone('sawtooth', 147, 165, 0, 0.2, {

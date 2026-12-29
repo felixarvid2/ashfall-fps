@@ -1,7 +1,9 @@
 import type { InputSample } from '../input/input';
 import type { DraftOffer, Vec3 } from '../sim/types';
 import { getCard } from '../content/cards';
-import { WEAPONS } from '../content/weapons';
+import { AMMO_OF, AMMO_OF_PICKUP, AMMO_PICKUP, WEAPONS } from '../content/weapons';
+import { hashString } from '../core/rng';
+import type { MainWeaponId, WeaponId } from '../sim/types';
 import { forwardOf } from './math';
 import type { Run } from './run';
 
@@ -23,7 +25,7 @@ interface Waypoint {
   roam?: boolean;
 }
 
-export type Branch = 'slag' | 'cinder';
+export type Branch = 'slag' | 'cinder' | 'vaults';
 
 /** Deployment pad and yard, up to the yard supply cache. */
 const ROUTE_YARD: Waypoint[] = [
@@ -74,7 +76,36 @@ const ROUTE_CINDER: Waypoint[] = [
   { x: -24, z: -145 },
 ];
 
-/** Relay approach, relay platform, extraction (shared by both branches). */
+/** Branch C: yard east stair, the Hydroponic Vaults (nursery, Great Farm centre aisle, Pump Hall), exit tunnel. */
+const ROUTE_VAULTS: Waypoint[] = [
+  { x: 12.5, z: 46 },
+  { x: 13, z: 60 },
+  { x: 18, z: 76 },
+  { x: 30, z: 79 },
+  { x: 40, z: 79 }, // east stair
+  { x: 46, z: 82.2 }, // round the two baffles
+  { x: 55, z: 82.2 },
+  { x: 60, z: 75.6 },
+  { x: 68, z: 75.6 },
+  { x: 82, z: 79 },
+  { x: 100, z: 72 },
+  { x: 110, z: 56 },
+  { x: 110, z: 43, roam: true }, // vaults trigger
+  { x: 111, z: 28, roam: true },
+  { x: 126, z: 20, roam: true },
+  { x: 126, z: -14, after: 'vaults' },
+  { x: 123, z: -50 },
+  { x: 114, z: -66 },
+  { x: 114, z: -86 },
+  { x: 108, z: -130 },
+  { x: 96, z: -145, act: 'cache' },
+  { x: 82, z: -145 },
+  { x: 60, z: -145 },
+  { x: 36, z: -145 },
+  { x: 24, z: -145 },
+];
+
+/** Relay approach, relay platform, extraction (shared by all branches). */
 const ROUTE_TAIL: Waypoint[] = [
   { x: -8, z: -130 }, // approach trigger
   { x: -8, z: -150, after: 'approach' },
@@ -90,7 +121,8 @@ const ROUTE_TAIL: Waypoint[] = [
 ];
 
 export function routeFor(branch: Branch): Waypoint[] {
-  return [...ROUTE_YARD, ...(branch === 'cinder' ? ROUTE_CINDER : ROUTE_SLAG), ...ROUTE_TAIL];
+  const mid = branch === 'cinder' ? ROUTE_CINDER : branch === 'vaults' ? ROUTE_VAULTS : ROUTE_SLAG;
+  return [...ROUTE_YARD, ...mid, ...ROUTE_TAIL];
 }
 
 const dist2 = (ax: number, az: number, bx: number, bz: number): number => Math.hypot(ax - bx, az - bz);
@@ -110,6 +142,10 @@ export class Bot {
   private noLos = 0;
   private chase = { key: '', t: 0 };
   private ignored = new Set<string>();
+  private rackChase = { i: -1, t: 0 };
+  private racksDone = new Set<number>();
+  /** Swap in the mid-run rack weapons: null = decided by the run seed (the same seed always does the same). */
+  takeRacks: boolean | null = null;
   /** Free medkits / ammo crates standing in for a human's better play (dev + autoplay tests). */
   assistOn = false;
   private medkits = 12;
@@ -162,10 +198,12 @@ export class Bot {
       this.medkits--;
       run.player.heal(70);
     }
-    for (const id of ['coil_carbine', 'arc_scattergun'] as const) {
-      if (w.owns(id) && !w.isLocked(id) && w.reserve(id) + w.magazine(id) < 12 && this.crates > 0) {
+    for (const id of w.mains) {
+      const low = id === 'coil_carbine' || id === 'arc_scattergun' ? 12 : Math.ceil(AMMO_PICKUP[AMMO_OF[id]] / 2);
+      const crate = id === 'coil_carbine' ? 90 : id === 'arc_scattergun' ? 16 : Math.ceil(AMMO_PICKUP[AMMO_OF[id]] * 1.5);
+      if (w.owns(id) && !w.isLocked(id) && w.reserve(id) + w.magazine(id) < low && this.crates > 0) {
         this.crates--;
-        w.refundReserve(id, id === 'coil_carbine' ? 90 : 16);
+        w.refundReserve(id, crate);
       }
     }
   }
@@ -202,13 +240,8 @@ export class Bot {
 
     // Weapon selection with hysteresis (no swap flapping).
     const w = run.weapons;
-    const has = (id: 'coil_carbine' | 'arc_scattergun') => w.owns(id) && !w.isLocked(id) && w.magazine(id) + w.reserve(id) > 0;
-    const coil = has('coil_carbine');
-    const arc = has('arc_scattergun');
-    let desired: 'coil_carbine' | 'arc_scattergun' | 'service_emitter';
-    if (arc && (!coil || (target !== null && target.d < (w.current === 'arc_scattergun' ? 10 : 7)))) desired = 'arc_scattergun';
-    else if (coil) desired = 'coil_carbine';
-    else desired = 'service_emitter';
+    const pack = target ? states.filter((o) => o.state !== 'dead' && Math.hypot(o.pos.x - target!.x, o.pos.z - target!.z) < 4).length : 0;
+    const desired = this.chooseWeapon(run, target ? target.d : null, pack);
     this.swapCd = Math.max(0, this.swapCd - 1 / 60);
     if (desired !== w.current && this.swapCd <= 0 && (target !== null || w.current === 'service_emitter')) {
       this.swapCd = 1.2;
@@ -237,18 +270,22 @@ export class Bot {
       const dz = target.z - eye.z;
       const dy = target.y - eye.y;
       const wantYaw = Math.atan2(-dx, -dz);
-      const wantPitch = Math.atan2(dy, Math.hypot(dx, dz));
+      const wantPitch = w.current === 'furnace_lobber' ? lobPitch(Math.hypot(dx, dz), dy - 0.6) : Math.atan2(dy, Math.hypot(dx, dz));
       this.yaw += clampAbs(wrap(wantYaw - this.yaw), 0.4);
       this.pitch += clampAbs(wantPitch - this.pitch, 0.3);
       out.yaw = this.yaw;
       out.pitch = this.pitch;
       const aimed = Math.abs(wrap(wantYaw - this.yaw)) < 0.04 && Math.abs(wantPitch - this.pitch) < 0.04;
-      const range = w.current === 'arc_scattergun' ? 15 : w.current === 'service_emitter' ? 25 : 55;
+      const range = RANGE[w.current];
       const shooting = target.los && aimed && target.d < range;
       // Pulse the trigger so semi-auto weapons see fresh presses.
       this.fireToggle++;
       out.fireHeld = shooting;
       out.firePressed = shooting && this.fireToggle % 6 === 0;
+      // The lance is held to full charge and let go on target.
+      if (w.current === 'rivet_lance') out.fireHeld = w.lanceCharge >= 1 ? !shooting && target.d < range : shooting || w.lanceCharge > 0;
+      // Vent before the array locks up.
+      if (w.current === 'induction_array' && (w.overheated || w.heat > 0.8) && w.canVent()) out.reload = true;
       if (shooting && w.current !== 'service_emitter' && w.magazine() === 0) out.reload = true;
       // Movement: circle-strafe, keep distance.
       this.strafeT -= 1 / 60;
@@ -257,7 +294,7 @@ export class Bot {
         this.strafeDir = -this.strafeDir;
       }
       out.moveX = this.strafeDir;
-      const pref = w.current === 'arc_scattergun' ? 5 : 14;
+      const pref = PREF[w.current];
       out.moveZ = target.d < pref - 3 ? -1 : target.d > pref + 6 ? 1 : 0;
       if (bloaterNear) out.moveZ = -1; // back out of the blast radius
       if (run.player.dashReady >= 1 && target.d < 5) out.dash = true;
@@ -289,16 +326,19 @@ export class Bot {
   private wantedPickup(run: Run, maxD = 30, fight = false): { x: number; z: number; id: string } | null {
     const p = run.player.pos;
     const w = run.weapons;
-    const coilUsable = w.owns('coil_carbine') && !w.isLocked('coil_carbine');
-    const arcUsable = w.owns('arc_scattergun') && !w.isLocked('arc_scattergun');
-    const lowCoil = coilUsable && w.reserve('coil_carbine') < WEAPONS.coil_carbine.reserveMax * (fight ? 0.4 : 0.7);
-    const lowArc = arcUsable && w.reserve('arc_scattergun') < WEAPONS.arc_scattergun.reserveMax * (fight ? 0.4 : 0.7);
     const hurt = run.player.health < run.player.maxHealth * (fight ? 0.7 : 0.7);
+    // Ammo is wanted when it is the native kind of a held weapon that is running low.
+    const lowAmmo = (kind: string): boolean => {
+      const type = AMMO_OF_PICKUP[kind];
+      const to = type ? w.ammoTarget(type) : null;
+      if (!to || AMMO_OF[to.weapon] !== type || w.isLocked(to.weapon)) return false;
+      return w.reserve(to.weapon) < WEAPONS[to.weapon].reserveMax * (fight ? 0.4 : 0.7);
+    };
     let best: { x: number; z: number; id: string } | null = null;
     let bd = maxD;
     for (const k of run.renderPickups()) {
-      if (k.id === 0) continue;
-      const want = (k.kind === 'ammo_coil' && lowCoil) || (k.kind === 'ammo_arc' && lowArc) || (k.kind === 'health' && hurt) || (k.kind === 'salvage' && !fight) || (k.kind === 'armor' && hurt);
+      if (k.id <= 0) continue; // racks
+      const want = lowAmmo(k.kind) || (k.kind === 'health' && hurt) || (k.kind === 'salvage' && !fight) || (k.kind === 'armor' && hurt);
       if (!want || this.ignored.has(`${k.id}`)) continue;
       const d = dist2(p.x, p.z, k.pos.x, k.pos.z);
       if (d < bd && Math.abs(k.pos.y - p.y) < 2 && run.phys.lineOfSight({ x: p.x, y: p.y + 1, z: p.z }, { x: k.pos.x, y: k.pos.y + 1, z: k.pos.z })) {
@@ -307,6 +347,53 @@ export class Bot {
       }
     }
     return best;
+  }
+
+  private chooseWeapon(run: Run, d: number | null, pack: number): WeaponId {
+    const w = run.weapons;
+    const has = (id: MainWeaponId) => w.owns(id) && !w.isLocked(id) && w.magazine(id) + w.reserve(id) > 0;
+    if (has('lumen_splicer') && d !== null && d < 10.5) return 'lumen_splicer';
+    // A taken rack weapon is the one to use; the carbine covers what it cannot reach.
+    if (has('furnace_lobber') && d !== null && d > 6 && d < 24 && (w.current === 'furnace_lobber' || pack >= 2)) return 'furnace_lobber';
+    if (has('induction_array') && (d === null || d < 24) && !(w.overheated && !w.canVent())) return 'induction_array';
+    // Slow to cycle: the lance takes the long shots when the carbine is also in hand.
+    if (has('rivet_lance') && (!has('coil_carbine') || (d !== null && d > (w.current === 'rivet_lance' ? 14 : 18)))) return 'rivet_lance';
+    const others = (['coil_carbine', 'induction_array', 'furnace_lobber', 'lumen_splicer'] as const).filter(has);
+    if (has('arc_scattergun') && (others.length === 0 || (d !== null && d < (w.current === 'arc_scattergun' ? 10 : 7)))) return 'arc_scattergun';
+    return others[0] ?? 'service_emitter';
+  }
+
+  /** Detour to a mid-run rack in sight: select the slot to give up (never the carbine), then take it. */
+  private visitRack(run: Run, out: Partial<InputSample> & { yaw: number; pitch: number }): boolean {
+    const w = run.weapons;
+    if (w.pact) return false;
+    const p = run.player.pos;
+    // One decision per run, whatever the branch: about a third of seeds go rack shopping.
+    if (!(this.takeRacks ?? hashString(`${run.seed}|bot-racks`) % 3 === 0)) return false;
+    const i = run.racks.findIndex(
+      (r, k) =>
+        r.weapon !== null && !this.racksDone.has(k) && !w.owns(r.weapon) && dist2(p.x, p.z, r.pos.x, r.pos.z) < 22 &&
+        Math.abs(r.pos.y - p.y) < 2 && run.phys.lineOfSight({ x: p.x, y: p.y + 1.6, z: p.z }, { x: r.pos.x, y: r.pos.y + 1.7, z: r.pos.z }),
+    );
+    if (i < 0) return false;
+    const rack = run.racks[i]!;
+    if (this.rackChase.i !== i) this.rackChase = { i, t: 0 };
+    this.rackChase.t += 1 / 60;
+    if (this.rackChase.t > 12) this.racksDone.add(i);
+    if (dist2(p.x, p.z, rack.pos.x, rack.pos.z) > 1.9) {
+      this.steerTo(run, out, rack.pos.x, rack.pos.z, 1);
+      return true;
+    }
+    out.moveX = out.moveZ = 0;
+    const give = w.mains.length < 2 ? null : (w.mains.find((m) => m !== 'coil_carbine') ?? w.mains[1]!);
+    if (give && w.current !== give) {
+      if (w.mains[0] === give) out.slot1 = true;
+      else out.slot2 = true;
+    } else if (this.tick % 10 === 0) {
+      out.interactPressed = true;
+      this.racksDone.add(i);
+    }
+    return true;
   }
 
   private travel(run: Run, out: Partial<InputSample> & { yaw: number; pitch: number }): void {
@@ -319,6 +406,7 @@ export class Bot {
       this.steerTo(run, out, pk.x, pk.z, 1);
       return;
     }
+    if (this.visitRack(run, out)) return;
     const wpt = this.route[Math.min(this.wp, this.route.length - 1)]!;
     const d = dist2(p.x, p.z, wpt.x, wpt.z);
     this.pitch *= 0.9;
@@ -391,6 +479,17 @@ export class Bot {
     }
     void forwardOf;
   }
+}
+
+const RANGE: Record<WeaponId, number> = { coil_carbine: 55, arc_scattergun: 15, service_emitter: 25, rivet_lance: 60, induction_array: 24, furnace_lobber: 24, lumen_splicer: 10.5 };
+const PREF: Record<WeaponId, number> = { coil_carbine: 14, arc_scattergun: 5, service_emitter: 14, rivet_lance: 16, induction_array: 11, furnace_lobber: 13, lumen_splicer: 6 };
+
+/** Launch pitch that drops a canister `dy` above the eye at horizontal distance `x` (low arc). */
+function lobPitch(x: number, dy: number): number {
+  const { speed: v, gravity: g, upDeg } = WEAPONS.furnace_lobber.lob!;
+  const disc = v ** 4 - g * (g * x * x + 2 * dy * v * v);
+  const angle = disc > 0 && x > 0.1 ? Math.atan((v * v - Math.sqrt(disc)) / (g * x)) : Math.PI / 4;
+  return angle - (upDeg * Math.PI) / 180;
 }
 
 function wrap(a: number): number {

@@ -29,6 +29,15 @@ interface PickupObj {
   spin: number;
   baseY: number;
   seen: boolean;
+  kind: string;
+}
+interface CanisterObj {
+  group: THREE.Group;
+  glow: THREE.Sprite;
+  ring: THREE.Mesh;
+  ringMat: THREE.MeshBasicMaterial;
+  blink: number;
+  seen: boolean;
 }
 interface FireballObj {
   group: THREE.Group;
@@ -43,6 +52,11 @@ export class Fx {
   readonly sparks: ParticleSystem;
   readonly smoke: ParticleSystem;
   readonly beams = new BeamPool(56);
+  /** Rebuilt every frame: the splicer's live tethers. */
+  private readonly tethers = new BeamPool(16);
+  private canisters = new Map<number, CanisterObj>();
+  private geoCan = new THREE.CylinderGeometry(0.09, 0.09, 0.26, 10).rotateX(Math.PI / 2);
+  private geoBand = new THREE.CylinderGeometry(0.098, 0.098, 0.07, 10).rotateX(Math.PI / 2);
   private flashes: Flash[] = [];
   private decals: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; life: number }[] = [];
   private decalNext = 0;
@@ -69,7 +83,7 @@ export class Fx {
     const soft = makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.5)');
     this.sparks = new ParticleSystem(520, soft, { additive: true, drag: 0.15 });
     this.smoke = new ParticleSystem(180, makeGlowTexture('rgba(255,255,255,0.7)', 'rgba(255,255,255,0.4)'), { additive: false, drag: 0.6 });
-    this.group.add(this.sparks.points, this.smoke.points, this.beams.mesh);
+    this.group.add(this.sparks.points, this.smoke.points, this.beams.mesh, this.tethers.mesh);
     for (let i = 0; i < 3; i++) {
       const l = new THREE.PointLight(0xff8a30, 0, 14, 1.6);
       this.lights.push(l);
@@ -100,6 +114,9 @@ export class Fx {
     this.sparks.clear();
     this.smoke.clear();
     this.beams.clear();
+    this.tethers.clear();
+    for (const c of this.canisters.values()) this.group.remove(c.group, c.ring);
+    this.canisters.clear();
     for (const f of this.flashes) {
       f.life = 0;
       f.mesh.visible = false;
@@ -123,6 +140,30 @@ export class Fx {
       case 'impact':
         this.onImpact(ev.weapon, ev.point, ev.normal, ev.surface);
         break;
+      case 'blast': {
+        const p = ev.pos;
+        if (ev.weapon === 'induction_array') {
+          const low = { x: p.x, y: p.y - 0.8, z: p.z };
+          this.addFlash('ring', low, 0xb48cff, 0.45, 0.8, ev.radius, 0.8, 0);
+          this.addFlash('ring', low, 0xffffff, 0.3, 0.5, ev.radius * 0.8, 0.5, 0);
+          for (let i = 0; i < 28; i++) {
+            const a = (i / 28) * Math.PI * 2;
+            this.sparks.emit(p.x + Math.cos(a), p.y - 0.4, p.z + Math.sin(a), Math.cos(a) * ev.radius * 2.4, rnd(0, 1.5), Math.sin(a) * ev.radius * 2.4, rnd(0.25, 0.45), 0.75, 0.6, 1, 1, 0.07, 0.01, 2);
+          }
+          break;
+        }
+        this.addFlash('sphere', p, 0xff8a30, 0.4, 0.4, ev.radius * 0.8, 0.7, 3);
+        this.addFlash('sphere', p, 0xfff0c0, 0.14, 0.3, ev.radius * 0.35, 0.8, 0);
+        this.addFlash('ring', { x: p.x, y: p.y - 0.2, z: p.z }, 0xffa040, 0.45, 0.6, ev.radius, 0.9, 0);
+        for (let i = 0; i < 36; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const v = rnd(2, ev.radius * 2.6);
+          this.sparks.emit(p.x, p.y, p.z, Math.cos(a) * v, rnd(1, 7), Math.sin(a) * v, rnd(0.3, 0.9), 1, rnd(0.3, 0.6), 0.08, 1, 0.1, 0.02, 9);
+        }
+        for (let i = 0; i < 9; i++) this.smoke.emit(p.x + rnd(-1.2, 1.2), p.y + rnd(0, 0.8), p.z + rnd(-1.2, 1.2), rnd(-0.8, 0.8), rnd(0.5, 1.8), rnd(-0.8, 0.8), rnd(0.9, 1.6), 0.1, 0.08, 0.07, 0.65, 0.4, 1.5);
+        this.addDecal({ x: p.x, y: p.y - 0.24, z: p.z }, { x: 0, y: 1, z: 0 }, 0.9);
+        break;
+      }
       case 'enemy_hit': {
         const n = ev.armorBreak ? 14 : 4;
         for (let i = 0; i < n; i++) {
@@ -198,7 +239,40 @@ export class Fx {
     const w = WEAPONS[ev.weapon];
     const muzzle = this.muzzle(ev.weapon);
     const dir = v3(ev.dir).normalize();
+    if (ev.weapon === 'furnace_lobber') {
+      // The canister itself is drawn from frame state; here only the muzzle cough.
+      for (let i = 0; i < 4; i++) this.smoke.emit(muzzle.x, muzzle.y, muzzle.z, dir.x * rnd(1, 2.5) + rnd(-0.4, 0.4), rnd(0, 0.6), dir.z * rnd(1, 2.5) + rnd(-0.4, 0.4), 0.5, 0.2, 0.16, 0.12, 0.5, 0.08, 0.45);
+      this.addLightFlash(muzzle, 0xff8a30, 0.08, 1.2);
+      return;
+    }
+    if (ev.weapon === 'lumen_splicer') {
+      for (const h of ev.hits) this.sparks.emit(h.x, h.y, h.z, rnd(-1.5, 1.5), rnd(0, 2), rnd(-1.5, 1.5), rnd(0.12, 0.3), 0.45, 1, 0.5, 0.9, 0.05, 0.01, 4);
+      return;
+    }
     const ends: THREE.Vector3[] = ev.hits.length ? ev.hits.slice(0, 9).map(v3) : [muzzle.clone().addScaledVector(dir, 45)];
+    if (ev.weapon === 'rivet_lance') {
+      const e = ends[0]!;
+      this.beams.spawn('line', muzzle, e, { width: 0.16, color: 0xff8a30, life: 0.28, alpha: 0.7 });
+      this.beams.spawn('line', muzzle, e, { width: 0.05, color: 0xfff4e0, life: 0.2 });
+      this.beams.spawn('arc', muzzle, e, { width: 0.025, color: 0x9fd8ff, life: 0.22, jitter: 0.1 });
+      const len = e.distanceTo(muzzle);
+      this.tmp2.subVectors(e, muzzle).normalize();
+      for (let i = 0; i < 16; i++) {
+        this.tmp.copy(muzzle).addScaledVector(this.tmp2, rnd(1, Math.max(1.5, Math.min(len, 30))));
+        this.sparks.emit(this.tmp.x, this.tmp.y, this.tmp.z, rnd(-1, 1), rnd(-0.5, 1.5), rnd(-1, 1), rnd(0.2, 0.5), 1, 0.75, 0.45, 1, 0.045, 0.008, 3);
+      }
+      this.addLightFlash(muzzle, 0xffd0a0, 0.12, 2);
+      return;
+    }
+    if (ev.weapon === 'induction_array') {
+      ends.forEach((e, i) => {
+        if (i % 2 !== 0) return;
+        const len = e.distanceTo(muzzle);
+        this.beams.spawn('tracer', muzzle, e, { width: i === 2 ? 0.11 : 0.07, color: w.fx.tracerColor, life: Math.max(0.09, len / 110 + 0.03), speed: 110, pulse: 1.4 });
+      });
+      this.beams.spawn('line', muzzle, ends[ends.length >> 1]!, { width: 0.02, color: 0xffffff, life: 0.05, alpha: 0.4 });
+      return;
+    }
     const scatter = ev.weapon === 'arc_scattergun';
     for (const e of ends) {
       const len = e.distanceTo(muzzle);
@@ -224,14 +298,15 @@ export class Fx {
       for (let i = 0; i < 2; i++) this.sparks.emit(p.x, p.y, p.z, rnd(-2, 2) + n.x * 2, rnd(0, 2.5), rnd(-2, 2) + n.z * 2, rnd(0.12, 0.3), 1, 0.5, 0.15, 1, 0.05, 0.01, 7);
       return;
     }
-    const col = scatter ? [0.6, 0.85, 1] : [1, 0.65, 0.25];
-    const count = scatter ? 3 : 7;
+    const col = scatter ? [0.6, 0.85, 1] : weapon === 'induction_array' ? [0.7, 0.55, 1] : [1, 0.65, 0.25];
+    const count = scatter || weapon === 'induction_array' ? 3 : weapon === 'rivet_lance' ? 18 : 7;
     for (let i = 0; i < count; i++) {
       const s = rnd(1.5, 5);
       this.sparks.emit(p.x, p.y, p.z, n.x * s + rnd(-2, 2), n.y * s + rnd(0, 2.5), n.z * s + rnd(-2, 2), rnd(0.15, 0.45), col[0], col[1], col[2], 1, 0.05, 0.008, 9);
     }
     this.smoke.emit(p.x, p.y, p.z, n.x * 0.5, n.y * 0.5 + 0.3, n.z * 0.5, 0.6, 0.25, 0.2, 0.17, 0.4, 0.1, 0.4);
-    if (!scatter || Math.random() < 0.35) this.addDecal(p, n, scatter ? 0.18 : 0.12);
+    const sparse = scatter || weapon === 'induction_array';
+    if (!sparse || Math.random() < 0.35) this.addDecal(p, n, weapon === 'rivet_lance' ? 0.24 : sparse ? 0.18 : 0.12);
     if (!scatter) this.addLightFlash(new THREE.Vector3(p.x + n.x * 0.1, p.y + n.y * 0.1, p.z + n.z * 0.1), 0xffa050, 0.05, 0.9);
   }
 
@@ -310,6 +385,9 @@ export class Fx {
       else if (d.life < 4) d.mat.opacity = 0.9 * (d.life / 4);
     }
     this.updateFireballs(frame.projectiles, dt, cam);
+    this.updateCanisters(frame.canisters ?? [], dt, cam);
+    this.updateTethers(frame.tethers ?? [], cam);
+    this.updatePools(frame.pools ?? [], dt, cam);
     this.updatePickups(frame.pickups, frame.time);
   }
 
@@ -376,6 +454,79 @@ export class Fx {
     }
   }
 
+  // ------------------------------------------------------- heat canisters
+  private updateCanisters(list: NonNullable<RenderFrame['canisters']>, dt: number, cam: THREE.Camera): void {
+    for (const c of this.canisters.values()) c.seen = false;
+    for (const s of list) {
+      let c = this.canisters.get(s.id);
+      if (!c) {
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(this.geoCan, new THREE.MeshStandardMaterial({ color: 0x2c2620, metalness: 0.8, roughness: 0.45 }));
+        const band = new THREE.Mesh(this.geoBand, new THREE.MeshBasicMaterial({ color: 0xff7a18, fog: false }));
+        const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff7a20, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+        group.add(body, band, glow);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xff5a10, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+        const ring = new THREE.Mesh(this.geoRing, ringMat);
+        this.group.add(group, ring);
+        c = { group, glow, ring, ringMat, blink: 0, seen: true };
+        this.canisters.set(s.id, c);
+      }
+      c.seen = true;
+      c.group.position.set(s.pos.x, s.pos.y, s.pos.z);
+      // The fuse blinks faster as it runs out; a ground ring shows the reach of the blast.
+      const f = s.fuse;
+      if (f === null) {
+        c.group.rotation.x += dt * 11;
+        c.glow.scale.setScalar(0.7);
+        c.glow.material.opacity = 0.7;
+        c.ring.visible = false;
+        this.smoke.emit(s.pos.x, s.pos.y, s.pos.z, 0, 0.2, 0, 0.35, 0.18, 0.12, 0.08, 0.35, 0.06, 0.25);
+      } else {
+        c.blink += dt * (10 + f * 34);
+        const on = Math.sin(c.blink) > 0;
+        c.glow.scale.setScalar(on ? 1.5 + f * 0.8 : 0.5);
+        c.glow.material.opacity = on ? 1 : 0.4;
+        c.ring.visible = true;
+        c.ring.position.set(s.pos.x, s.pos.y - 0.04, s.pos.z);
+        c.ring.scale.setScalar(s.radius);
+        c.ringMat.opacity = (0.18 + 0.4 * f) * (on ? 1 : 0.55);
+      }
+      this.lightCands.push({ p: c.group.position, c: 0xff7020, i: f === null ? 0.5 : 1, d: cam.position.distanceToSquared(c.group.position) - 100 });
+    }
+    for (const [id, c] of this.canisters) {
+      if (!c.seen) {
+        this.group.remove(c.group, c.ring);
+        this.canisters.delete(id);
+      }
+    }
+  }
+
+  private updatePools(list: NonNullable<RenderFrame['pools']>, dt: number, cam: THREE.Camera): void {
+    for (const p of list) {
+      let n = dt * 30;
+      while (n > 0 && Math.random() < n) {
+        n -= 1;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * p.radius;
+        this.sparks.emit(p.pos.x + Math.cos(a) * r, p.pos.y - 0.2, p.pos.z + Math.sin(a) * r, rnd(-0.2, 0.2), rnd(0.8, 2.4), rnd(-0.2, 0.2), rnd(0.3, 0.7), 1, rnd(0.3, 0.55), 0.08, 0.9, 0.16, 0.02, -0.5);
+      }
+      this.lightCands.push({ p: this.tmp.set(p.pos.x, p.pos.y + 0.4, p.pos.z).clone(), c: 0xff6010, i: 0.8, d: cam.position.distanceToSquared(this.tmp) });
+    }
+  }
+
+  private updateTethers(points: Vec3[], cam: THREE.Camera): void {
+    this.tethers.clear();
+    if (points.length === 0) return;
+    let from = this.muzzle('lumen_splicer').clone();
+    for (let i = 0; i < points.length; i++) {
+      const to = v3(points[i]!);
+      this.tethers.spawn('arc', from, to, { width: i === 0 ? 0.075 : 0.05, color: 0x38ff5a, life: 1, jitter: 0.09 });
+      this.tethers.spawn('line', from, to, { width: 0.018, color: 0xd8ffdc, life: 1, alpha: 0.85 });
+      from = to;
+    }
+    this.tethers.update(0, cam.position);
+  }
+
   // ----------------------------------------------------------- pickups
   /** Meshy pickup model, scaled to height, with a hue-agnostic pulsing emissive (all of one kind pulse together). */
   private meshyPickup(id: string, height: number, tint: number): THREE.Object3D {
@@ -397,6 +548,10 @@ export class Fx {
     if (t) return t;
     if (kind === 'ammo_coil') t = this.meshyPickup('meshy.pickups.coil_cell', 0.35, 0xffa030);
     else if (kind === 'ammo_arc') t = this.meshyPickup('meshy.pickups.arc_charge', 0.4, 0x70c0ff);
+    else if (kind === 'ammo_rivet') t = this.meshyPickup('meshy.pickups.coil_cell', 0.42, 0xe8f0ff);
+    else if (kind === 'ammo_cell') t = this.meshyPickup('meshy.pickups.arc_charge', 0.36, 0xb060ff);
+    else if (kind === 'ammo_canister') t = this.meshyPickup('meshy.pickups.coil_cell', 0.4, 0xff4010);
+    else if (kind === 'ammo_lumen') t = this.meshyPickup('meshy.pickups.arc_charge', 0.36, 0x40ff50);
     else if (kind === 'health') t = this.meshyPickup('meshy.pickups.health_kit', 0.3, 0x40ffd0);
     else if (kind === 'salvage') t = this.meshyPickup('meshy.pickups.salvage', 0.35, 0xffb040);
     else if (kind === 'armor') {
@@ -408,7 +563,7 @@ export class Fx {
       g.add(mesh);
       t = g;
     } else if (kind.startsWith('weapon_')) {
-      const id = kind === 'weapon_coil_carbine' ? 'meshy.weapons.coil_carbine' : 'meshy.weapons.arc_scattergun';
+      const id = `meshy.weapons.${kind.slice('weapon_'.length)}`;
       const gun = this.assets.rawClone(id);
       const g = new THREE.Group();
       if (gun) {
@@ -428,6 +583,10 @@ export class Fx {
   private pickupColor(kind: string): number {
     if (kind === 'ammo_coil') return 0xffa030;
     if (kind === 'ammo_arc') return 0x70c0ff;
+    if (kind === 'ammo_rivet') return 0xd8e4ff;
+    if (kind === 'ammo_cell') return 0xb070ff;
+    if (kind === 'ammo_canister') return 0xff5018;
+    if (kind === 'ammo_lumen') return 0x50ff60;
     if (kind === 'health') return 0xff5050;
     if (kind === 'salvage') return 0xffc040;
     if (kind === 'armor') return 0x60a0ff;
@@ -440,6 +599,11 @@ export class Fx {
     for (const m of this.pulseMats) m.emissiveIntensity = pulse;
     for (const pk of list) {
       let o = this.pickups.get(pk.id);
+      // A loadout change can turn a top-up into another ammo type: rebuild it.
+      if (o && o.kind !== pk.kind) {
+        this.group.remove(o.group);
+        o = undefined;
+      }
       if (!o) {
         const group = new THREE.Group();
         group.add(this.pickupTemplate(pk.kind).clone(true));
@@ -448,7 +612,7 @@ export class Fx {
         glow.position.y = 0.2;
         group.add(glow);
         this.group.add(group);
-        o = { group, glow, spin: Math.random() * 6, baseY: pk.pos.y, seen: true };
+        o = { group, glow, spin: Math.random() * 6, baseY: pk.pos.y, seen: true, kind: pk.kind };
         this.pickups.set(pk.id, o);
       }
       o.seen = true;

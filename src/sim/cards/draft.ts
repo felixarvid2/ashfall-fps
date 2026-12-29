@@ -2,6 +2,7 @@ import type { CardDef, DraftOffer, DraftOption, MainWeaponId, SupplyKind } from 
 import type { Rng } from '../../core/rng';
 import { CARDS, DRAFT_RULES, SUPPLY_DEFS, SUPPLY_IDS, getCard } from '../../content/cards';
 import { CardState } from './state';
+import { RACK_WEAPONS } from '../../content/weapons';
 
 export interface DraftContext {
   state: CardState;
@@ -159,6 +160,10 @@ export class DraftSystem {
     }
     if (rewardIndex >= 2 && state.pact !== null && chosen.length < size) {
       take(pool.filter((c) => c.requiresPact === state.pact));
+    }
+    // A rack weapon in hand and no pledge yet: its covenant is on the table (no draw, no rng, when none is held).
+    if (rewardIndex >= 2 && state.pact === null && chosen.length < size) {
+      take(pool.filter((c) => c.pactWeapon && RACK_WEAPONS.includes(c.pactWeapon)));
     }
 
     const ordinary = (c: CardDef) => !isPactCard(c) || (rewardIndex >= 2 && state.pact === null);

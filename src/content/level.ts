@@ -14,6 +14,9 @@ import type { Vec3 } from '../sim/types';
  * West gate (x -35, z 52) -> Route 7 corridor -> the Cinder Flats (x -215..-90, z 76..-168, open ash dunes) ->
  * Route 7 exit corridor (z -145) -> gate_cinder_x (x -42) -> relay approach (via its west alcove). Entering
  * one branch's arena trigger locks the other branch's gates for good (`gateLocksOn`).
+ * Third exit (docs/vaults-weapons-bosses-plan.md): yard east wall (x 35, z 79) -> freight stairwell -> the
+ * Hydroponic Vaults (interior, x 74..178, z 96..-152: nursery hall, great farm, pump hall) -> gate_vault_x
+ * (x 42, z -145) -> relay approach (via its east alcove). The floor stays at y = 0 (enemy nav is single-level).
  *
  * Conventions: box `pos` is the center, ramps are pitched boxes whose id starts
  * with "ramp" (positive pitch raises the local -Z end, yaw is applied outside
@@ -125,7 +128,7 @@ function vent(id: string, x: number, z: number): void {
 
 // min.x = -75 - 24 * 7: a multiple of every enemy-grid cell size (2, 3, 8 m) away from the original -75, so the
 // Slag/yard enemy simulation keeps its original grid alignment (bit-identical behaviour on the Slag branch).
-const BOUNDS = { min: V(-243, -30, -285), max: V(75, 120, 140) };
+const BOUNDS = { min: V(-243, -30, -285), max: V(186, 120, 140) }; // max.x covers the Vaults
 
 // Deployment pad, yard, gate corridor, connector A.
 floorRect('pad', -14, 100, 14, 135, 'concrete');
@@ -163,12 +166,14 @@ wallZ('wall_pad_e', 14, 100, 135, 6, [], 'concrete');
 // Yard south wall (gap to pad), north wall (main gate opening + closed exit gate).
 wallX('wall_yard_s', 100, -35, 35, 6, [[-8, 8]], 'concrete');
 wallX('wall_yard_n', 30, -35, 35, 6, [[-22, -8], [-4, 4]], 'concrete');
-box('gate_yard', 0, 3, 30, 8, 6, 1.2, 'metal', { gateOpensAfter: 'yard', gateLocksOn: ['cinder'] });
+box('gate_yard', 0, 3, 30, 8, 6, 1.2, 'metal', { gateOpensAfter: 'yard', gateLocksOn: ['cinder', 'vaults'] });
 // Fork: the second yard exit (west wall) onto Route 7 and the Cinder Flats.
-box('gate_yard_w', -35, 3, 52, 1, 6, 10, 'metal', { gateOpensAfter: 'yard', gateLocksOn: ['slag'] });
+box('gate_yard_w', -35, 3, 52, 1, 6, 10, 'metal', { gateOpensAfter: 'yard', gateLocksOn: ['slag', 'vaults'] });
+// Fork: the third yard exit (east wall) down the freight stairwell to the Hydroponic Vaults.
+box('gate_yard_e', 35, 3, 79, 1, 6, 10, 'metal', { gateOpensAfter: 'yard', gateLocksOn: ['slag', 'cinder'] });
 // Yard west wall (outer lane opening) and east wall (lateral opening).
 wallZ('wall_yard_w', -35, 30, 100, 6, [[47, 57], [62, 74]], 'concrete');
-wallZ('wall_yard_e', 35, 30, 100, 6, [[48, 58]], 'concrete');
+wallZ('wall_yard_e', 35, 30, 100, 6, [[48, 58], [74, 84]], 'concrete');
 // Lateral pockets.
 wallX('wall_ypw_n', 61, -52, -35, 6, [], 'rust');
 wallX('wall_ypw_s', 75, -52, -35, 6, [], 'rust');
@@ -228,7 +233,7 @@ crate(-20, 94, 0.2);
 
 wallX('wall_slag_s', 0, -55, 55, 6, [[-4, 4], [-52, -44], [44, 52]], 'concrete');
 wallX('wall_slag_n', -90, -55, 55, 6, [[-4, 4], [-50, -40], [40, 50]], 'concrete');
-box('gate_slag', 0, 3, -90, 8, 6, 1.2, 'metal', { gateOpensAfter: 'slag', gateLocksOn: ['cinder'] });
+box('gate_slag', 0, 3, -90, 8, 6, 1.2, 'metal', { gateOpensAfter: 'slag', gateLocksOn: ['cinder', 'vaults'] });
 wallZ('wall_slag_w', -55, -90, 0, 6, [[-51, -35]], 'concrete');
 wallZ('wall_slag_e', 55, -90, 0, 6, [[-51, -35]], 'concrete');
 // Side pockets.
@@ -296,7 +301,7 @@ wallX('wall_apw_s', -139, -42, -28, 6, [], 'rust');
 // (the alcove's west wall is the Route 7 exit gate, gate_cinder_x, below)
 wallX('wall_ape_n', -151, 28, 42, 6, [], 'rust');
 wallX('wall_ape_s', -139, 28, 42, 6, [], 'rust');
-wallZ('wall_ape_e', 42, -151, -139, 6, [], 'rust');
+// (the east alcove's far wall is the Vaults exit gate, gate_vault_x, below)
 // Approach cover and rear alcoves.
 box('cover_appr_block', 0, 1.75, -142, 10, 3.5, 4, 'metal');
 tank(-14, -152, 4.5);
@@ -362,13 +367,13 @@ dress('shipping_container', 31, 94, 2.6, BOXC(4.8, 2.6, 2.6), -0.2);
 dress('forklift', 14, 88, 2.2, BOXC(2.8, 2.2, 1.2), 0.5);
 dress('pallet_stack', -27, 92, 2, BOXC(0.9, 2, 0.87), 0.2);
 dress('pallet_stack', -25.6, 93.4, 2, BOXC(0.9, 2, 0.87), -0.3);
-dress('pallet_stack', 30, 76, 2, BOXC(0.9, 2, 0.87), 0.4);
+dress('pallet_stack', 30, 70, 2, BOXC(0.9, 2, 0.87), 0.4);
 dress('pallet_stack', -33, 52, 2, BOXC(0.9, 2, 0.87), 0);
 dress('ore_hopper', -24, 42, 4, BOXC(2.26, 2, 2.25), 0);
 dress('hazard_barrier', -16, 88, 0.8, BOXC(2.17, 0.8, 0.62), 0.3);
 dress('hazard_barrier', 18, 78, 0.8, BOXC(2.17, 0.8, 0.62), -0.4);
 dress('hazard_barrier', 20, 44, 0.8, BOXC(2.17, 0.8, 0.62), 0.1);
-dress('floodlight_tower', 30, 82, 4.5, BOXC(3.1, 4.5, 1.57), 0.5);
+dress('floodlight_tower', 29, 89, 4.5, BOXC(3.1, 4.5, 1.57), 0.5);
 dress('ore_sacks', -30, 34, 1.2, BOXC(1.43, 1.2, 1.07), 0.2);
 dress('cable_spool', 26, 38, 1.6, BOXC(1.6, 1.6, 0.96), 0.3);
 dress('valve_junction', -31, 80, 2.5, BOXC(1.55, 2.5, 1.51), 0);
@@ -425,8 +430,8 @@ dress('equipment_crates', -10, -265, 1, BOXC(0.94, 1, 0.81), 0.7);
 // Far landmarks (no collision).
 landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(-100, 0, 108), height: 55 }); // moved out of the Cinder Flats
 landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(-236, 0, -70), height: 62 }); // Flats backdrop
-landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(120, 0, 90), height: 45 });
-landmarks.push({ asset: 'meshy.props.smelter_furnace', pos: V(115, 0, -130), height: 30 });
+landmarks.push({ asset: 'meshy.props.cooling_tower', pos: V(232, 0, 90), height: 45 });
+landmarks.push({ asset: 'meshy.props.smelter_furnace', pos: V(222, 0, -130), height: 30 });
 landmarks.push({ asset: 'meshy.props.smelter_furnace', pos: V(-115, 0, -240), height: 28 });
 
 // ---------------------------------------------------------------------------
@@ -453,7 +458,7 @@ box('cliff_cinder_w', CF.x0 - 3, 6, (CF.zN + CF.zS) / 2, 6, 12, CF.zS - CF.zN + 
 box('cliff_cinder_n', (CF.x0 + CF.x1) / 2, 6, CF.zN - 3, CF.x1 - CF.x0 + 12, 12, 6, 'ash');
 box('cliff_cinder_s', (CF.x0 + CF.x1) / 2, 6, CF.zS + 3, CF.x1 - CF.x0 + 12, 12, 6, 'ash');
 // Route 7 exit gate: the relay-approach west alcove opens onto the exit corridor once the Flats are cleared.
-box('gate_cinder_x', -42, 3, -145, 1.2, 6, 12, 'metal', { gateOpensAfter: 'cinder', gateLocksOn: ['slag'] });
+box('gate_cinder_x', -42, 3, -145, 1.2, 6, 12, 'metal', { gateOpensAfter: 'cinder', gateLocksOn: ['slag', 'vaults'] });
 // Cracked-asphalt road decals (5 cm proud): Route 7 snaking through the Flats.
 const ROAD: [number, number][] = [[-90, 52], [-112, 50], [-128, 38], [-124, 12], [-110, -14], [-124, -44], [-118, -76], [-108, -104], [-100, -132], [-94, -145]];
 for (let i = 0; i + 1 < ROAD.length; i++) {
@@ -557,6 +562,198 @@ for (const [x, z, yaw] of [[-96, 41, 0.0], [-98, -138, Math.PI], [-126, 44, 0.8]
 dress('blast_gate', -35, 52, 5.6, null, Math.PI / 2);
 dress('blast_gate', -42, -145, 5.6, null, Math.PI / 2);
 
+// ---------------------------------------------------------------------------
+// Hydroponic Vaults (third branch alternative): an interior. Floor y = 0, roofed everywhere.
+//   freight stairwell x 35..84, z 74..84 (roof 6)
+//   A  Seed Nursery  x 84..132,  z 48..96     (roof 12)   entry hall, Splicer rack spot
+//      short link     x 100..120, z 38..48     (roof 7)    ARENA TRIGGER
+//   B  Great Farm    x 84..168,  z -62..38    (roof 13)   the fight: rack rows, channels, galleries, 4 bay doors
+//      short link     x 102..126, z -80..-62   (roof 7)
+//   C  Pump Hall     x 84..152,  z -152..-80  (roof 12)   tanks, supply cache
+//   exit corridor    x 42..84,  z -151..-139  (roof 6) -> gate_vault_x -> relay approach east alcove
+// ---------------------------------------------------------------------------
+
+/** [from, to, doorHeight]: an opening in an interior wall, closed again above `doorHeight`. */
+type Door = [number, number, number];
+/** Interior wall along X (`axis` 'x', at z = `at`) or along Z (`axis` 'z', at x = `at`) with lintelled doors. */
+function vaultWall(id: string, axis: 'x' | 'z', at: number, a: number, b: number, h: number, doors: Door[] = []): void {
+  const piece = (pid: string, from: number, to: number, y0: number, y1: number): void => {
+    const c = (from + to) / 2;
+    if (axis === 'x') box(pid, c, (y0 + y1) / 2, at, to - from, y1 - y0, 1, 'vault_wall');
+    else box(pid, at, (y0 + y1) / 2, c, 1, y1 - y0, to - from, 'vault_wall');
+  };
+  segments(a, b, doors.map(([g0, g1]) => [g0, g1] as Gap)).forEach(([f, t], i) => piece(`wall_vault_${id}_${i}`, f, t, 0, h));
+  doors.forEach(([g0, g1, dh], i) => {
+    if (dh < h) piece(`wall_vault_${id}_lintel${i}`, g0, g1, dh, h);
+  });
+}
+/** Ceiling slab (a real collider) whose underside is at `h`. */
+function vaultRoof(id: string, x0: number, z0: number, x1: number, z1: number, h: number): void {
+  box(`ceil_vault_${id}`, (x0 + x1) / 2, h + 0.3, (z0 + z1) / 2, x1 - x0, 0.6, z1 - z0, 'vault_roof');
+}
+/** Flat decal on the floor (moss, roots, shallow water): walked over, ignored by shots and nav. */
+function vaultPatch(id: string, mat: SurfaceMat, x: number, z: number, w: number, d: number, y = 0.025, yaw = 0): void {
+  box(`patch_vault_${id}`, x, y, z, w, 0.05, d, mat, { blocksShots: false, yaw });
+}
+
+// Floors.
+floorRect('vault_stair', 35, 74, 84, 84, 'overgrown');
+floorRect('vault_a', 84, 48, 132, 96, 'tiles');
+floorRect('vault_link_ab', 100, 38, 120, 48, 'grate');
+floorRect('vault_b', 84, -62, 168, 38, 'soil');
+floorRect('vault_bay_w1', 74, 20, 84, 30, 'grate');
+floorRect('vault_bay_w2', 74, -50, 84, -40, 'grate');
+floorRect('vault_bay_e1', 168, 20, 178, 30, 'grate');
+floorRect('vault_bay_e2', 168, -50, 178, -40, 'grate');
+floorRect('vault_link_bc', 102, -80, 126, -62, 'grate');
+floorRect('vault_c', 84, -152, 152, -80, 'tiles');
+floorRect('vault_exit', 42, -151, 84, -139, 'overgrown');
+
+// Stairwell from the yard.
+vaultWall('st_n', 'x', 73.5, 35.5, 84, 6);
+vaultWall('st_s', 'x', 84.5, 35.5, 84, 6);
+vaultRoof('stair', 35, 73, 84, 85, 6);
+// Dogleg: two overlapping baffle walls, so the interior is not seen from the yard until you are on the stairs.
+box('wall_vault_st_baffle_a', 50, 3, 77.25, 1, 6, 6.5, 'vault_wall'); // way past: z 80.5..84
+box('wall_vault_st_baffle_b', 62, 3, 80.75, 1, 6, 6.5, 'vault_wall'); // way past: z 74..77.5
+// Hall A.
+vaultWall('a_w', 'z', 84, 48, 96.5, 12, [[74, 84, 6]]);
+vaultWall('a_e', 'z', 132, 48, 96.5, 12);
+vaultWall('a_s', 'x', 96, 84, 132, 12);
+vaultWall('a_n', 'x', 48, 84, 132, 12, [[100, 120, 7]]);
+vaultRoof('a', 83.5, 47.5, 132.5, 96.5, 12);
+// Link A-B.
+vaultWall('ab_w', 'z', 99.5, 38.5, 47.5, 7);
+vaultWall('ab_e', 'z', 120.5, 38.5, 47.5, 7);
+vaultRoof('link_ab', 99, 38.5, 121, 47.5, 7);
+// Hall B, the Great Farm, with four seed-lock bays.
+vaultWall('b_s', 'x', 38, 83.5, 168.5, 13, [[100, 120, 7]]);
+vaultWall('b_n', 'x', -62, 83.5, 168.5, 13, [[102, 126, 7]]);
+vaultWall('b_w', 'z', 84, -61.5, 37.5, 13, [[20, 30, 3.6], [-50, -40, 3.6]]);
+vaultWall('b_e', 'z', 168, -61.5, 37.5, 13, [[20, 30, 3.6], [-50, -40, 3.6]]);
+vaultRoof('b', 83.5, -62.5, 168.5, 38.5, 13);
+for (const [id, x0, x1, z0] of [['w1', 74, 83.5, 20], ['w2', 74, 83.5, -50], ['e1', 168.5, 178, 20], ['e2', 168.5, 178, -50]] as const) {
+  vaultWall(`bay_${id}_n`, 'x', z0 - 0.5, x0, x1, 4.2);
+  vaultWall(`bay_${id}_s`, 'x', z0 + 10.5, x0, x1, 4.2);
+  vaultWall(`bay_${id}_back`, 'z', id.startsWith('w') ? x0 - 0.5 : x1 + 0.5, z0 - 1, z0 + 11, 4.2);
+  vaultRoof(`bay_${id}`, x0, z0 - 1, x1, z0 + 11, 4.2);
+}
+// Link B-C.
+vaultWall('bc_w', 'z', 101.5, -79.5, -62.5, 7);
+vaultWall('bc_e', 'z', 126.5, -79.5, -62.5, 7);
+vaultRoof('link_bc', 101, -79.5, 127, -62.5, 7);
+// Hall C, the Pump Hall.
+vaultWall('c_s', 'x', -80, 83.5, 152.5, 12, [[102, 126, 7]]);
+vaultWall('c_n', 'x', -152.5, 83.5, 152.5, 12);
+vaultWall('c_w', 'z', 84, -152, -80.5, 12, [[-151, -139, 6]]);
+vaultWall('c_e', 'z', 152, -152, -80.5, 12);
+vaultRoof('c', 83.5, -153, 152.5, -79.5, 12);
+// Exit corridor to the refinery (the approach's east alcove).
+vaultWall('x_n', 'x', -151.5, 42.5, 83.5, 6);
+vaultWall('x_s', 'x', -138.5, 42.5, 83.5, 6);
+vaultRoof('exit', 42, -152, 83.5, -138, 6);
+box('gate_vault_x', 42, 3, -145, 1.2, 6, 12, 'metal', { gateOpensAfter: 'vaults', gateLocksOn: ['slag', 'cinder'] });
+
+// Great Farm galleries: a deck along each side wall (top 4.8 m) with a ramp at both ends, joined by a catwalk.
+// The underside (4.5 m) must clear the Vault Matriarch (4.2 m), or the catwalk cuts the hall in two for her.
+const VD = 4.8;
+for (const [side, x, inner] of [['w', 87, 89.5], ['e', 165, 162.5]] as const) {
+  box(`deck_vault_${side}`, x, VD - 0.15, -9, 5, 0.3, 34, 'grate');
+  ramp(`ramp_vault_${side}_n`, x, 0, -35, x, VD, -26, 5, 'grate');
+  ramp(`ramp_vault_${side}_s`, x, 0, 17, x, VD, 8, 5, 'grate');
+  for (const z of [-23, -15, -3, 5]) box(`col_vault_${side}_${z}`, inner - (side === 'w' ? 0.4 : -0.4), (VD - 0.3) / 2, z, 0.4, VD - 0.3, 0.4, 'metal');
+  // Inner rails, open where the catwalk joins.
+  box(`rail_vault_${side}_n`, inner, VD + 0.5, -18.25, 0.1, 1, 15.5, 'metal', { blocksShots: false });
+  box(`rail_vault_${side}_s`, inner, VD + 0.5, 0.25, 0.1, 1, 15.5, 'metal', { blocksShots: false });
+}
+box('deck_vault_cross', 126, VD - 0.15, -9, 73, 0.3, 3, 'grate');
+box('rail_vault_cross_n', 126, VD + 0.5, -10.45, 73, 1, 0.1, 'metal', { blocksShots: false });
+box('rail_vault_cross_s', 126, VD + 0.5, -7.55, 73, 1, 0.1, 'metal', { blocksShots: false });
+for (const x of [100, 114, 138, 152]) box(`col_vault_cross_${x}`, x, (VD - 0.3) / 2, -9, 0.5, VD - 0.3, 0.5, 'metal');
+
+// Irrigation channels down the farm and across the nursery (shallow: decals only).
+vaultPatch('chan_w', 'water', 110, -12, 3, 92, 0.035);
+vaultPatch('chan_e', 'water', 142, -12, 3, 92, 0.035);
+vaultPatch('chan_a', 'water', 108, 62, 40, 3, 0.035);
+vaultPatch('chan_c', 'water', 118, -116, 3, 56, 0.035);
+for (const [id, x, z] of [['w1', 110, 16], ['w2', 110, -38], ['e1', 142, 16], ['e2', 142, -38]] as const) vaultPatch(`bridge_${id}`, 'grate', x, z, 3.6, 3, 0.06);
+// Overgrowth underfoot.
+for (const [i, [mat, x, z, w, d, yaw]] of ([
+  ['moss', 92, 42, 14, 9, 0.3], ['moss', 158, -54, 16, 12, -0.4], ['moss', 160, 30, 12, 10, 0.2], ['roots', 96, -52, 18, 12, 0.5],
+  ['roots', 152, -20, 10, 14, 0.2], ['moss', 90, 8, 9, 14, -0.2], ['moss', 126, 88, 9, 10, 0.4], ['roots', 90, 90, 8, 9, -0.3],
+  ['moss', 142, -140, 14, 14, 0.1], ['roots', 94, -100, 12, 16, -0.5], ['infested', 138, -96, 14, 10, 0.3],
+] as const).entries()) vaultPatch(`growth${i}`, mat, x, z, w, d, 0.02 + (i % 3) * 0.004, yaw);
+
+// Grow-rack rows (cover lines). Racks are 1.94 m wide at 2.6 m tall; each row runs along Z.
+function rackRow(x: number, z0: number, n: number): void {
+  for (let i = 0; i < n; i++) {
+    props.push({ asset: 'meshy.props.grow_rack', pos: V(x, 0, z0 + i * 1.94), yaw: Math.PI / 2, height: 2.6, collider: BOXC(1.94, 2.6, 0.9) });
+  }
+}
+// Great Farm: the centre aisle (x 120..132) stays open end to end; cross aisles at z -22..-4 and around z 8.
+for (const x of [98, 116, 136, 154]) {
+  rackRow(x, -46, 7);
+  rackRow(x, 8, 6);
+}
+for (const x of [104, 148]) rackRow(x, -24, 5);
+// Nursery: two short rows either side of the way through.
+rackRow(94, 54, 4);
+rackRow(124, 56, 5);
+rackRow(124, 78, 5);
+// Overhead grow lamps above the rows and aisles (non-colliding).
+for (const [x, z] of [[98, -40], [98, 14], [116, -40], [116, 14], [136, -40], [136, 14], [154, -40], [154, 14], [126, -22], [126, 22], [104, -18], [148, -18]] as const) {
+  props.push({ asset: 'meshy.props.lamp_array', pos: V(x, 6.4, z), yaw: Math.PI / 2, height: 1.5, collider: null });
+}
+for (const [x, z] of [[96, 62], [120, 62], [108, 82], [100, -98], [136, -98], [100, -134], [136, -134]] as const) {
+  props.push({ asset: 'meshy.props.lamp_array', pos: V(x, 6.4, z), yaw: 0, height: 1.5, collider: null });
+}
+// Pump Hall: tank farm cover; tanks in the nursery corners.
+for (const [x, z] of [[96, -96], [99, -96], [134, -108], [137, -108], [96, -126], [99, -126], [134, -130], [137, -130], [145, -88], [88, -131]] as const) {
+  props.push({ asset: 'meshy.props.irrigation_tank', pos: V(x, 0, z), yaw: x * 0.7, height: 3.4, collider: CYL(3.4, 0.95) });
+}
+for (const [x, z] of [[88, 92], [128, 92], [90, -56], [163, -56], [163, 34]] as const) {
+  props.push({ asset: 'meshy.props.irrigation_tank', pos: V(x, 0, z), yaw: z, height: 3.4, collider: CYL(3.4, 0.95) });
+}
+// Infested planters: knee-high cover in the aisles and along the walls.
+for (const [x, z, yaw] of [
+  [122, 4, 0.2], [131, -30, -0.3], [121, -52, 0.4], [106, 32, 0], [146, 32, 0.1], [92, -34, 1.6], [160, -36, 1.5], [92, 70, 1.6], [116, 90, 0.2],
+  [110, -92, 0.5], [128, -118, -0.4], [108, -146, 0], [146, -118, 1.6], [88, -112, 1.5],
+] as const) {
+  props.push({ asset: 'meshy.props.infested_planter', pos: V(x, 0, z), yaw, height: 0.9, collider: BOXC(2.66, 0.9, 1.13) });
+}
+// Lumen growth bursting out of corners.
+for (const [x, z, h] of [
+  [86.5, -59, 2.6], [165.5, -59, 3], [165.5, 35, 2.2], [86.5, 35, 2], [86, 50, 1.8], [130, 50, 2.2], [86, -82.5, 2], [150, -150, 3], [150, -83, 2.2],
+] as const) {
+  props.push({ asset: 'meshy.props.lumen_growth', pos: V(x, 0, z), yaw: x + z, height: h, collider: CYL(h, h * 0.35) });
+}
+// Sealed vault doors: the yard exit, the refinery exit, and the four seed-lock bays.
+dress('vault_door', 35, 79, 6, null, -Math.PI / 2); // front faces the yard
+dress('vault_door', 42, -145, 6, null, Math.PI / 2);
+for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as const) dress('vault_door', x, z, 3.4, null, Math.PI / 2);
+
+// Ashfall set dressing: spore pods on their vents, feeders, stim pylons at the doors, pipework, valves, lamps.
+{
+  const put = (asset: string, x: number, z: number, h: number, collider: PropDef['collider'], yaw = 0): void => {
+    props.push({ asset: `ashfall.props.${asset}`, pos: V(x, 0, z), yaw, height: h, collider });
+  };
+  for (const [x, z] of [[126, 12], [100, -9], [152, -9], [126, -36], [128, -104]] as const) put('spore_nest', x, z, 0.6, null, x);
+  for (const [x, z] of [[91, 33], [161, 32], [147, -146], [89, -90]] as const) put('spore_feeder', x, z, 2.4, CYL(2.4, 1.3), z);
+  for (const [x, z] of [[97, 36], [123, 36], [100, -60], [128, -60], [100, -82], [128, -82]] as const) put('stim_pylon', x, z, 2.6, CYL(2.6, 0.32));
+  for (const [x, z, yaw] of [
+    [96, 94.7, 0], [120, 94.7, 0], [92, 36.7, 0], [158, 36.7, 0], [94, -60.7, 0], [156, -60.7, 0],
+    [106, -151, 0], [132, -151, 0], [150.8, -100, Math.PI / 2], [150.8, -120, Math.PI / 2], [130.8, 90, Math.PI / 2],
+  ] as const) put('pipe_section', x, z, 1.2, BOXC(6, 1.2, 1.11), yaw);
+  for (const [x, z, yaw] of [[94, 49.2, 0], [134, -80.9, Math.PI], [85, -135, Math.PI / 2], [85, 66, Math.PI / 2]] as const)
+    put('control_terminal', x, z, 1.6, BOXC(0.88, 1.6, 0.68), yaw);
+  for (const [x, z, yaw] of [[130.6, 66, -Math.PI / 2], [150.6, -138, -Math.PI / 2], [85.4, -12, Math.PI / 2], [166.6, -4, -Math.PI / 2]] as const)
+    put('coolant_valve', x, z, 1.4, BOXC(1.23, 1.4, 1.67), yaw);
+  for (const [x, z] of [
+    [48, 74.8], [70, 83.2], [54, -150.2], [72, -139.8], [101, 39], [119, 47], [103, -78.6], [125, -63.4],
+    [85.2, 95.2], [130.8, 49.2], [85.2, -81.2], [150.8, -151.2],
+  ] as const) put('emergency_light', x, z, 3.2, CYL(3.2, 0.25));
+}
+
 // Outer invisible boundary walls (safety net around the playable envelope), derived from BOUNDS.
 {
   const bx = (BOUNDS.min.x + BOUNDS.max.x) / 2;
@@ -576,13 +773,13 @@ dress('blast_gate', -42, -145, 5.6, null, Math.PI / 2);
 landmarks.push({ asset: 'prop.the_pillar', pos: V(0, 0, -310), height: 70 });
 landmarks.push({ asset: 'prop.giant_crane', pos: V(0, 0, -48), height: 35 });
 for (const [x, z, h] of [
-  [-62, 100, 16], [66, 112, 18], [-66, 20, 17], [70, -12, 16], [-80, -70, 18], [82, -100, 16],
+  [-62, 100, 16], [66, 112, 18], [-66, 20, 17], [64, -12, 16], [-80, -70, 18], [200, -100, 16],
   [-78, -166, 17], [80, -170, 16], [-62, -215, 18], [64, -225, 16], [-40, -300, 19], [44, -296, 18],
 ] as const) {
   landmarks.push({ asset: 'env.smokestack', pos: V(x, 0, z), height: h, yaw: x * 0.1 });
 }
 for (const [x, z] of [
-  [-262, 50], [135, 40], [-268, -70], [145, -90], [-252, -200], [125, -200], [-100, -300], [110, -310], [0, -360],
+  [-262, 50], [250, 40], [-268, -70], [255, -90], [-252, -200], [125, -200], [-100, -300], [110, -310], [0, -360],
 ] as const) {
   landmarks.push({ asset: 'prop.refinery_silhouette', pos: V(x, 0, z), height: 45, yaw: z * 0.01 });
 }
@@ -617,6 +814,15 @@ const cinderLanes: LaneDef[] = [
   lane('cinder_n', 'NORTH DUNES', [V(-150, 0, -163), V(-120, 0, -163), V(-100, 0, -160)], [V(-135, 0, -128), V(-128, 0, -100), V(-122, 0, -72)]),
   lane('cinder_emerge', 'THE ASH', [V(-125, 0, -48), V(-150, 0, -40), V(-132, 0, -76), V(-120, 0, -20)], []),
   lane('cinder_air', 'AIR - OPEN ASH', [V(-160, 18, 70), V(-200, 18, -20), V(-150, 18, -160)], [V(-140, 12, -40)], true),
+];
+const vaultLanes: LaneDef[] = [
+  lane('vault_nursery', 'NURSERY - REAR', [V(88, 0, 87), V(128, 0, 87), V(116, 0, 70)], [V(110, 0, 56), V(110, 0, 42), V(116, 0, 28)]),
+  lane('vault_w1', 'WEST SEED LOCK 1', [V(77, 0, 23), V(77, 0, 27), V(79, 0, 25)], [V(87, 0, 25), V(94, 0, 25), V(108, 0, 3)]),
+  lane('vault_w2', 'WEST SEED LOCK 2', [V(77, 0, -47), V(77, 0, -43), V(79, 0, -45)], [V(87, 0, -45), V(92, 0, -50), V(122, 0, -50)]),
+  lane('vault_e1', 'EAST SEED LOCK 1', [V(175, 0, 23), V(175, 0, 27), V(173, 0, 25)], [V(165, 0, 25), V(158, 0, 25), V(144, 0, 3)]),
+  lane('vault_e2', 'EAST SEED LOCK 2', [V(175, 0, -47), V(175, 0, -43), V(173, 0, -45)], [V(165, 0, -45), V(160, 0, -50), V(130, 0, -50)]),
+  lane('vault_pumps', 'PUMP HALL', [V(92, 0, -112), V(146, 0, -100), V(120, 0, -140)], [V(114, 0, -86), V(114, 0, -66), V(122, 0, -50)]),
+  lane('vault_air', 'AIR - GALLERIES', [V(92, 9, -54), V(160, 9, -54), V(126, 10, 32)], [V(126, 8, -22)], true),
 ];
 const approachLanes: LaneDef[] = [
   lane('appr_west', 'WEST FLANK', [V(-40, 0, -147), V(-40, 0, -143)], [V(-32, 0, -145), V(-22, 0, -140), V(-8, 0, -134)]),
@@ -682,6 +888,23 @@ const pickups: PickupDef[] = [
   { kind: 'ammo_coil', pos: V(-106, 0, -148), amount: 90, afterArena: 'cinder' },
   { kind: 'ammo_arc', pos: V(-110, 0, -142), amount: 16, afterArena: 'cinder' },
   { kind: 'armor', pos: V(-92, 0, -142), amount: 25, afterArena: 'cinder' },
+  // Hydroponic Vaults: the nursery, then around the Great Farm (aisles and galleries).
+  { kind: 'ammo_arc', pos: V(116, 0, 84), amount: 10 },
+  { kind: 'ammo_coil', pos: V(94, 0, 3), amount: 70 },
+  { kind: 'ammo_coil', pos: V(158, 0, 3), amount: 70 },
+  { kind: 'ammo_coil', pos: V(126, 0, -40), amount: 70 },
+  { kind: 'ammo_coil', pos: V(126, 0, 30), amount: 70 },
+  { kind: 'ammo_arc', pos: V(92, 0, -20), amount: 10 },
+  { kind: 'ammo_arc', pos: V(160, 0, -20), amount: 10 },
+  { kind: 'health', pos: V(87, 4.8, -9), amount: 30 },
+  { kind: 'health', pos: V(165, 4.8, -9), amount: 30 },
+  { kind: 'health', pos: V(126, 0, -56), amount: 30 },
+  // After the Vaults (the cache stands by the Pump Hall exit).
+  { kind: 'health', pos: V(100, 0, -142), amount: 50, afterArena: 'vaults' },
+  { kind: 'ammo_coil', pos: V(94, 0, -148), amount: 90, afterArena: 'vaults' },
+  { kind: 'ammo_coil', pos: V(104, 0, -148), amount: 90, afterArena: 'vaults' },
+  { kind: 'ammo_arc', pos: V(108, 0, -140), amount: 16, afterArena: 'vaults' },
+  { kind: 'armor', pos: V(90, 0, -141), amount: 25, afterArena: 'vaults' },
   // Relay approach, inside the fight.
   { kind: 'ammo_coil', pos: V(-25, 0, -132), amount: 60 },
   { kind: 'ammo_coil', pos: V(25, 0, -132), amount: 60 },
@@ -714,6 +937,12 @@ const hazards: HazardDef[] = [
   { id: 'pit_mid', kind: 'ember_pit', pos: V(-146, 0, -72), radius: 4, period: 9.5, warn: 1.5, active: 1.6, offset: 5, damagePerSec: 26 },
   { id: 'pit_road', kind: 'ember_pit', pos: V(-132, 0, -30), radius: 3, period: 8, warn: 1.5, active: 1.4, offset: 2, damagePerSec: 24 },
   { id: 'pit_north', kind: 'ember_pit', pos: V(-152, 0, -128), radius: 3.5, period: 9, warn: 1.5, active: 1.6, offset: 6, damagePerSec: 24 },
+  // Hydroponic Vaults: spore pods in the Great Farm (away from the lane spawns).
+  { id: 'spore_farm_s', kind: 'spore_vent', pos: V(126, 0, 12), radius: 3.5, period: 10, warn: 1.5, active: 3, offset: 0, damagePerSec: 12 },
+  { id: 'spore_farm_w', kind: 'spore_vent', pos: V(100, 0, -9), radius: 3, period: 9, warn: 1.5, active: 2.5, offset: 4, damagePerSec: 12 },
+  { id: 'spore_farm_e', kind: 'spore_vent', pos: V(152, 0, -9), radius: 3, period: 9, warn: 1.5, active: 2.5, offset: 7, damagePerSec: 12 },
+  { id: 'spore_farm_n', kind: 'spore_vent', pos: V(126, 0, -36), radius: 3.5, period: 11, warn: 1.5, active: 3, offset: 2, damagePerSec: 12 },
+  { id: 'spore_pumps', kind: 'spore_vent', pos: V(128, 0, -104), radius: 3, period: 10, warn: 1.5, active: 3, offset: 5, damagePerSec: 12 },
 ];
 vent('vent_shortcut', 0, -62);
 vent('vent_entry', -8, -26);
@@ -872,8 +1101,12 @@ const signs: SignDef[] = [
   { pos: V(-6, 3.4, 134.2), yaw: 0, width: 5, height: 1.6, style: 'stencil', lines: ['RECOVERY TEAM 7', 'DEPLOYMENT PAD', 'FOLLOW THE SIGNAL NORTH'] },
   { pos: V(-14.4, 2.2, 97), yaw: Math.PI / 2, width: 3.2, height: 1.4, style: 'stencil', lines: ['SIDEARM LOCKER', 'ARC SCATTERGUN - ISSUE 2', 'TAKE IT. YOU WILL NEED IT.'] },
   { pos: V(-14, 3.6, 30.7), yaw: 0, width: 5.5, height: 1.6, style: 'warning', lines: ['MAIN GATE - LINE 5', 'DO NOT OPEN VALVE 6', 'WHATEVER COMES OUT IS NOT COOLANT'] },
-  { pos: V(0, 4.5, 30.7), yaw: 0, width: 5, height: 1.4, style: 'stencil', lines: ['NORTH GATE - SLAG FIELDS', 'LINE 5. VENTS CYCLE.', 'WEST GATE LOCKS BEHIND YOU'] },
-  { pos: V(-34.3, 4.5, 52), yaw: Math.PI / 2, width: 5, height: 1.4, style: 'stencil', lines: ['WEST GATE - ROUTE 7', 'CINDER FLATS. OPEN ASH.', 'NORTH GATE LOCKS BEHIND YOU'] },
+  { pos: V(0, 4.5, 30.7), yaw: 0, width: 5, height: 1.4, style: 'stencil', lines: ['NORTH GATE - SLAG FIELDS', 'LINE 5. VENTS CYCLE.', 'THE OTHER GATES LOCK'] },
+  { pos: V(-34.3, 4.5, 52), yaw: Math.PI / 2, width: 5, height: 1.4, style: 'stencil', lines: ['WEST GATE - ROUTE 7', 'CINDER FLATS. OPEN ASH.', 'THE OTHER GATES LOCK'] },
+  { pos: V(34.3, 4.5, 79), yaw: -Math.PI / 2, width: 5, height: 1.4, style: 'stencil', lines: ['EAST STAIR - HYDROPONICS', 'VAULTS, LEVEL -3', 'THE OTHER GATES LOCK'] },
+  { pos: V(62, 3.6, 74.2), yaw: 0, width: 4, height: 1.3, style: 'scrawl', lines: ['IT IS WARM DOWN THERE.', 'THE PLANTS TURN TO LOOK.'] },
+  { pos: V(110, 9, 38.7), yaw: 0, width: 7, height: 1.8, style: 'warning', lines: ['GREAT FARM', 'SPORE COUNT CRITICAL', 'SEED LOCKS UNSEALED'] },
+  { pos: V(84.7, 3.4, -145), yaw: Math.PI / 2, width: 3.6, height: 1.2, style: 'stencil', lines: ['SERVICE TUNNEL 9', 'RELAY APPROACH'] },
   { pos: V(-62, 3.2, 47.6), yaw: 0, width: 4, height: 1.3, style: 'scrawl', lines: ['ROUTE 7', 'THE GROUND MOVES OUT THERE.', 'DO NOT STAND STILL.'] },
   { pos: V(-94, 4.4, 46.6), yaw: 0, width: 4.5, height: 1.4, style: 'warning', lines: ['CINDER FLATS', 'NO WALLS. NO COVER. NO RESCUE.'] },
   { pos: V(-60, 3.2, -150.4), yaw: 0, width: 4, height: 1.3, style: 'stencil', lines: ['ROUTE 7 - REFINERY GATE 9', 'RELAY APPROACH AHEAD'] },
@@ -920,6 +1153,14 @@ const radio: LevelDef['radio'] = [
     lines: [{ speaker: 'DISPATCH', text: 'Route 7 rejoins the refinery at the next gate. The relay approach is behind it.' }],
   },
   {
+    pos: V(60, 0, 79),
+    lines: [{ speaker: 'DISPATCH', text: 'Hydroponics fed the whole district. No one has answered from down there in nine days.' }],
+  },
+  {
+    pos: V(110, 0, 56),
+    lines: [{ speaker: 'OPERATOR 4', text: 'The seed locks are open. Whatever grew in there, it did not stay in the trays.' }],
+  },
+  {
     pos: V(0, 0, -104),
     lines: [
       { speaker: 'RELAY 9', text: '...recovery... recovery... send recovery... uplink open... 71 percent...' },
@@ -939,6 +1180,29 @@ const radio: LevelDef['radio'] = [
     lines: [{ speaker: 'DISPATCH', text: 'Uplink is yours. Hold the relay. Then run north.' }],
   },
 ];
+
+const VAULTS_HAZE = {
+  fogColor: 0x23463a,
+  fogDensity: 0.016,
+  ambientColor: 0xb4e4c8,
+  ambientIntensity: 1.5,
+  sunColor: 0xa8e0bc,
+  sunIntensity: 0,
+  skyTop: 0x23463a,
+  skyHorizon: 0x23463a,
+  particleColor: 0x8aff6a,
+  particleDensity: 1,
+  interior: true,
+};
+
+/** Mid-run weapon racks. The run floats the held weapon over each; the locker itself is a prop. */
+const WEAPON_RACKS: NonNullable<LevelDef['racks']> = [
+  { arena: 'slag', weapon: 'furnace_lobber', pos: V(7, 0, -74), yaw: -Math.PI / 2 },
+  { arena: 'cinder', weapon: 'rivet_lance', pos: V(-117, 0, -34), yaw: Math.PI / 2 },
+  { arena: 'vaults', weapon: 'lumen_splicer', pos: V(104, 0, 72), yaw: 0 },
+  { arena: 'approach', weapon: 'induction_array', pos: V(-14, 0, -140), yaw: Math.PI / 2 },
+];
+for (const r of WEAPON_RACKS) props.push({ asset: 'meshy.props.weapon_rack_t25', pos: r.pos, yaw: r.yaw, height: 1.5, collider: null });
 
 export const REFINERY: LevelDef = {
   name: 'Refinery District - Relay 9',
@@ -975,6 +1239,15 @@ export const REFINERY: LevelDef = {
       objective: 'Cross the Cinder Flats. Keep moving: the ash is not empty.',
     },
     {
+      id: 'vaults',
+      name: 'Hydroponic Vaults',
+      trigger: { min: V(100, 0, 39), max: V(120, 6, 47) },
+      bounds: { min: V(73, -30, -153), max: V(180, 60, 98) },
+      lanes: vaultLanes,
+      cache: V(96, 0, -145),
+      objective: 'Purge the Hydroponic Vaults. The overgrowth is awake.',
+    },
+    {
       id: 'approach',
       name: 'Relay Approach',
       trigger: { min: V(-20, 0, -136), max: V(20, 10, -122) },
@@ -996,6 +1269,8 @@ export const REFINERY: LevelDef = {
   pickups,
   hazards,
   weaponRack: { pos: V(-12, 0, 97), yaw: 0, weapon: 'arc_scattergun' },
+  // New weapons, one rack per mid-branch arena plus the relay approach (docs/vaults-weapons-bosses-plan.md).
+  racks: WEAPON_RACKS,
   relay: { pos: V(0, PLAT_Y, -226.5), interactRadius: 3.5, shutdownTime: 14, arena: 'relay' },
   extraction: { pos: V(0, 0, -258), radius: 4.5 },
   radio,
@@ -1020,6 +1295,15 @@ export const REFINERY: LevelDef = {
       particleColor: 0xb8bfcc,
       particleDensity: 1.5,
     },
+    // Hydroponic Vaults: humid green-white haze under grow lamps (Ashfall hydroponicVaults.ts, lifted for an
+    // interior; same values as VAULTS_LOOK in render/atmosphere.ts). Stairwell and exit tunnel share the look.
+    ...(
+      [
+        ['vaults', 73, -154, 180, 98],
+        ['vaults_stair', 42, 73, 73, 85],
+        ['vaults_exit', 46, -153, 73, -137],
+      ] as const
+    ).map(([id, x0, z0, x1, z1]) => ({ id, min: V(x0, -30, z0), max: V(x1, 60, z1), blend: 6, ...VAULTS_HAZE })),
   ],
-  branches: [{ id: 'mid', arenas: ['slag', 'cinder'] }],
+  branches: [{ id: 'mid', arenas: ['slag', 'cinder', 'vaults'] }],
 };

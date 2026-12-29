@@ -17,8 +17,9 @@ import { SIM_DT } from '../sim/types';
 import type { EnemyRenderState, PickupRenderState, ProjectileRenderState } from '../render/types';
 import type { DraftView, OwnedCardView, RunSetup } from '../ui/types';
 import { Rng } from '../core/rng';
-import { ENCOUNTERS } from '../content/encounters';
-import { AMMO_OF, AMMO_PICKUP, BASE_PLAYER, MAIN_WEAPONS, WEAPONS } from '../content/weapons';
+import { ENCOUNTERS, type RelayBoss } from '../content/encounters';
+import { isBoss } from '../content/enemies';
+import { AMMO_OF, AMMO_OF_PICKUP, AMMO_PICKUP, AMMO_PICKUP_KIND, BASE_PLAYER, MAIN_WEAPONS, WEAPONS } from '../content/weapons';
 import {
   CardRuntime,
   CardState,
@@ -47,6 +48,8 @@ export interface PlayerTarget {
   readonly vel: Vec3;
   readonly alive: boolean;
   hurt(amount: number, from: Vec3): void;
+  root?(seconds: number, mul: number): void;
+  readonly dashing?: boolean;
 }
 
 export interface EnemyManagerApi {
@@ -80,31 +83,42 @@ export interface DirectorApi {
 
 export interface RunFactories {
   createEnemies(level: LevelDef, phys: PhysicsWorld, rng: Rng, emit: (e: GameEvent) => void): EnemyManagerApi;
-  createDirector(level: LevelDef, enemies: EnemyManagerApi, rng: Rng, emit: (e: GameEvent) => void): DirectorApi;
+  createDirector(level: LevelDef, enemies: EnemyManagerApi, rng: Rng, emit: (e: GameEvent) => void, relayBoss?: RelayBoss): DirectorApi;
 }
 
 export interface RunOptions {
   level: LevelDef;
   seed: string;
   starter: MainWeaponId;
+  /** Dev (`?boss=`): overrides the seeded relay boss. */
+  boss?: RelayBoss | null;
   /** Dev: debug loadout key from DEBUG_LOADOUTS (also skips the deployment draft). */
   loadout?: string | null;
+  /** Dev (`?give=`): start holding this main weapon. */
+  give?: MainWeaponId | null;
   /** Dev: start at an arena with earlier gates open (skips the deployment draft). */
-  skipTo?: 'yard' | 'slag' | 'cinder' | 'approach' | 'relay' | null;
-  /** Dev: which branch alternative `skipTo` assumes was taken (default 'slag'; `skipTo: 'cinder'` implies cinder). */
-  branch?: 'slag' | 'cinder' | null;
+  skipTo?: 'yard' | 'slag' | 'cinder' | 'vaults' | 'approach' | 'relay' | null;
+  /** Dev: which branch alternative `skipTo` assumes was taken (default 'slag'; `skipTo` a branch arena implies it). */
+  branch?: 'slag' | 'cinder' | 'vaults' | null;
 }
 
 // ---------------------------------------------------------------------------
 
 /** Reward index opened by the supply cache of each arena (relay has no cache). */
-export const ARENA_REWARD: Record<string, number> = { yard: 1, slag: 2, cinder: 2, approach: 3 };
+export const ARENA_REWARD: Record<string, number> = { yard: 1, slag: 2, cinder: 2, vaults: 2, approach: 3 };
 
 /** Dispatch line when the yard clears and two exits open (branch fork). */
-const FORK_LINE = 'Two ways out of the yard. North gate: the Slag Fields, vents and a lot of bodies. West gate: Route 7 and the Cinder Flats, open ash. Both end at the relay approach. Pick one. The other gate locks behind you.';
+const FORK_LINE = 'Three ways out of the yard. North gate: the Slag Fields, vents and a lot of bodies. West gate: Route 7 and the Cinder Flats, open ash. East stair: the Hydroponic Vaults, overgrown and close. All end at the relay approach. Pick one. The other gates lock behind you.';
 
 /** Ash storm timing. Ambient gusts always roll through the Flats; storm waves add a full gust. */
 const STORM = { ambientPeriod: 43, ambientMax: 0.3, rise: 2.5, fall: 4, edge: 12 };
+
+const COLOSSUS_COPY: Record<string, string> = {
+  'Loader 3 is on that platform. Lumen got into the drive. It is still working.':
+    'Something is burning on that platform. The Smelters fed one of their own to the furnace, and it walked back out.',
+  'Loader 3 still has its keys. The Lumen found them first. Aim for the joint.':
+    'It was a man once. Jump the ring when it hits the deck, and shoot the furnace while it cools.',
+};
 
 const TUNING = {
   pickupRadius: 1.7,
@@ -162,6 +176,8 @@ export class Run {
   readonly cardRuntime: CardRuntime;
   readonly draftSystem: DraftSystem;
   readonly enemies: EnemyManagerApi;
+  /** Seeded relay boss (own RNG fork, so it never shifts drafts or spawns). */
+  readonly relayBoss: RelayBoss;
   readonly director: DirectorApi;
   readonly player: Player;
   readonly weapons: WeaponSystem;
@@ -181,6 +197,8 @@ export class Run {
   /** Open draft (sim is frozen while set). */
   draft: { offer: DraftOffer; arena: string | null } | null = null;
   rackHasWeapon = true;
+  /** Mid-run racks and what each holds now (a swapped-out weapon stays behind; null once salvaged). */
+  readonly racks: { pos: Vec3; weapon: MainWeaponId | null }[];
   relay = { progress: 0, active: false, done: false };
   extractionActive = false;
   readonly pickups: PickupEntity[] = [];
@@ -225,8 +243,10 @@ export class Run {
     this.draftSystem = new DraftSystem(this.rngDraft);
     const emit = (e: GameEvent): void => this.emit(e);
     this.enemies = factories.createEnemies(opts.level, phys, this.rngSpawns.fork('enemies'), emit);
-    this.director = factories.createDirector(opts.level, this.enemies, this.rngSpawns, emit);
+    this.relayBoss = opts.boss ?? (this.rng.fork('boss').chance(0.5) ? 'colossus' : 'loader');
+    this.director = factories.createDirector(opts.level, this.enemies, this.rngSpawns, emit, this.relayBoss);
 
+    this.racks = (opts.level.racks ?? []).map((r) => ({ pos: r.pos, weapon: r.weapon }));
     this.player = new Player(phys, computePlayerStats(BASE_PLAYER, this.cards), opts.level.playerStart, opts.level.killY, emit);
     this.rackWeapon = opts.starter === opts.level.weaponRack.weapon ? MAIN_WEAPONS.find((w) => w !== opts.starter)! : opts.level.weaponRack.weapon;
 
@@ -301,6 +321,17 @@ export class Run {
       this.player.prevPos = { ...this.player.pos };
       this.player.yaw = 0;
     }
+    if (opts.give && this.weapons.takeMain(opts.give)) {
+      this.syncEquipped();
+      this.weapons.switchTo(opts.give);
+    }
+  }
+
+  /** The card layer's equipped list follows the weapon slots (covenants are offered for what is held). */
+  private syncEquipped(): void {
+    for (const w of [...this.cards.equipped]) if (!this.weapons.owns(w)) this.cards.unequip(w);
+    for (const w of this.weapons.mains) this.cards.equip(w);
+    this.cardsChanged();
   }
 
   /** Commits the run to a branch arena: its siblings' triggers die and gates that lock on it close for good. */
@@ -453,6 +484,10 @@ export class Run {
         return p.alive;
       },
       hurt: (amount, from) => p.hurt(amount, from),
+      root: (seconds, mul) => p.root(seconds, mul),
+      get dashing() {
+        return p.dashing;
+      },
     };
   }
 
@@ -476,6 +511,8 @@ export class Run {
         : { ...NO_INPUT, yaw: input.yaw, pitch: input.pitch },
       dt,
     );
+    // A held charge must not fire when the player goes down.
+    if (!alive) this.weapons.cancelActions();
     this.weapons.step(
       dt,
       alive ? { fireHeld: input.fireHeld, firePressed: input.firePressed, reload: input.reload, slot1: input.slot1, slot2: input.slot2, backup: input.backup } : NO_WEAPON_INPUT,
@@ -518,7 +555,7 @@ export class Run {
       if (p.x >= t.min.x && p.x <= t.max.x && p.y >= t.min.y - 0.5 && p.y <= t.max.y && p.z >= t.min.z && p.z <= t.max.z) {
         this.started.add(a.id);
         this.director.startArena(a.id);
-        this.emit({ type: 'objective', text: a.objective });
+        this.emit({ type: 'objective', text: this.bossText(a.objective) });
         for (const g of this.phys.gates) if (g.closesOn === a.id) this.setGate(g.key, false);
         this.commitBranch(a.id);
       }
@@ -544,7 +581,7 @@ export class Run {
     } else if (announce) {
       const fork = this.phys.gates.filter((g) => g.opensAfter === id && g.locksOn?.length).length >= 2;
       const next = fork
-        ? 'Open the supply cache, then pick a gate: north to the Slag Fields or west to Route 7 and the Cinder Flats.'
+        ? 'Open the supply cache, then pick a way: north to the Slag Fields, west to Route 7 and the Cinder Flats, or east down to the Hydroponic Vaults.'
         : cache ? 'Open the supply cache, then push on.' : 'Push on.';
       this.emit({ type: 'objective', text: `Sector clear. ${next}` });
       if (fork) this.emit({ type: 'subtitle', speaker: 'DISPATCH', text: FORK_LINE, duration: 9 });
@@ -567,7 +604,7 @@ export class Run {
   }
 
   private maybeDrop(kind: EnemyKind, pos: Vec3): void {
-    if (kind === 'loader') return;
+    if (isBoss(kind)) return;
     const r = this.rngPickups;
     const roll = r.next();
     const where = { x: pos.x, y: pos.y + 0.3, z: pos.z };
@@ -577,7 +614,7 @@ export class Run {
       const i = r.weightedIndex(weights);
       const w = owned[Math.max(0, i)] ?? this.starter;
       const type = AMMO_OF[w];
-      this.spawnPickup(type === 'coil_cells' ? 'ammo_coil' : 'ammo_arc', where, Math.round(AMMO_PICKUP[type] * 0.5), TUNING.dropLife);
+      this.spawnPickup(AMMO_PICKUP_KIND[type], where, Math.round(AMMO_PICKUP[type] * 0.5), TUNING.dropLife);
     } else if (roll < TUNING.dropAmmoChance + TUNING.dropHealthChance) {
       this.spawnPickup('health', where, 10, TUNING.dropLife);
     }
@@ -608,8 +645,12 @@ export class Run {
     const mul = this.player.stats.pickupAmmoMul;
     switch (p.kind) {
       case 'ammo_coil':
-      case 'ammo_arc': {
-        const type: AmmoType = p.kind === 'ammo_coil' ? 'coil_cells' : 'arc_charges';
+      case 'ammo_arc':
+      case 'ammo_rivet':
+      case 'ammo_cell':
+      case 'ammo_canister':
+      case 'ammo_lumen': {
+        const type: AmmoType = AMMO_OF_PICKUP[p.kind]!;
         const r = this.weapons.addAmmoPickup(type, mul, p.amount > 0 ? p.amount : undefined);
         if (!r || r.added <= 0) return false;
         this.emit({ type: 'pickup', item: p.kind, amount: r.added, pos: p.pos });
@@ -665,6 +706,35 @@ export class Run {
 
   // -- interactions --------------------------------------------------------
 
+  /** Rack prompt for the current loadout. */
+  private rackPrompt(w: MainWeaponId): string {
+    if (this.weapons.pact) return '[E] SALVAGE RACK WEAPON';
+    const full = this.weapons.mains.length >= 2;
+    const cur = this.weapons.current;
+    const dropped = full ? (cur === 'service_emitter' ? this.weapons.lastMainWeapon : cur) : null;
+    return `[E] TAKE ${WEAPONS[w].name.toUpperCase()}${dropped ? ` (LEAVES ${WEAPONS[dropped].name.toUpperCase()})` : ''}`;
+  }
+
+  /** Takes a mid-run rack's weapon (or converts it under a pact). */
+  takeRack(index: number): void {
+    const rack = this.racks[index];
+    const w = rack?.weapon;
+    if (!rack || !w || this.weapons.owns(w)) return;
+    if (this.weapons.pact) {
+      const c = this.weapons.pactWeaponConversion();
+      if (!c) return;
+      this.salvage += c.salvage;
+      rack.weapon = null;
+      this.emit({ type: 'pickup', item: 'weapon_converted', amount: c.ammo, pos: rack.pos });
+      return;
+    }
+    const taken = this.weapons.takeMain(w);
+    if (!taken) return;
+    rack.weapon = taken.dropped;
+    this.syncEquipped();
+    this.emit({ type: 'pickup', item: `weapon_${w}`, amount: 1, pos: rack.pos });
+  }
+
   private takeRackWeapon(silent = false): void {
     const w = this.rackWeapon;
     if (this.weapons.pact) {
@@ -673,9 +743,8 @@ export class Run {
         this.salvage += c.salvage;
         if (!silent) this.emit({ type: 'pickup', item: 'weapon_converted', amount: c.ammo, pos: this.level.weaponRack.pos });
       }
-    } else if (this.weapons.giveMain(w)) {
-      this.cards.equip(w);
-      this.cardsChanged();
+    } else if (this.weapons.takeMain(w)) {
+      this.syncEquipped();
       if (!silent) this.emit({ type: 'pickup', item: `weapon_${w}`, amount: 1, pos: this.level.weaponRack.pos });
     }
     this.rackHasWeapon = false;
@@ -688,9 +757,19 @@ export class Run {
     // Weapon rack.
     const rack = this.level.weaponRack;
     if (this.rackHasWeapon && dist2D(p, rack.pos) <= TUNING.rackRadius && Math.abs(p.y - rack.pos.y) < 2.5) {
-      prompt = this.weapons.pact ? '[E] SALVAGE RACK WEAPON' : `[E] TAKE ${WEAPONS[this.rackWeapon].name.toUpperCase()}`;
+      prompt = this.rackPrompt(this.rackWeapon);
       if (input.interactPressed) {
         this.takeRackWeapon();
+        prompt = null;
+      }
+    }
+
+    for (let i = 0; i < this.racks.length; i++) {
+      const r = this.racks[i]!;
+      if (!r.weapon || dist2D(p, r.pos) > TUNING.rackRadius || Math.abs(p.y - r.pos.y) > 2.5) continue;
+      prompt = this.rackPrompt(r.weapon);
+      if (input.interactPressed) {
+        this.takeRack(i);
         prompt = null;
       }
     }
@@ -750,11 +829,17 @@ export class Run {
     });
   }
 
+  /** Level copy is written for the Cargo Loader; rewords it when the seed put the Pyre Colossus on the relay. */
+  private bossText(text: string): string {
+    if (this.relayBoss !== 'colossus') return text;
+    return COLOSSUS_COPY[text] ?? text.replace('Cargo Loader', 'Pyre Colossus');
+  }
+
   private stepRadio(dt: number): void {
     if (this.radioWait > 0) this.radioWait -= dt;
     if (this.radioWait <= 0 && this.radioQueue.length) {
       const l = this.radioQueue.shift()!;
-      this.emit({ type: 'subtitle', speaker: l.speaker, text: l.text, duration: l.duration });
+      this.emit({ type: 'subtitle', speaker: l.speaker, text: this.bossText(l.text), duration: l.duration });
       this.radioWait = l.duration + 0.4;
     }
   }
@@ -830,7 +915,7 @@ export class Run {
     return this.director.status.cleared.length;
   }
 
-  /** Encounters in a full run: one arena per branch group (4 on either branch). */
+  /** Encounters in a full run: one arena per branch group (4 on every branch). */
   get encountersTotal(): number {
     let n = this.level.arenas.length;
     for (const g of this.level.branches ?? []) n -= Math.max(0, g.arenas.length - 1);
@@ -867,12 +952,24 @@ export class Run {
 
   renderPickups(): PickupRenderState[] {
     const out: PickupRenderState[] = [];
-    for (const p of this.pickups) if (p.active) out.push({ id: p.id, kind: p.kind, pos: p.pos });
+    for (const p of this.pickups) if (p.active) out.push({ id: p.id, kind: this.shownKind(p.kind), pos: p.pos });
+    this.racks.forEach((r, i) => {
+      // Ids below zero: rack weapons (the yard rack is 0). They hover over their lockers.
+      if (r.weapon) out.push({ id: -1 - i, kind: `weapon_${r.weapon}`, pos: { x: r.pos.x, y: r.pos.y + 1.35, z: r.pos.z } });
+    });
     if (this.rackHasWeapon) {
       const r = this.level.weaponRack;
       out.push({ id: 0, kind: `weapon_${this.rackWeapon}`, pos: r.pos });
     }
     return out;
+  }
+
+  /** Ammo nobody carries shows up as what it would turn into (a pact keeps the authored look). */
+  private shownKind(kind: PickupKind): PickupKind {
+    const type = AMMO_OF_PICKUP[kind];
+    if (!type || this.weapons.pact) return kind;
+    const target = this.weapons.ammoTarget(type);
+    return target ? AMMO_PICKUP_KIND[AMMO_OF[target.weapon]] : kind;
   }
 
   get draftsSeen(): number {
