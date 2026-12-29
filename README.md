@@ -83,6 +83,21 @@ The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/musi
 5. **Relay platform.** The Cargo Loader boss has two attacks: a claw sweep and an overhead slam. After each attack its glowing joint is exposed, and it calls in walkers at 66% and 33% health. Hold E at the relay to cut the uplink, then reach extraction.
 6. **Results.** Shows seed, time, encounters cleared, weapons, pact, active cards and kills. You can restart with the same seed or a fresh one.
 
+## Weapons
+
+You start with the Coil Carbine and take the Arc Scattergun from the yard gate rack. Five more weapons hang on racks further in (E takes one in place of the active main), and each has a Covenant card with two pact upgrades. `?give=<id>` starts a dev run holding one; `?loadout=<key>` adds its cards.
+
+| Weapon (`id`) | Rack | Fire model | Loadout |
+|---|---|---|---|
+| Induction Array (`induction_array`) | Conveyor Yard | heat-limited pulse stream with a vent | `array-purge` |
+| Furnace Lobber (`furnace_lobber`) | Slag Fields | fused canisters | `lobber-tar` |
+| **Shear Caster** (`shear_caster`) | Slag Fields | saw blade that ricochets from body to body and off walls | `caster-wheel` |
+| Rivet Lance (`rivet_lance`) | Cinder Flats | hold to charge a piercing line shot | `lance-breaker` |
+| **Tow Harpoon** (`tow_harpoon`) | Cinder Flats | reels in and pins light enemies; double damage on heavy ones | `harpoon-barb` |
+| Lumen Splicer (`lumen_splicer`) | Hydroponic Vaults | chaining tether | `splicer-graft` |
+
+The backup Service Emitter (Q) recharges on its own.
+
 ## Code map
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, damage pipeline, stat formulas and module APIs. Integration notes are in [docs/integration-notes.md](docs/integration-notes.md).
@@ -177,7 +192,7 @@ The following has not been verified here:
 ### Known issues and next tasks
 
 1. **Human playtest on target hardware.** Do one full run per path. Record 1080p p50/p95/p99 frame times in `vite preview` together with browser, GPU, render scale and enemy count. Then tune run length and the Arc Pact path.
-2. **Floating viewmodels by design.** There are no hands or arms in the game. The Service Emitter could still use a better device model.
+2. **Floating viewmodels by design.** There are no hands or arms in the game.
 3. **Meshy meshes are fused.** Coils, jaws and fans cannot move separately, and emissive detail is baked into the albedo.
 4. **Skinned LODs.** Rigged enemies have a single LOD. If profiling shows a cost, add far-distance rigs.
 5. **`skipTo` objective text.** With `skipTo`, the first frame still shows the deployment objective. This only affects the dev flag.

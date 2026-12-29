@@ -39,6 +39,12 @@ Licence: Meshy outputs are owned according to Meshy's terms for the plan the acc
 | `meshy/cards/rupture_relay.webp` | Card illustration: Rupture Relay (Legendary) | concept: nano-banana-2 text-to-image | concept `01a22b83-3dd5-723e-85c3-905f962bfdc9` | 6 | WebP 512×382 px |
 | `meshy/cards/salvage_funnel.webp` | Card illustration: Salvage Funnel | concept: nano-banana-2 text-to-image | concept `01a22b81-01e4-7461-9a39-1588a6982b85` | 6 | WebP 512×382 px |
 | `meshy/cards/step_assist.webp` | Card illustration: Step Assist | concept: nano-banana-2 text-to-image | concept `01a22b81-06ba-72ef-bcf6-afa4bb0a78e6` | 6 | WebP 512×382 px |
+| `meshy/cards/caster_covenant.webp` | Card illustration: Shear Covenant | concept: nano-banana-2 text-to-image | concept `01a2c239-7854-7529-a7a2-756abc56d491` | 6 | WebP 512×382 px |
+| `meshy/cards/flywheel.webp` | Card illustration: Flywheel | concept: nano-banana-2 text-to-image | concept `01a2c239-7c2d-747e-af3a-17b0c41fe671` | 6 | WebP 512×382 px |
+| `meshy/cards/honed_rim.webp` | Card illustration: Honed Rim | concept: nano-banana-2 text-to-image | concept `01a2c239-7f4c-7753-99cb-d9032dd537ae` | 6 | WebP 512×382 px |
+| `meshy/cards/harpoon_covenant.webp` | Card illustration: Winch Covenant | concept: nano-banana-2 text-to-image | concept `01a2c239-823a-7203-8361-2d3b7a825644` | 6 | WebP 512×382 px |
+| `meshy/cards/barbed_line.webp` | Card illustration: Barbed Line | concept: nano-banana-2 text-to-image | concept `01a2c239-8571-76a5-af89-83883dacd663` | 6 | WebP 512×382 px |
+| `meshy/cards/wrecking_tow.webp` | Card illustration: Wrecking Tow | concept: nano-banana-2 text-to-image | concept `01a2c23b-b34b-715c-a9f0-639c9497b834` | 12 (6 on the unused first take) | WebP 512×382 px |
 
 
 ### Enemies
@@ -160,7 +166,9 @@ Licence: Meshy outputs are owned according to Meshy's terms for the plan the acc
 |---|---|---|---|---|---|
 | `meshy/weapons/arc_scattergun.glb` (+ LODs) | Arc Scattergun held viewmodel (pilot; registered as `meshy.weapons.arc_scattergun`, no manifest entry) | concept: nano-banana-2 text-to-image, then image-to-image refine → mesh: meshy-7.1 remesh 30000 | concept `01a22b73-8648-75f6-af0d-d31c4354ea4b`; mesh `01a22b74-7db8-7760-a78a-5d5dc2b8f613` | 42 | embedded WebP textures, max edge 2048 px (verified); meshopt; LOD1/LOD2 (static, no images); 2 LOD files; barrel on X, muzzle at -X, bbox-centre pivot (see manifest) |
 | `meshy/weapons/coil_carbine.glb` (+ LODs) | Coil Carbine (main weapon 1) held viewmodel; replaces text-to-3D public/assets/weapons/coil_carbine.glb | concept: nano-banana-2 text-to-image → mesh: meshy-7.1 remesh 30000 | concept `01a22b7f-b2b3-73a5-8cf1-2a5c5c7aeb56`; mesh `01a22b80-3f25-748f-b5b5-a7d7067b28be` | 36 | embedded WebP textures, max edge 2048 px (verified); meshopt; LOD1/LOD2 (static, no images); 2 LOD files; barrel on X, muzzle at -X, bbox-centre pivot (see manifest) |
-| `meshy/weapons/service_emitter.glb` (+ LODs) | Service Emitter wrist gauntlet (backup, Q), device only, no arm; nozzle at -X, strap loops underneath | concept: nano-banana-2 text-to-image → mesh: meshy-7.1 remesh 30000 | concept `01a22b80-6488-7057-9140-f8fc5f5a392b`; mesh `01a22b81-f388-75af-9277-299204e3b9a3` | 36 | embedded WebP textures, max edge 2048 px (verified); meshopt; LOD1/LOD2 (static, no images); 2 LOD files; barrel on X, muzzle at -X, bbox-centre pivot (see manifest) |
+| `meshy/weapons/shear_caster.glb` | Shear Caster held viewmodel (Slag Fields rack; ricocheting saw blades) | concept: nano-banana-2 text-to-image → mesh: meshy-7.5 remesh 30000 | concept `01a2c22d-e16c-7392-b3c9-9ee20bf0005c`; mesh `01a2c22f-27ca-751d-af27-9bdfaa28304b` | 36 | embedded WebP textures, max edge 2048 px; meshopt; no LOD files; muzzle at -X, bbox-centre pivot |
+| `meshy/weapons/tow_harpoon.glb` | Tow Harpoon held viewmodel (Cinder Flats rack; winch harpoon) | concept: nano-banana-2 text-to-image → mesh: meshy-7.5 remesh 30000 | concept `01a2c22d-e51f-7450-9b28-1a775bc6d1d2`; mesh `01a2c22f-3061-7498-8453-4c3848fb5353` | 36 | embedded WebP textures, max edge 2048 px; meshopt; no LOD files; muzzle at -X, bbox-centre pivot |
+| `meshy/weapons/service_emitter.glb` | Service Emitter (backup, Q): compact pulse tool; replaces the 2026-11-30 wrist gauntlet | concept: nano-banana-2 text-to-image → mesh: meshy-7.5 remesh 30000 | concept `01a2c22d-e81d-7605-9422-7988ee13c88c`; mesh `01a2c22f-3903-70cf-b295-d3c18abbab3d` | 36 | embedded WebP textures, max edge 2048 px; meshopt; no LOD files; muzzle at -X, bbox-centre pivot |
 
 ### Not shipped (`assets-src/meshy/later/**` and alternates)
 
