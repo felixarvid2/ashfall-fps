@@ -293,3 +293,8 @@ The two OFL licence files are shipped alongside the fonts: `public/assets/fonts/
 - **FX.** No particle or effect sprite is shipped in this set. Effects are code-generated.
 - **Sound effects.** All weapon, enemy, player, UI and pickup sounds are synthesized at runtime with the Web Audio API (`src/audio/`). Only the industrial ambience and the refinery and Cinder Flats music tracks are sample files.
 - **Ambience and music.** The ambience, refinery and Cinder Flats music are sample-based, as described above.
+
+## Hydroponic Vaults (2026-12-29)
+- **Ashfall copies, commit `2841758`**, byte-for-byte: `textures/ground/{vault_soil,lab_tiles,fungal_moss,root_mat,overgrown_asphalt}.webp`, `audio/music/hydroponic_vaults.ogg` (`lumen_infested.webp` was already shipped and is identical at this commit).
+- **Ashfall props, commit `2841758`**, run through `scripts/meshy/optimize.mjs --max 512` (textures resized, LODs rebuilt): `props/{spore_nest,spore_feeder,stim_pylon,pipe_section,control_terminal,coolant_valve,emergency_light}.glb`. Meshy text-to-3D by Ashfall; Meshy terms, plan-dependent (verify). Heights from Ashfall `assets/manifest.json`.
+- **Meshy later kit** promoted to `meshy/props/{grow_rack,irrigation_tank,vault_door,infested_planter,lamp_array}.glb` (+ LODs), textures at 512 px. Task ids in `assets-src/meshy/manifest-later2.json` / `manifest-final.json`.
