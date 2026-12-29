@@ -691,6 +691,11 @@ export class EnemiesView {
       f.z += 0.1 * k;
     }
     if (e.breakFlash > 0.02) f.add(this.tmp.set(1.0, 0.8, 0.5).multiplyScalar(e.breakFlash * 0.5));
+    // The Foreman smoulders, so his dark coat does not vanish among the units he wards.
+    if (st.kind === 'slag_foreman') {
+      f.x += 0.09;
+      f.y += 0.025;
+    }
     // Covered by the Foreman: a steady furnace-orange sheen. Regrowing Tender: a green surge.
     if (st.warded) {
       f.x += 0.12;
@@ -866,13 +871,22 @@ export class EnemiesView {
     if (!e.slamRing) {
       e.arcMat = new THREE.MeshBasicMaterial({ color: 0xff8a20, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
       const r = SLAG_FOREMAN.aura!.radius;
-      e.slamRing = new THREE.Mesh(new THREE.RingGeometry(r - 0.22, r, 64).rotateX(-Math.PI / 2), e.arcMat);
+      e.slamRing = new THREE.Mesh(new THREE.RingGeometry(r - 0.4, r, 64).rotateX(-Math.PI / 2), e.arcMat);
       e.slamRing.position.y = 0.09;
       e.slamRing.renderOrder = 3;
       e.group.add(e.slamRing);
     }
-    e.slamRing.visible = st.state !== 'dead' && st.state !== 'spawning';
-    e.arcMat!.opacity = 0.42 + 0.18 * Math.sin(time * 3 + st.id);
+    // The caged furnace on his back burns bright, so he reads as the one to shoot first.
+    if (!e.vent) {
+      e.vent = this.spr(0xff8a20, 1);
+      (e.vent.material as THREE.SpriteMaterial).depthTest = true;
+      e.vent.position.set(0, e.cfg.height * 1.08, 0.3);
+      e.group.add(e.vent);
+    }
+    const on = st.state !== 'dead' && st.state !== 'spawning';
+    e.slamRing.visible = e.vent.visible = on;
+    e.arcMat!.opacity = 0.62 + 0.22 * Math.sin(time * 3 + st.id);
+    e.vent.scale.setScalar(1.5 + 0.2 * Math.sin(time * 7 + st.id));
   }
 
   /** The glow on a Broodback's egg sacs, or the sap surge while a Graft Tender regrows. */

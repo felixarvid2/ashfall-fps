@@ -180,10 +180,12 @@ The following was run and checked on 2026-11-30:
 
   | Branch | Result | At the reward-2 cache | Peak live |
   |---|---|---|---|
-  | Slag Fields | Extracts, 7.8 min | 5.5 min, 100 hp | 60 |
-  | Cinder Flats | Extracts, 10.1 min | 7.3 min, 100 hp | 51 |
+  | Slag Fields | Extracts, 9.7 min | 7.0 min, 100 hp | 60 |
+  | Cinder Flats | Extracts, 12.7 min | 10.2 min, 70 hp | 48 |
+  | Vaults | Extracts, 9.8 min | 7.2 min, 100 hp | 44 |
 
-  The Cinder Flats peak is kept below the Slag swarm's live cap of 76 on purpose. The unassisted Arc Pact bot still dies on both branches. Rewards 2 and 3 offer the same cards on both branches for the same seed and picks; a test asserts this.
+  The Cinder Flats peak is kept below the Slag swarm's live cap of 76 on purpose. The unassisted Arc Pact bot still dies on the Slag Fields and Cinder Flats branches. Rewards 2 and 3 offer the same cards on the Slag and Cinder branches for the same seed and picks; a test asserts this.
+- **Full runs in the browser, all branches (2026-12-29).** `?bot=none&turbo=120` on the dev server: Slag (9:45), Cinder (12:42) and Vaults (9:46) with `boss=colossus`, and Slag with `boss=loader` (9:45), all reached EXTRACTED with zero console errors.
 - **Full run in the browser, Cinder branch.** A full bot run through the Cinder branch in the production build reached EXTRACTED in 9:34; a Slag-branch run on the artifact bundle reached EXTRACTED in 7:51. Both had 4/4 encounters and zero console errors. The artifact bundle (`dist-artifact`) loads in the Flats with no model-load failures; that view, with no enemies, comes to 272 draw calls and 614k triangles.
 - **Full run in the browser, original slice.** The production build ran under `vite preview` in headless Chromium with SwiftShader, using `?bot=none&assist=1&turbo=240`. It went deployment draft → Yard → Slag Fields swarm with Bloaters and Slagborn → approach → Cargo Loader → relay shutdown → extraction → results. Results showed EXTRACTED, 8:21, 4/4 encounters and 252 kills, and the Arc Scattergun unlocked. There were zero console errors. Every request went to the local server; Rapier WASM and the Meshopt decoder are bundled.
 - **Crowd budget.** The walker skins are about 6k triangles and the hound about 8k; they were simplified from 15–21k with no visible loss at eye height. Bloater, Slagborn and Drone are 11–16k.

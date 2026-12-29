@@ -93,6 +93,8 @@ describe('elites in the shipped encounters', () => {
       }
       const waves = ENCOUNTERS[arena]!.waves.filter((w) => w.groups.some((g) => g.kind === kind));
       expect(waves.length).toBeGreaterThan(0);
+      // Late in the arena only: never in the first third of its waves.
+      for (const w of waves) expect(ENCOUNTERS[arena]!.waves.indexOf(w)).toBeGreaterThanOrEqual(Math.floor(ENCOUNTERS[arena]!.waves.length / 3));
       for (const w of waves) {
         expect(w.groups.find((g) => g.kind === kind)!.count).toBeLessThanOrEqual(2);
         expect(w.budget).toBeGreaterThanOrEqual(waveMaxCost(w) * 0.9);
