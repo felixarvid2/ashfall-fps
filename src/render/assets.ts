@@ -4,6 +4,20 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ASSETS } from '../content/assets';
 import { assetUrl } from '../content/assetTypes';
+import type { AssetSets } from './assetSets';
+
+/** Parallel downloads at boot / for background (branch) loading during play. */
+const BOOT_CONCURRENCY = 6;
+const BACKGROUND_CONCURRENCY = 3;
+
+/** A static prop requested before its asset arrived: an empty group filled in on load. */
+interface Deferred {
+  group: THREE.Group;
+  /** Invisible stand-in mesh: keeps the shadow flags the caller sets, to copy onto the real meshes. */
+  probe: THREE.Mesh;
+  height: number;
+  opts: { lod?: boolean; cloneMaterials?: boolean };
+}
 
 const MODELS_AS_JSON = import.meta.env.VITE_MODEL_FORMAT === 'json';
 import { makeCrackEmissive, makeHueEmissive } from './textures';
@@ -113,42 +127,154 @@ export class AssetLibrary {
     return this.texs.get(id) ?? null;
   }
 
-  /** Load everything in the registry that the renderer uses. */
-  async loadAll(onProgress: (f: number, label: string) => void): Promise<void> {
-    const ids = Object.keys(ASSETS).filter((id) => ASSETS[id].kind !== 'audio');
-    const files: { id: string; file: string; lod: boolean }[] = [];
-    for (const id of ids) {
-      const e = ASSETS[id];
-      if (e.kind === 'texture') continue;
-      files.push({ id, file: e.file, lod: false });
-      for (const l of e.lods ?? []) files.push({ id, file: l, lod: true });
+  // ------------------------------------------------------------- loading
+  private jobs = new Map<string, Promise<void>>();
+  private ready = new Set<string>();
+  private queue: string[] = [];
+  private active = 0;
+  private sets: AssetSets | null = null;
+  private deferred = new Map<string, Deferred[]>();
+  /** Assets that may be missing when the level is built (branch-only, not enemies). */
+  private deferrable = new Set<string>();
+
+  /** Fetch one registry entry with its LODs; idempotent. Never rejects. */
+  private loadAsset(id: string): Promise<void> {
+    let job = this.jobs.get(id);
+    if (!job) {
+      job = this.fetchAsset(id);
+      this.jobs.set(id, job);
     }
-    const texIds = ids.filter((id) => ASSETS[id].kind === 'texture');
-    const total = files.length + texIds.length;
+    return job;
+  }
+
+  private async fetchAsset(id: string): Promise<void> {
+    const e = ASSETS[id];
+    if (!e || e.kind === 'audio') return;
+    if (e.kind === 'texture') await this.loadTexture(id);
+    else {
+      const [g] = await Promise.all([this.loadFile(e.file), ...(e.lods ?? []).map((l) => this.loadFile(l))]);
+      if (!g) this.failed.add(id);
+      this.applyEmissiveHint(id);
+    }
+    this.ready.add(id);
+    this.hydrate(id);
+  }
+
+  private async loadNow(ids: readonly string[], onProgress: (f: number, label: string) => void): Promise<void> {
+    // Textures first (needed by every level material).
+    const queue = [...ids].sort((a, b) => Number(ASSETS[b]?.kind === 'texture') - Number(ASSETS[a]?.kind === 'texture'));
+    const total = queue.length;
     let done = 0;
-    const tick = (label: string) => onProgress(++done / total, label);
-    // Load LOD0 files first (needed), LODs after; all in parallel in small batches.
-    const jobs: (() => Promise<void>)[] = [
-      ...texIds.map((id) => async () => {
-        await this.loadTexture(id);
-        tick(id);
-      }),
-      ...files.map((f) => async () => {
-        const g = await this.loadFile(f.file);
-        if (!g && !f.lod) this.failed.add(f.id);
-        tick(f.id);
-      }),
-    ];
-    const queue = jobs.slice();
-    const workers = Array.from({ length: 6 }, async () => {
+    const workers = Array.from({ length: BOOT_CONCURRENCY }, async () => {
       for (;;) {
-        const j = queue.shift();
-        if (!j) return;
-        await j();
+        const id = queue.shift();
+        if (!id) return;
+        await this.loadAsset(id);
+        onProgress(++done / total, id);
       }
     });
     await Promise.all(workers);
-    this.applyEmissiveHints();
+  }
+
+  /** Load everything in the registry that the renderer uses (dev tools / viewers). */
+  loadAll(onProgress: (f: number, label: string) => void): Promise<void> {
+    return this.loadNow(
+      Object.keys(ASSETS).filter((id) => ASSETS[id].kind !== 'audio'),
+      onProgress,
+    );
+  }
+
+  /** Boot: the core set plus the branches in `startArenas`; other branch assets wait for `preloadBranches`. */
+  loadCore(sets: AssetSets, startArenas: readonly string[], onProgress: (f: number, label: string) => void): Promise<void> {
+    this.sets = sets;
+    this.deferrable = new Set([...sets.branch.values()].flat().filter((id) => !sets.enemies.has(id)));
+    return this.loadNow([...new Set([...sets.core, ...startArenas.flatMap((a) => sets.branch.get(a) ?? [])])], onProgress);
+  }
+
+  /** Fetch every branch's assets in the background: enemies first, then the `first` branch's props. */
+  preloadBranches(first: string | null = null): void {
+    if (!this.sets) return;
+    const all = [...this.sets.branch.values()].flat();
+    const preferred = (first && this.sets.branch.get(first)) || [];
+    const ordered = [...all.filter((id) => this.sets!.enemies.has(id)), ...preferred, ...all];
+    this.queue = [...new Set(ordered)].filter((id) => !this.jobs.has(id));
+    this.pump();
+  }
+
+  /**
+   * The run committed to `arena`: fetch what it still misses right away, stop fetching the sibling
+   * branches' props and free their GPU memory (three.js re-uploads from the cached data if a later run,
+   * or a distant view, draws them again). Non-branch arenas are ignored.
+   */
+  commitBranch(arena: string): void {
+    const chosen = this.sets?.branch.get(arena);
+    if (!this.sets || !chosen) return;
+    for (const id of chosen) void this.loadAsset(id);
+    const keep = new Set([...chosen, ...this.sets.enemies]);
+    const dropped = new Set([...this.sets.branch.values()].flat().filter((id) => !keep.has(id)));
+    this.queue = this.queue.filter((id) => !dropped.has(id));
+    for (const id of dropped) if (this.ready.has(id)) this.releaseGpu(id);
+  }
+
+  /** Branch assets still to arrive (diagnostics). */
+  pendingAssets(): number {
+    return this.sets ? [...new Set([...this.sets.branch.values()].flat())].filter((id) => !this.ready.has(id)).length : 0;
+  }
+
+  private pump(): void {
+    while (this.active < BACKGROUND_CONCURRENCY && this.queue.length) {
+      const id = this.queue.shift()!;
+      if (this.jobs.has(id)) continue;
+      this.active++;
+      void this.loadAsset(id).finally(() => {
+        this.active--;
+        this.pump();
+      });
+    }
+  }
+
+  private releaseGpu(id: string): void {
+    const e = ASSETS[id];
+    if (!e) return;
+    for (const file of [e.file, ...(e.lods ?? [])]) {
+      this.gltfs.get(file)?.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.geometry.dispose();
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+          for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+        }
+      });
+    }
+  }
+
+  private defer(id: string, height: number, opts: Deferred['opts']): THREE.Object3D {
+    const group = new THREE.Group();
+    group.name = `pending:${id}`;
+    const probe = new THREE.Mesh(new THREE.BufferGeometry(), phMat);
+    probe.visible = false;
+    group.add(probe);
+    let list = this.deferred.get(id);
+    if (!list) this.deferred.set(id, (list = []));
+    list.push({ group, probe, height, opts });
+    return group;
+  }
+
+  private hydrate(id: string): void {
+    const list = this.deferred.get(id);
+    if (!list) return;
+    this.deferred.delete(id);
+    for (const d of list) {
+      const real = this.makeStatic(id, d.height, d.opts);
+      real.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.castShadow = d.probe.castShadow;
+        m.receiveShadow = d.probe.receiveShadow;
+      });
+      d.group.remove(d.probe);
+      d.group.add(real);
+    }
   }
 
   has(assetId: string): boolean {
@@ -196,30 +322,29 @@ export class AssetLibrary {
   }
 
   /** Bake hue-keyed emissive masks for glowing parts (crystals, furnace mouths, sacs) into the shared source materials. */
-  private applyEmissiveHints(): void {
-    for (const [id, h] of Object.entries(EMISSIVE_HINTS)) {
-      const scene = this.scene(id);
-      if (!scene) continue;
-      const done = new Set<THREE.Material>();
-      scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
-          const sm = mat as THREE.MeshStandardMaterial;
-          if (done.has(mat) || !sm.isMeshStandardMaterial || !sm.map) continue;
-          done.add(mat);
-          try {
-            const mask = makeHueEmissive(sm.map.image as CanvasImageSource & { width: number; height: number }, h);
-            mask.channel = sm.map.channel;
-            sm.emissiveMap = mask;
-            sm.emissive = new THREE.Color(h.color);
-            sm.emissiveIntensity = h.intensity;
-          } catch (err) {
-            console.warn('[render] emissive hint failed', id, err);
-          }
+  private applyEmissiveHint(id: string): void {
+    const h = EMISSIVE_HINTS[id];
+    const scene = h && this.scene(id);
+    if (!scene) return;
+    const done = new Set<THREE.Material>();
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+        const sm = mat as THREE.MeshStandardMaterial;
+        if (done.has(mat) || !sm.isMeshStandardMaterial || !sm.map) continue;
+        done.add(mat);
+        try {
+          const mask = makeHueEmissive(sm.map.image as CanvasImageSource & { width: number; height: number }, h);
+          mask.channel = sm.map.channel;
+          sm.emissiveMap = mask;
+          sm.emissive = new THREE.Color(h.color);
+          sm.emissiveIntensity = h.intensity;
+        } catch (err) {
+          console.warn('[render] emissive hint failed', id, err);
         }
-      });
-    }
+      }
+    });
   }
 
   private bbox(assetId: string, obj: THREE.Object3D) {
@@ -343,6 +468,7 @@ export class AssetLibrary {
     const e = ASSETS[assetId];
     const h = height ?? e?.heightMeters ?? 1;
     const src = this.scene(assetId);
+    if (e && this.deferrable.has(assetId) && !this.ready.has(assetId)) return this.defer(assetId, h, opts);
     if (!e || !src) return placeholder(h, assetId);
     const useLod = opts.lod !== false && !!e.lods?.length;
     const mk = (s: THREE.Object3D) => {

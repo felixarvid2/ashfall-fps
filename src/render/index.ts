@@ -5,6 +5,7 @@ import type { Settings } from '../ui/types';
 import type { RenderFrame } from './types';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { AssetLibrary } from './assets';
+import { assetSetsFor } from './areaAssets';
 import { Atmosphere } from './atmosphere';
 import { EmergeView } from './emerge';
 import { EnemiesView } from './enemies';
@@ -106,12 +107,24 @@ export class GameRenderer {
   }
 
   /** Loads all models/textures. Never rejects: failed assets fall back to placeholders. */
-  async load(onProgress: (f: number, label: string) => void): Promise<void> {
-    await this.assets.loadAll(onProgress);
+  async load(onProgress: (f: number, label: string) => void, level?: LevelDef, startArenas: readonly string[] = []): Promise<void> {
+    // Without a level (dev viewers) everything is loaded up front.
+    if (level) await this.assets.loadCore(assetSetsFor(level), startArenas, onProgress);
+    else await this.assets.loadAll(onProgress);
     this.viewmodel = new Viewmodel(this.assets, this.env);
     this.viewmodel.setAspect(this.width / this.height);
     this.loaded = true;
     onProgress(1, 'ready');
+  }
+
+  /** Background-load the branch-only assets (see assetSets.ts). */
+  preloadBranches(first: string | null = null): void {
+    this.assets.preloadBranches(first);
+  }
+
+  /** An encounter started; if it is a branch arena, drop the sibling branches. */
+  enterArena(arena: string): void {
+    this.assets.commitBranch(arena);
   }
 
   buildLevel(level: LevelDef): void {

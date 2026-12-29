@@ -131,7 +131,11 @@ export class Game {
     this.ui.showLoading(0, 'Initializing physics');
     await initPhysics();
     this.ui.showLoading(0.02, 'Loading assets');
-    await this.renderer.load((f, label) => this.ui.showLoading(0.02 + f * 0.98, label));
+    // Dev shortcuts into a branch need its assets before the level is built.
+    const branches = (this.level.branches ?? []).flatMap((g) => g.arenas);
+    const devBranch = this.dev.skipTo && this.dev.skipTo !== 'yard' ? (branches.find((a) => a === this.dev.skipTo) ?? this.dev.branch ?? branches[0]) : null;
+    const startArenas = this.dev.stress ? branches : devBranch ? [devBranch] : [];
+    await this.renderer.load((f, label) => this.ui.showLoading(0.02 + f * 0.98, label), this.level, startArenas);
     this.applySettings(this.profile.settings);
     this.onResize();
     this.mode = 'menu';
@@ -242,6 +246,8 @@ export class Game {
       return;
     }
     const run = this.run;
+    // The rest of the run's areas stream in while the player fights in the yard.
+    this.renderer.preloadBranches(this.dev.branch);
     this.input.setView(this.level.playerStart.yaw, 0);
     if (this.dev.skipTo) this.input.setView(0, 0);
     this.input.setEnabled(false);
@@ -548,6 +554,7 @@ export class Game {
         ui.banner(`INCOMING: ${e.label}`, 'warn');
         break;
       case 'wave_start':
+        this.renderer.enterArena(e.encounter);
         ui.banner(`WAVE ${e.wave}/${e.total}`, 'wave');
         break;
       case 'encounter_clear':

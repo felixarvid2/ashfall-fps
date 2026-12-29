@@ -12,6 +12,10 @@
  * Skinned / animated models: no LODs, no re-pivot, skins and animations are left intact
  * (animations are resampled to drop redundant keys).
  *
+ * Rebudget mode (shipped files, in place): `--rebudget <glb...> [--max 512] [--quality 88]`
+ *   resizes and re-encodes only the textures larger than --max. Geometry, LOD files, material names
+ *   and compression are left as they are; files already within budget are not rewritten.
+ *
  * Options
  *   --out <file>        output GLB (LODs are written next to it as <name>_lod1.glb, <name>_lod2.glb)
  *   --max <px>          max texture edge, default 1024 (use 2048 for viewmodel weapons)
@@ -150,6 +154,23 @@ function textureInfo(doc) {
   });
 }
 
+export async function rebudget(file, { max = 512, quality = 88 } = {}) {
+  const io = await makeIO();
+  const doc = await io.read(file);
+  const before = fs.statSync(file).size;
+  let changed = 0;
+  for (const t of doc.getRoot().listTextures()) {
+    const size = t.getSize();
+    if (!size || Math.max(...size) <= max) continue;
+    const image = await sharp(t.getImage()).resize(max, max, { fit: 'inside' }).webp({ quality }).toBuffer();
+    t.setImage(new Uint8Array(image)).setMimeType('image/webp');
+    if (t.getURI()) t.setURI(t.getURI().replace(/\.\w+$/, '.webp'));
+    changed++;
+  }
+  if (changed) await io.write(file, doc);
+  return { file, changed, before, after: fs.statSync(file).size };
+}
+
 export async function optimize(input, opts = {}) {
   const io = await makeIO();
   const doc = await io.read(input);
@@ -210,12 +231,19 @@ export async function optimize(input, opts = {}) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
-  const o = parseArgs(process.argv.slice(2));
-  if (!o._[0] || !o.out) {
+  const argv = process.argv.slice(2);
+  // `--rebudget a.glb b.glb`: the files are positionals, so take the flag out before parsing.
+  const inPlace = argv.includes('--rebudget');
+  const o = parseArgs(argv.filter((a) => a !== '--rebudget'));
+  if (inPlace) {
+    for (const f of o._) {
+      const r = await rebudget(f, { max: Number(o.max ?? 512), quality: Number(o.quality ?? 88) });
+      if (r.changed) console.log(`${path.basename(f)}: ${r.changed} textures -> ${o.max ?? 512}px, ${(r.before / 1024).toFixed(0)} KB -> ${(r.after / 1024).toFixed(0)} KB`);
+    }
+  } else if (!o._[0] || !o.out) {
     console.error('usage: node scripts/meshy/optimize.mjs <raw.glb> --out <file.glb> [--max 1024] [--height m] [--scale s] [--rotate-y deg] [--tris n] [--no-lods]');
     process.exit(1);
-  }
-  optimize(o._[0], o).then(
+  } else optimize(o._[0], o).then(
     (s) => {
       console.log(
         `${path.basename(s.input)}: ${s.trisBefore} -> ${s.trisAfter} tris, ${(s.rawBytes / 1024).toFixed(0)} KB -> ${(s.bytes / 1024).toFixed(0)} KB, textures [${s.textures.join(', ')}]` +
