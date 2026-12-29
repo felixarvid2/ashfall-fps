@@ -20,6 +20,17 @@ export type SurfaceMat =
   | 'conveyor'
   | 'ash' // Cinder Flats ash plain (ash_plain.webp)
   | 'asphalt' // cracked colony road (cracked_asphalt.webp)
+  // Hydroponic Vaults (interior)
+  | 'soil' // farm soil (vault_soil.webp)
+  | 'tiles' // lab floor tiles, wet (lab_tiles.webp)
+  | 'moss' // fungal moss (fungal_moss.webp)
+  | 'roots' // Lumen root mat (root_mat.webp)
+  | 'overgrown' // broken service road (overgrown_asphalt.webp)
+  | 'infested' // Lumen-infested ground (lumen_infested.webp)
+  | 'grate' // steel drain grating
+  | 'water' // irrigation water surface: animated, transparent, no shadows (make it non-colliding or a shallow floor in the box layout)
+  | 'vault_wall' // damp concrete wall panels
+  | 'vault_roof' // dark steel ceiling slabs and beams
   | 'invisible'; // boundary walls: collide, not rendered
 
 export interface BoxDef {
@@ -94,7 +105,8 @@ export interface PickupDef {
 
 export interface HazardDef {
   id: string;
-  kind: 'vent' | 'ember_pit';
+  /** spore_vent: a Lumen spore pod that bursts into a lingering green cloud (same warn → active cycle). */
+  kind: 'vent' | 'ember_pit' | 'spore_vent';
   pos: Vec3;
   radius: number;
   /** Cycle: idle → warn (visible/audible) → active (damage) → idle. */
@@ -162,4 +174,6 @@ export interface AtmosphereZone {
   /** Ash/ember particle tint and density multiplier (1 = default). */
   particleColor: number;
   particleDensity: number;
+  /** Indoors: no sun-shadow pass, drifting spores instead of ash/embers, no storm, grow-lamp fill light. */
+  interior?: boolean;
 }

@@ -29,6 +29,17 @@ const SURF: Record<Exclude<SurfaceMat, 'invisible'>, SurfDef> = {
   // Cinder Flats (Ashfall ground textures; fall back to the refinery's until the files ship)
   ash: { tex: 'ashfall.tex.ash_plain', fallback: 'tex.scorched', tile: 10, color: 0xb4b6bc, rough: 1, metal: 0 },
   asphalt: { tex: 'ashfall.tex.cracked_asphalt', fallback: 'tex.concrete', tile: 5, color: 0xa8a6a8, rough: 0.92, metal: 0 },
+  // Hydroponic Vaults: green-grey tints, low roughness = wet sheen from the environment map.
+  soil: { tex: 'ashfall.tex.vault_soil', fallback: 'tex.grit', tile: 5, color: 0xc4d4c0, rough: 0.8, metal: 0 },
+  tiles: { tex: 'ashfall.tex.lab_tiles', fallback: 'tex.concrete', tile: 4, color: 0x9cb4a6, rough: 0.42, metal: 0.1 },
+  moss: { tex: 'ashfall.tex.fungal_moss', fallback: 'tex.lumen', tile: 5, color: 0xd8ffd8, rough: 0.9, metal: 0 },
+  roots: { tex: 'ashfall.tex.root_mat', fallback: 'tex.lumen', tile: 5, color: 0xd0f0cc, rough: 0.85, metal: 0 },
+  overgrown: { tex: 'ashfall.tex.overgrown_asphalt', fallback: 'tex.concrete', tile: 5, color: 0xaabcac, rough: 0.7, metal: 0 },
+  infested: { tex: 'tex.lumen', tile: 5, color: 0xc8ecc8, rough: 0.75, metal: 0 },
+  grate: { tex: 'tex.steel_grating', tile: 2, color: 0x8aa096, rough: 0.45, metal: 0.4 },
+  water: { tile: 4, color: 0x2c6a72, rough: 0.08, metal: 0.2 },
+  vault_wall: { tex: 'tex.concrete', tile: 3.5, color: 0x86a292, rough: 0.7, metal: 0.05 },
+  vault_roof: { tex: 'tex.steel_plating', tile: 3, color: 0x6c7e76, rough: 0.75, metal: 0.2 },
 };
 
 /** Held-on-rack placement of the displayed weapon (rack-local metres). */
