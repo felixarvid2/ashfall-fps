@@ -79,5 +79,59 @@
     "model": "nano-banana-2",
     "task": "01a241a3-b594-7680-bf54-deaa1d1f53d2",
     "credits": 6
+  },
+  {
+    "id": "meshy.ui.sector_vaults",
+    "file": "meshy/ui/sector_vaults.webp",
+    "role": "sector_vaults",
+    "prompt": "Painterly dark sci-fi concept art, an underground hydroponic farm vault on the planet Kharos IV overgrown by alien Lumen: long vaulted halls of tall grow racks under rows of hanging grow-lamp arrays, humid green-white haze, shallow irrigation channels of dark water, sickly green crystal growths and glowing vines bursting through planters and cracked concrete, a heavy round vault door ajar at the far end letting in orange light, no people, muted grey-green palette with sickly green Lumen glow, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border.",
+    "model": "nano-banana-2",
+    "task": "01a2c1c4-5d44-7715-b08d-020d440ec9ff",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.enemy_codex_vine_stalker",
+    "file": "meshy/ui/codex_vine_stalker.webp",
+    "role": "enemy_codex_vine_stalker",
+    "prompt": "Painterly dark sci-fi character concept art, a lean Lumen-infected colonist fused with living vines, crouched low in dense overgrowth, skin mottled with glowing green veins, torn grey colony jumpsuit wrapped in creepers, tendrils growing from shoulders and spine, predatory crouch, dark moody background of leaves and green haze, orange fire light accents, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border.",
+    "model": "nano-banana-2",
+    "task": "01a2c1c4-6076-7412-8ccf-ffb783194cc6",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.enemy_codex_spore_carrier",
+    "file": "meshy/ui/codex_spore_carrier.webp",
+    "role": "enemy_codex_spore_carrier",
+    "prompt": "Painterly dark sci-fi character concept art, a slow bloated Lumen-infected farm worker, swollen body with spore sacs ballooning from its chest and back, leaking a thick pale green cloud of spores, worn grey overalls and cracked gas mask, heavy shuffling stance, dark moody background, orange fire light accents, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border.",
+    "model": "nano-banana-2",
+    "task": "01a2c1c4-692d-70dc-b651-0cf3500c7687",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.enemy_codex_root_hound",
+    "file": "meshy/ui/codex_root_hound.webp",
+    "role": "enemy_codex_root_hound",
+    "prompt": "Painterly dark sci-fi creature concept art, a four-legged hound-like beast built from tangled roots and bark, low and lean predatory silhouette, long root limbs, glowing Lumen light pulsing through cracks in its bark body and in its eyes, dark moody background of forest gloom, orange fire light accents, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border.",
+    "model": "nano-banana-2",
+    "task": "01a2c1c5-a936-7581-adf7-0c88a59f3a85",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.enemy_codex_vault_matriarch",
+    "file": "meshy/ui/codex_vault_matriarch.webp",
+    "role": "enemy_codex_vault_matriarch",
+    "prompt": "Painterly dark sci-fi creature concept art, a huge Lumen-overgrown plant mother creature filling a vault hall, a massive bulbous trunk-body wrapped in vines and hanging roots, many grasping tendrils, a glowing green core visible in its chest, leaf-crowned head, dark moody vault background, sickly green glow, orange fire light accents, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border.",
+    "model": "nano-banana-2",
+    "task": "01a2c1c5-abfc-7327-bccb-3d5ea9a3c49b",
+    "credits": 6
+  },
+  {
+    "id": "meshy.ui.enemy_codex_pyre_colossus",
+    "file": "meshy/ui/codex_pyre_colossus.webp",
+    "role": "enemy_codex_pyre_colossus",
+    "prompt": "Painterly dark sci-fi character concept art, a hulking burning Smelter giant in scorched iron plates and tattered robes, fire pouring from grates in its chest, standing in a ruined refinery, smoke and embers, scorched gunmetal and rust, dark moody background, orange fire light, cinematic, high detail. No text, no letters, no logos, no UI, no frame, no border.",
+    "model": "nano-banana-2",
+    "task": "01a2c1c5-ae9d-7017-8a5e-245033f1e463",
+    "credits": 6
   }
 ]
