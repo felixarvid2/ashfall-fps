@@ -113,7 +113,8 @@ describe('Shear Caster procs', () => {
     r.world.add(9, 0, -8, { hp: 10, maxHp: 10, ionizedUntil: 999 });
     r.pull();
     r.tick({}, r.secs(3));
-    expect(r.world.events.filter((e) => e.type === 'burst')).toHaveLength(1);
+    expect(r.world.damageLog.length).toBeGreaterThan(3); // several bodies cut, several resolves
+    expect(r.events.filter((e) => e.type === 'burst')).toHaveLength(1);
   });
 });
 
