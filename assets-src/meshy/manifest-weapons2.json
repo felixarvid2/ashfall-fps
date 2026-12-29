@@ -118,5 +118,29 @@
   ],
   "credits": 36,
   "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/flak_culverin.webp"
+ },
+ {
+  "id": "meshy.weapons.arc_scattergun",
+  "file": "meshy/weapons/arc_scattergun.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.905,
+   0.801,
+   0.28
+  ],
+  "tris": 30000,
+  "bytes": 2074112,
+  "forward": "-x",
+  "role": "Arc Scattergun held viewmodel (quality re-roll of the pilot mesh)",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c2b0-827d-70ec-9436-c1105639d375",
+   "01a2c2b0-db5b-7311-a667-40d394ebdd22"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X. Concept: assets-src/meshy/concepts/arc_scattergun.webp"
  }
 ]
