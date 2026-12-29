@@ -235,3 +235,17 @@ describe('mini-boss length', () => {
     expect(before - s.mgr.info(id)!.hp).toBeCloseTo(100 * CRUCIBLE_SOW.shellMul!);
   });
 });
+
+describe('chasing the player out of the arena', () => {
+  it('slag walkers follow them into the yard side corridor instead of looping back to their lanes', () => {
+    for (const lane of ['slag_nw', 'slag_east', 'slag_rear_w']) {
+      const s = setup(lane);
+      s.mgr.setGateOpen('yard', true);
+      // Behind the thick wall beside connector A: the only way there leaves the slag arena's bounds.
+      s.player.pos = { x: -10, y: 0, z: 14 };
+      const spawn = REFINERY.arenas.find((a) => a.id === 'slag')!.lanes.find((l) => l.id === lane)!.spawns[0]!;
+      s.mgr.spawn('walker', spawn, lane, { charge: true });
+      expect(s.until(() => s.hurts.length > 0, 60), lane).toBe(true);
+    }
+  });
+});

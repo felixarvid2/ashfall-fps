@@ -169,6 +169,8 @@ const GRID_CELL = 3;
 const NO_PROGRESS_DIST = 30;
 const NO_PROGRESS_TIME = 25;
 const STRAGGLERS = 3;
+/** Longest walk to the player for which an enemy outside its arena still counts as on its way (m). */
+const ROUTE_LEASH = 140;
 
 export class EnemyManager {
   private level: LevelDef;
@@ -1761,7 +1763,10 @@ export class EnemyManager {
     if (a) {
       const b = a.bounds;
       const out = e.x < b.min.x - 1 || e.x > b.max.x + 1 || e.z < b.min.z - 1 || e.z > b.max.z + 1;
-      if (out) {
+      // Outside its arena but with a walkable way to the player (they backed off into the yard's side corridor):
+      // it is coming the long way round, not lost. Re-entering it then would loop it forever.
+      const route = out && !e.air && pl.alive ? this.flow.distAt(e.x, e.z) : -1;
+      if (out && (route < 0 || route > ROUTE_LEASH)) {
         e.outsideT += 0.5;
         if (e.outsideT > OUT_OF_BOUNDS_TIME) {
           this.teleport(e, pl);

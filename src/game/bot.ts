@@ -5,6 +5,7 @@ import { AMMO_OF, AMMO_OF_PICKUP, AMMO_PICKUP, WEAPONS } from '../content/weapon
 import { hashString } from '../core/rng';
 import type { MainWeaponId, WeaponId } from '../sim/types';
 import { forwardOf } from './math';
+import type { EnemyManager } from '../sim/enemies/manager';
 import type { Run } from './run';
 
 /**
@@ -212,6 +213,34 @@ export class Bot {
   }
 
   step(run: Run): Partial<InputSample> & { yaw: number; pitch: number } {
+    const out = this.plan(run);
+    this.leaveZones(run, out);
+    return out;
+  }
+
+  /** Walk straight out of burning slag and spore clouds, whatever else was planned (any player does). */
+  private leaveZones(run: Run, out: Partial<InputSample> & { yaw: number }): void {
+    const p = run.player.pos;
+    let ax = 0;
+    let az = 0;
+    for (const z of (run.enemies as Partial<EnemyManager>).zones?.zones ?? []) {
+      const dx = p.x - z.x;
+      const dz = p.z - z.z;
+      const d = Math.hypot(dx, dz);
+      if (d > z.def.radius + 0.4 || Math.abs(p.y - z.y) > 2.4) continue;
+      const k = z.def.radius + 0.4 - d;
+      ax += d > 0.05 ? (dx / d) * k : k;
+      az += d > 0.05 ? (dz / d) * k : 0;
+    }
+    const l = Math.hypot(ax, az);
+    if (l < 1e-3) return;
+    const sin = Math.sin(out.yaw);
+    const cos = Math.cos(out.yaw);
+    out.moveX = (ax * cos - az * sin) / l;
+    out.moveZ = -(ax * sin + az * cos) / l;
+  }
+
+  private plan(run: Run): Partial<InputSample> & { yaw: number; pitch: number } {
     this.tick++;
     if (this.assistOn) this.applyAssist(run);
     const p = run.player.pos;
