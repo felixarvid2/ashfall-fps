@@ -177,7 +177,7 @@ The following has not been verified here:
 ### Known issues and next tasks
 
 1. **Human playtest on target hardware.** Do one full run per path. Record 1080p p50/p95/p99 frame times in `vite preview` together with browser, GPU, render scale and enemy count. Then tune run length and the Arc Pact path.
-2. **Viewmodels have no hands.** The Service Emitter reads as a floating gauntlet.
+2. **Floating viewmodels by design.** There are no hands or arms in the game. The Service Emitter could still use a better device model.
 3. **Meshy meshes are fused.** Coils, jaws and fans cannot move separately, and emissive detail is baked into the albedo.
 4. **Skinned LODs.** Rigged enemies have a single LOD. If profiling shows a cost, add far-distance rigs.
 5. **`skipTo` objective text.** With `skipTo`, the first frame still shows the deployment objective. This only affects the dev flag.

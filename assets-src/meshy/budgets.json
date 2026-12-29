@@ -8,5 +8,9 @@
   "later2": 230,
   "art2d_b": 70,
   "final": 74,
-  "cinder": 400
+  "cinder": 400,
+  "enemies2": 750,
+  "vaults": 850,
+  "weapons2": 300,
+  "art2d_c": 200
 }
