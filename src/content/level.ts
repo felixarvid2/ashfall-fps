@@ -322,13 +322,16 @@ box('alcove_rear_e', 22, 1, -126, 8, 2, 0.8, 'concrete');
 const PLAT_Y = 3;
 ramp('ramp_relay_up', 0, 0, -165.6, 0, PLAT_Y, -172.4, 12, 'metal');
 box('platform_relay', 0, PLAT_Y / 2, -204.2, 68, PLAT_Y, 63.6, 'metal');
+// Solid deck either side of the ramp, out to the approach wall, so nothing falls beside it.
+box('platform_relay_notch_w', -20.15, PLAT_Y / 2, -169.2, 28.3, PLAT_Y, 6.4, 'metal');
+box('platform_relay_notch_e', 20.15, PLAT_Y / 2, -169.2, 28.3, PLAT_Y, 6.4, 'metal');
 // Edge walls (shoulder-high rails collide, do not block shots).
 box('plat_rail_w', -34.3, PLAT_Y + 1, -204.2, 0.6, 2, 63.6, 'invisible', { blocksShots: false });
 box('plat_rail_e', 34.3, PLAT_Y + 1, -204.2, 0.6, 2, 63.6, 'invisible', { blocksShots: false });
-box('plat_rail_sw', -20.2, PLAT_Y + 1, -172.4, 28, 2, 0.6, 'invisible', { blocksShots: false });
-box('plat_rail_se', 20.2, PLAT_Y + 1, -172.4, 28, 2, 0.6, 'invisible', { blocksShots: false });
-box('plat_rail_nw', -20, PLAT_Y + 1, -236, 28, 2, 0.6, 'invisible', { blocksShots: false });
-box('plat_rail_ne', 20, PLAT_Y + 1, -236, 28, 2, 0.6, 'invisible', { blocksShots: false });
+box('plat_rail_sw', -20.2, PLAT_Y + 1, -166.2, 28, 2, 0.6, 'invisible', { blocksShots: false });
+box('plat_rail_se', 20.2, PLAT_Y + 1, -166.2, 28, 2, 0.6, 'invisible', { blocksShots: false });
+box('plat_rail_nw', -19.3, PLAT_Y + 1, -236, 29.6, 2, 0.6, 'invisible', { blocksShots: false });
+box('plat_rail_ne', 19.3, PLAT_Y + 1, -236, 29.6, 2, 0.6, 'invisible', { blocksShots: false });
 ramp('ramp_extract_down', 0, PLAT_Y, -236, 0, 0, -243.4, 8, 'metal');
 box('rail_extract_w', -4.3, 3, -240, 0.4, 3, 8, 'invisible', { blocksShots: false });
 box('rail_extract_e', 4.3, 3, -240, 0.4, 3, 8, 'invisible', { blocksShots: false });
