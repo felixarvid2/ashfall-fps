@@ -444,6 +444,7 @@ describe('racks on the real level', () => {
     bot.assistOn = true;
     run.start();
     const fired = new Set<string>();
+    const carried = new Set<string>();
     while (!run.finished && run.time < 20 * 60) {
       if (run.draft) {
         const d = bot.pickDraft(run.draft.offer);
@@ -453,10 +454,13 @@ describe('racks on the real level', () => {
       }
       run.step({ ...BASE, ...bot.step(run) });
       for (const e of run.drainEvents()) if (e.type === 'shot') fired.add(e.weapon);
+      for (const w of run.weapons.mains) carried.add(w);
     }
     expect(run.outcome).toBe('extracted');
     expect(fired).toContain(weapon);
-    expect(fired).toContain('induction_array');
+    // The yard rack comes first; the Vaults rack sits in the entry hall, so the array may be swapped out unfired.
+    expect(carried).toContain('induction_array');
+    if (branch !== 'vaults') expect(fired).toContain('induction_array');
   }, 240_000);
 
   it('?give= starts with the weapon in hand', async () => {

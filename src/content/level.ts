@@ -1200,7 +1200,8 @@ const WEAPON_RACKS: NonNullable<LevelDef['racks']> = [
   { arena: 'slag', weapon: 'furnace_lobber', pos: V(7, 0, -74), yaw: -Math.PI / 2 },
   { arena: 'cinder', weapon: 'rivet_lance', pos: V(-117, 0, -34), yaw: Math.PI / 2 },
   { arena: 'vaults', weapon: 'lumen_splicer', pos: V(104, 0, 72), yaw: 0 },
-  { arena: 'approach', weapon: 'induction_array', pos: V(-14, 0, -140), yaw: Math.PI / 2 },
+  // Yard: against the north wall beside the closed Slag gate, clear of all three exits and the lanes.
+  { arena: 'yard', weapon: 'induction_array', pos: V(-6.2, 0, 31.3), yaw: 0 },
 ];
 for (const r of WEAPON_RACKS) props.push({ asset: 'meshy.props.weapon_rack_t25', pos: r.pos, yaw: r.yaw, height: 1.5, collider: null });
 
@@ -1269,7 +1270,7 @@ export const REFINERY: LevelDef = {
   pickups,
   hazards,
   weaponRack: { pos: V(-12, 0, 97), yaw: 0, weapon: 'arc_scattergun' },
-  // New weapons, one rack per mid-branch arena plus the relay approach (docs/vaults-weapons-bosses-plan.md).
+  // New weapons, one rack per mid-branch arena plus one in the yard (docs/vaults-weapons-bosses-plan.md).
   racks: WEAPON_RACKS,
   relay: { pos: V(0, PLAT_Y, -226.5), interactRadius: 3.5, shutdownTime: 14, arena: 'relay' },
   extraction: { pos: V(0, 0, -258), radius: 4.5 },

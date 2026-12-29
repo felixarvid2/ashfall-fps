@@ -74,7 +74,7 @@ Art already exists in `assets-src/meshy/later/weapons/` at 1024. Check each in t
 | **Furnace Lobber** | Slow arcing heat canisters on a short fuse; the explosion is AoE | Slag Fields |
 | **Rivet Lance** | Hold to charge, release a piercing line shot; warm-up and recovery | Cinder Flats |
 | **Lumen Splicer** | Short-lived tethers that chain to nearby targets; limited charge and range | Hydroponic Vaults |
-| **Induction Array** | Sustained pulse stream that builds heat; deliberate vent action | Relay approach |
+| **Induction Array** | Sustained pulse stream that builds heat; deliberate vent action | Conveyor Yard, by the fork |
 
 - **Getting one.** Each mid-branch arena has a rack with one new weapon, visible before the reward-2 cache. Picking it up replaces the currently active main.
   - Under a pact, the rack converts to pledged ammo plus Salvage, as today.

@@ -373,7 +373,8 @@ export class Bot {
     const i = run.racks.findIndex(
       (r, k) =>
         r.weapon !== null && !this.racksDone.has(k) && !w.owns(r.weapon) && dist2(p.x, p.z, r.pos.x, r.pos.z) < 22 &&
-        Math.abs(r.pos.y - p.y) < 2 && run.phys.lineOfSight({ x: p.x, y: p.y + 1.6, z: p.z }, { x: r.pos.x, y: r.pos.y + 1.7, z: r.pos.z }),
+        // Waist height, so it only sets off when the walk there is clear (the yard conveyor blocks it from the east).
+        Math.abs(r.pos.y - p.y) < 2 && run.phys.lineOfSight({ x: p.x, y: p.y + 0.6, z: p.z }, { x: r.pos.x, y: r.pos.y + 0.6, z: r.pos.z }),
     );
     if (i < 0) return false;
     const rack = run.racks[i]!;
@@ -444,7 +445,16 @@ export class Bot {
       }
     }
     // Do not leave a sector before its fight starts/finishes: wait if `after` arena unfinished at its waypoint.
-    this.steerTo(run, out, wpt.x, wpt.z, 1);
+    // Between fights: the yard conveyor (x 0, z 42..88) cannot be crossed, so go round its south end.
+    let { x: tx, z: tz } = wpt;
+    if (run.director.status.arena === null && p.x * tx < 0 && Math.abs(p.x) < 40) {
+      const zc = p.z + ((tz - p.z) * p.x) / (p.x - tx);
+      if (zc > 40 && zc < 89) {
+        tx = Math.sign(p.z < 89.5 ? p.x : tx) * 4;
+        tz = 92;
+      }
+    }
+    this.steerTo(run, out, tx, tz, 1);
   }
 
   private steerTo(run: Run, out: Partial<InputSample> & { yaw: number; pitch: number }, tx: number, tz: number, speed: number): void {
