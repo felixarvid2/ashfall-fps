@@ -358,7 +358,9 @@ export type EnemyKind =
   // Hydroponic Vaults natives and the new bosses (profiles in content/enemies.ts)
   | 'vine_stalker' | 'spore_carrier' | 'root_hound' | 'matriarch' | 'colossus'
   // Slag Fields / Cinder Flats natives and mini-bosses
-  | 'slag_brute' | 'ash_lancer' | 'crucible_sow' | 'ash_bombard';
+  | 'slag_brute' | 'ash_lancer' | 'crucible_sow' | 'ash_bombard'
+  // Branch elites
+  | 'slag_foreman' | 'ash_broodback' | 'graft_tender';
 
 export type EnemyState =
   | 'spawning'

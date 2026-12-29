@@ -266,6 +266,8 @@ export class Bot {
         for (const o of states) if (o !== e && o.state !== 'dead' && Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 5) pack++;
         if (pack >= 2 && d > 8) bonus = 14 + pack;
       }
+      // The Slag Foreman wards everything around him: drop him first, unless something is already on us.
+      if (e.kind === 'slag_foreman' && !states.some((o) => o !== e && o.state !== 'dead' && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < 7)) bonus = 12;
       const score = d - bonus + (los ? 0 : 1000);
       if (!target || score < target.d + (target.los ? 0 : 1000)) target = { x: c.x, y: c.y, z: c.z, d: score - (los ? 0 : 1000) + bonus, los };
     }

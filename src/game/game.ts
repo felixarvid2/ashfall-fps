@@ -85,6 +85,9 @@ const ENEMY_AUDIO_TELL: Record<string, SfxId> = {
   matriarch: 'matriarch_tell',
   colossus: 'colossus_tell',
   slag_brute: 'loader_tell',
+  slag_foreman: 'loader_tell',
+  ash_broodback: 'loader_tell',
+  graft_tender: 'loader_tell',
   ash_lancer: 'lancer_tell',
   crucible_sow: 'colossus_tell',
   ash_bombard: 'colossus_tell',
@@ -104,6 +107,9 @@ const ENEMY_AUDIO_ATTACK: Record<string, SfxId> = {
   'colossus:shock': 'colossus_shock',
   'colossus:call': 'boss_call',
   'slag_brute:bash': 'loader_swing',
+  'slag_foreman:swing': 'loader_swing',
+  'ash_broodback:swing': 'loader_swing',
+  'graft_tender:swing': 'loader_swing',
   'ash_lancer:lance': 'lancer_shot',
   'crucible_sow:pour': 'colossus_wave',
   'crucible_sow:slam': 'matriarch_strike',
@@ -114,7 +120,7 @@ const ENEMY_AUDIO_ATTACK: Record<string, SfxId> = {
   'ash_bombard:call': 'boss_call',
 };
 /** Kinds whose releases come only from the table above (no fallback growl). */
-const TABLE_AUDIO: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['vine_stalker', 'spore_carrier', 'root_hound', 'matriarch', 'colossus', 'slag_brute', 'ash_lancer', 'crucible_sow', 'ash_bombard']);
+const TABLE_AUDIO: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['vine_stalker', 'spore_carrier', 'root_hound', 'matriarch', 'colossus', 'slag_brute', 'ash_lancer', 'crucible_sow', 'ash_bombard', 'slag_foreman', 'ash_broodback', 'graft_tender']);
 
 export class Game {
   private mode: Mode = 'loading';

@@ -73,6 +73,10 @@ export interface EnemyRenderState {
   aim?: Vec3;
   /** Slag Brute: the shield is lowered. */
   shieldDown?: boolean;
+  /** Covered by a Slag Foreman's aura (takes reduced damage). */
+  warded?: boolean;
+  /** Graft Tender: regrowing health. */
+  healing?: boolean;
 }
 
 export interface PickupRenderState {

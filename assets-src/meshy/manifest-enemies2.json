@@ -305,5 +305,148 @@
     ],
     "credits": 59,
     "notes": "barrage: Charged_Spell_Cast; vent: Charged_Ground_Slam; call: Chest_Pound_Taunt"
+  },
+  {
+    "id": "enemy.loader",
+    "file": "meshy/enemies/cargo_loader.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 3.2,
+    "tris": 20000,
+    "bytes": 1368440,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Heavy_Hammer_Swing",
+      "slam": "Charged_Ground_Slam",
+      "call": "Chest_Pound_Taunt",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Cargo Loader boss (remake)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c291-7a79-76e0-b1c1-97b5df553180",
+      "01a2c292-1b5d-7130-aa88-e36c54f47c0b",
+      "01a2c294-f831-77bd-a2bd-908a0ea62aed",
+      "01a2c295-9073-76a5-939f-7666dda9fd88"
+    ],
+    "credits": 59,
+    "notes": "replaces the pre-Meshy static enemies/cargo_loader.glb; sweep, slam and call clips are picked render-side"
+  },
+  {
+    "id": "enemy.walker",
+    "file": "meshy/enemies/refinery_walker.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.75,
+    "tris": 6500,
+    "bytes": 798068,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead",
+      "run": "Run_02"
+    },
+    "role": "Scorched Walker base skin (remake)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c291-87dc-7598-91c0-cd79d6bbac33",
+      "01a2c292-b785-75a6-a90c-d116b315d26c",
+      "01a2c295-9387-77d9-b285-3d704c548546",
+      "01a2c297-badd-731f-9715-ca14e574b2ad"
+    ],
+    "credits": 59,
+    "notes": "replaces the pre-Meshy enemies/infected_colonist.glb"
+  },
+  {
+    "id": "meshy.enemies.slag_foreman",
+    "file": "meshy/enemies/slag_foreman.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.5,
+    "tris": 6500,
+    "bytes": 851404,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Slag Fields elite (damage-reducing aura)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c291-923c-7654-9cff-fd27d77fef0c",
+      "01a2c292-bebf-714d-b5c0-e7171878e9c5",
+      "01a2c295-ae56-750e-928c-01c20fc0bdcb",
+      "01a2c297-bdb4-7771-8e12-4826c8c10842"
+    ],
+    "credits": 56,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.ash_broodback",
+    "file": "meshy/enemies/ash_broodback.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.3,
+    "tris": 6500,
+    "bytes": 675468,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Cinder Flats elite (splits into crawlers)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c292-0deb-74df-a4da-13449d6772d0",
+      "01a2c295-0d9e-719d-abae-f6935583102c",
+      "01a2c297-c045-77f8-8ffd-6de04ebc13ce",
+      "01a2c299-189f-7258-972c-2e632cf8fea2"
+    ],
+    "credits": 56,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.graft_tender",
+    "file": "meshy/enemies/graft_tender.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.2,
+    "tris": 6500,
+    "bytes": 822400,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Vaults elite (regrows health)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c292-1417-759b-9341-c7c34289d3d9",
+      "01a2c292-c59a-7502-aeb0-0a753c063a48",
+      "01a2c295-1788-71b6-91f3-53df3078f201",
+      "01a2c297-d31b-77ce-afbe-6bd05fe261dc",
+      "01a2c299-1b8e-7659-b54d-22a979879da0"
+    ],
+    "credits": 62,
+    "notes": "concept re-rolled once (first came out as line art)"
   }
 ]

@@ -1,5 +1,6 @@
-import { BLOATER, COLOSSUS, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, CRUCIBLE_SOW, DRONE, ENEMIES, HOUND, isBoss, LOADER, OUT_OF_BOUNDS_TIME, ROOT_HOUND, SLAGBORN, SPORE_CARRIER, WALKER } from '../../content/enemies';
+import { BLOATER, COLOSSUS, CORPSE_FADE_START, CORPSE_TIME, CRAWLER, CRUCIBLE_SOW, ASH_BROODBACK, DRONE, ENEMIES, GRAFT_TENDER, HOUND, isBoss, SLAG_FOREMAN, LOADER, OUT_OF_BOUNDS_TIME, ROOT_HOUND, SLAGBORN, SPORE_CARRIER, WALKER } from '../../content/enemies';
 import { updateBoss } from './bosses';
+import { updateElite } from './elites';
 import { updateCarrier, updateRootHound, updateStalker } from './natives';
 import { bruteDamageMul, updateBrute, updateLancer, updateSectorBoss } from './sectors';
 import { ZoneField } from './zones';
@@ -424,6 +425,7 @@ export class EnemyManager {
     const e = this.byId.get(id);
     if (!e || e.dead || this.buried(e)) return null;
     let dmg = amount;
+    if (this.warded(e)) dmg *= SLAG_FOREMAN.aura!.mul;
     let armorBreak = false;
     if (e.kind === 'loader' && e.exposed) {
       dmg *= LOADER.jointMul;
@@ -465,6 +467,16 @@ export class EnemyManager {
       return { killed: true, armorBreak };
     }
     return { killed: false, armorBreak };
+  }
+
+  /** Inside a living Slag Foreman's aura (he himself and bosses are never covered). */
+  private warded(e: Enemy): boolean {
+    if (e.kind === 'slag_foreman' || isBoss(e.kind)) return false;
+    const r = SLAG_FOREMAN.aura!.radius;
+    for (const f of this.active) {
+      if (f.kind === 'slag_foreman' && !f.dead && f.state !== 'spawning' && (f.x - e.x) ** 2 + (f.z - e.z) ** 2 <= r * r && Math.abs(f.y - e.y) < 3) return true;
+    }
+    return false;
   }
 
   push(id: number, dir: Vec3, strength: number): void {
@@ -600,6 +612,8 @@ export class EnemyManager {
       }
       if (e.kind === 'ash_lancer' && (e.state === 'windup' || e.state === 'attack')) rs.aim = { x: e.ax, y: e.ay, z: e.az };
       if (e.kind === 'slag_brute') rs.shieldDown = e.state === 'recover';
+      if (!e.dead && this.warded(e)) rs.warded = true;
+      if (e.kind === 'graft_tender' && !e.dead && this.regrowing(e)) rs.healing = true;
       if (e.kind !== 'loader' && isBoss(e.kind)) rs.boss = { attack: e.attack, coreExposed: e.exposed };
       out.push(rs);
     }
@@ -722,6 +736,7 @@ export class EnemyManager {
       this.emit({ type: 'enemy_tell', id: e.id, kind: e.kind, attack: 'detonate', pos: { x: e.x, y: e.y, z: e.z }, duration: BLOATER.deathFuse });
     }
     if (e.kind === 'spore_carrier') this.sporeCloud(e); // bursts into a cloud where it falls
+    if (e.kind === 'ash_broodback') this.split(e);
     this.emit({ type: 'enemy_die', id: e.id, kind: e.kind, pos: { x: e.x, y: e.y, z: e.z }, origin });
   }
 
@@ -912,8 +927,27 @@ export class EnemyManager {
     return true;
   }
 
+  /** Graft Tender: left alone long enough, it is healing. */
+  private regrowing(e: Enemy): boolean {
+    const g = GRAFT_TENDER.regen!;
+    return e.hp < e.maxHp && this.time - e.lastHit >= g.delay;
+  }
+
+  /** Ash Broodback: the sacs burst and the clutch surfaces around the body. */
+  private split(e: Enemy): void {
+    const sp = ASH_BROODBACK.split!;
+    this.release(e, 'split');
+    for (let i = 0; i < sp.count; i++) {
+      const a = (i / sp.count) * TAU + e.id;
+      const id = this.spawn('crawler', { x: e.x + Math.cos(a) * sp.spread, y: e.y, z: e.z + Math.sin(a) * sp.spread });
+      const c = this.byId.get(id)!;
+      if (e.arena) c.arena = e.arena;
+    }
+  }
+
   private updateEnemy(e: Enemy, dt: number, pl: PlayerTarget): void {
     e.stateT += dt;
+    if (e.kind === 'graft_tender' && this.regrowing(e)) e.hp = Math.min(e.maxHp, e.hp + GRAFT_TENDER.regen!.perSec * dt);
     switch (e.kind) {
       case 'walker':
         this.updateWalker(e, dt, pl);
@@ -948,6 +982,11 @@ export class EnemyManager {
       case 'matriarch':
       case 'colossus':
         updateBoss(this.kit, e, dt, pl);
+        break;
+      case 'slag_foreman':
+      case 'ash_broodback':
+      case 'graft_tender':
+        updateElite(this.kit, e, dt, pl);
         break;
       case 'slag_brute':
         updateBrute(this.kit, e, dt, pl);

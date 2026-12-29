@@ -6,7 +6,7 @@ import { ASSETS } from '../content/assets';
 import type { AssetLibrary } from './assets';
 import { columnGeometry, makeFlameMaterial } from './shaders';
 import { EnemyFx } from './enemyFx';
-import { ASH_BOMBARD, ASH_LANCER, COLOSSUS, CRUCIBLE_SOW, MATRIARCH } from '../content/enemies';
+import { ASH_BOMBARD, ASH_LANCER, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, SLAG_FOREMAN } from '../content/enemies';
 import { makeGlowTexture, makeRingTexture } from './textures';
 
 type Logical = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death' | 'tell';
@@ -18,6 +18,11 @@ const TELL_CLIPS: Record<string, string> = { 'meshy.enemies.fire_bloater': 'Zomb
  * lands, so the clip is stretched to put it on the end of the sim's windup.
  */
 const ATTACK_CLIPS: Record<string, Record<string, { clip: string; hit: number }>> = {
+  'enemy.loader': {
+    sweep: { clip: 'Heavy_Hammer_Swing', hit: 0.5 },
+    slam: { clip: 'Charged_Ground_Slam', hit: 0.6 },
+    call: { clip: 'Chest_Pound_Taunt', hit: 0.7 },
+  },
   'meshy.enemies.vine_stalker': { dormant: { clip: 'CrouchLookAroundBow', hit: 0 } },
   'meshy.enemies.vault_matriarch': {
     sweep: { clip: 'Heavy_Hammer_Swing', hit: 0.5 },
@@ -78,6 +83,10 @@ export const ENEMY_CFG: Record<EnemyKind, KindCfg> = {
   ash_lancer: { asset: 'meshy.enemies.ash_lancer', height: 2.4, yawOffset: PI, tell: 0x40ffe0, head: 2.6, radius: 0.5 },
   crucible_sow: { asset: 'meshy.enemies.crucible_sow', height: 4.0, yawOffset: PI, tell: 0xff7a10, head: 4.2, radius: 1.8 },
   ash_bombard: { asset: 'meshy.enemies.ash_bombard', height: 4.2, yawOffset: PI, tell: 0xffd040, head: 4.4, radius: 1.7 },
+  // Branch elites
+  slag_foreman: { asset: 'meshy.enemies.slag_foreman', height: 2.5, yawOffset: PI, tell: 0xff8a20, head: 2.7, radius: 0.7 },
+  ash_broodback: { asset: 'meshy.enemies.ash_broodback', height: 2.3, yawOffset: PI, tell: 0x8aff60, head: 2.5, radius: 0.9 },
+  graft_tender: { asset: 'meshy.enemies.graft_tender', height: 2.2, yawOffset: PI, tell: 0xc0ff60, head: 2.4, radius: 0.7 },
 };
 /** Walker skins, picked deterministically by enemy id (priest is the ~10% elite look). */
 const WALKER_SKINS: { asset: string; height: number }[] = [
@@ -136,7 +145,8 @@ class EnemyInst {
   arc: THREE.Mesh | null = null;
   arcMat: THREE.MeshBasicMaterial | null = null;
   slamRing: THREE.Mesh | null = null;
-  claw: THREE.Group | null = null;
+  /** Cargo Loader: the forearm bone the joint glow rides on. */
+  claw: THREE.Object3D | null = null;
   clawJoint: THREE.Sprite | null = null;
   shadowOn = true;
   dist = 0;
@@ -271,49 +281,21 @@ export class EnemiesView {
         }
       }
     });
-    if (kind === 'loader') this.buildClaw(e, cfg);
+    if (kind === 'loader') this.buildJointGlow(e);
     if (kind === 'slag_brute') this.buildShield(e);
     e.group.visible = false;
     this.group.add(e.group);
     return e;
   }
 
-  private buildClaw(e: EnemyInst, cfg: KindCfg): void {
-    const H = cfg.height;
-    const steel = new THREE.MeshStandardMaterial({ color: 0x4a4540, metalness: 0.85, roughness: 0.5 });
-    const rust = new THREE.MeshStandardMaterial({ color: 0x8a4a22, metalness: 0.5, roughness: 0.65 });
-    const claw = new THREE.Group();
-    // shoulder pivot at the right side of the torso
-    claw.position.set(H * 0.42, H * 0.62, -H * 0.1);
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 1.5), steel);
-    upper.position.set(0, 0, -0.75);
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 8), rust);
-    elbow.position.set(0, 0, -1.5);
-    const fore = new THREE.Group();
-    fore.position.set(0, 0, -1.5);
-    fore.name = 'fore';
-    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 1.2), steel);
-    forearm.position.set(0, 0, -0.6);
-    fore.add(forearm);
-    for (const s of [-1, 0, 1]) {
-      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.9, 6), rust);
-      prong.rotation.x = -Math.PI / 2 + 0.0;
-      prong.position.set(s * 0.34, s === 0 ? 0 : -0.06, -1.5);
-      prong.rotation.z = s * 0.25;
-      fore.add(prong);
-    }
-    claw.add(upper, elbow, fore);
-    claw.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
-    });
+  /** The Cargo Loader's weak point: a glow that follows the wrist of its claw arm while it is exposed. */
+  private buildJointGlow(e: EnemyInst): void {
     const joint = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: 0x7fe8ff, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity: 0, fog: false }));
-    joint.scale.setScalar(1.1);
-    joint.position.set(0, 0, -1.5);
     joint.renderOrder = 8;
-    claw.add(joint);
+    joint.visible = false;
     e.clawJoint = joint;
-    e.claw = claw;
-    e.group.add(claw);
+    e.claw = e.model.getObjectByName('RightForeArm') ?? null;
+    e.group.add(joint);
   }
 
   /** The Slag Brute's furnace-door shield (held in front, dropped while open) and the glow of its back vent. */
@@ -502,9 +484,10 @@ export class EnemiesView {
             this.play(e, 'idle', 0.05);
             break;
           case 'windup': {
-            const named = st.boss?.attack ? e.extra.get(st.boss.attack) : undefined;
+            const attack = st.boss?.attack ?? st.loader?.attack;
+            const named = attack ? e.extra.get(attack) : undefined;
             if (named) {
-              const hit = ATTACK_CLIPS[cfg.asset]![st.boss!.attack!]!.hit;
+              const hit = ATTACK_CLIPS[cfg.asset]![attack!]!.hit;
               this.playAction(e, named, 'attack', 0.25, (named.getClip().duration * hit) / Math.max(st.stateDuration, 0.3));
             } else if (hasTell) {
               const a = e.actions.get('tell')!;
@@ -517,7 +500,7 @@ export class EnemiesView {
             break;
           }
           case 'attack': {
-            if (st.boss?.attack && e.extra.has(st.boss.attack)) break; // the windup clip carries through the blow
+            if (e.extra.has(st.boss?.attack ?? st.loader?.attack ?? '')) break; // the windup clip carries through the blow
             const a = this.play(e, 'attack', 0.05, 1, true);
             if (a && wasWindup) a.time = a.getClip().duration * WINDUP_FRAC;
             break;
@@ -539,7 +522,7 @@ export class EnemiesView {
         const stalker = st.kind === 'vine_stalker';
         const moving = e.speed > 0.35 && st.state !== 'spawning' && (st.state !== 'recover' || stalker);
         if (moving) {
-          const heavy = st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'slag_brute' || st.kind === 'spore_carrier' || isBigBoss(st.kind);
+          const heavy = st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'slag_brute' || st.kind === 'spore_carrier' || st.kind === 'slag_foreman' || st.kind === 'ash_broodback' || st.kind === 'loader' || isBigBoss(st.kind);
           const quad = st.kind === 'hound' || st.kind === 'crawler' || st.kind === 'root_hound';
           const run = quad || stalker || (st.kind === 'walker' && e.speed > 3.2);
           const ts = heavy
@@ -551,7 +534,7 @@ export class EnemiesView {
                 : THREE.MathUtils.clamp(e.speed / 1.4, 0.7, 2);
           this.play(e, run ? 'run' : 'walk', 0.2, ts);
         } else this.play(e, 'idle', 0.2, 1);
-      } else if (st.state === 'windup' && !hasTell && !(st.boss?.attack && e.extra.has(st.boss.attack))) {
+      } else if (st.state === 'windup' && !hasTell && !e.extra.has(st.boss?.attack ?? st.loader?.attack ?? '')) {
         // slow creep through the first part of the attack clip so the tell is readable
         const a = e.actions.get('attack');
         if (a) {
@@ -590,24 +573,6 @@ export class EnemiesView {
         m.rotation.x += Math.min(1.2, t * 2.5);
         m.position.y -= Math.min(0.6, t * t * 3);
       }
-    } else if (st.kind === 'loader') {
-      const walk = clamp01(e.speed / 2.5);
-      const ph = time * 2.2 + st.id;
-      m.position.y = Math.abs(Math.sin(ph)) * 0.07 * walk;
-      m.rotation.z = Math.sin(ph) * 0.035 * walk;
-      m.rotation.x = Math.sin(ph * 2) * 0.012 * walk;
-      const L = st.loader;
-      if (st.state === 'windup') {
-        m.rotation.x -= 0.18 * prog;
-      } else if (st.state === 'attack') {
-        m.rotation.x += (L?.attack === 'slam' ? 0.2 : 0.06) * (1 - prog);
-      }
-      if (dead) {
-        const t = Math.min(1, st.stateTime / 1.4);
-        m.rotation.x += t * 0.35;
-        m.rotation.z += t * 0.25;
-        m.position.y -= t * 0.3;
-      }
     } else if (dormant(st)) {
       // lurking: pressed low into the growth
       m.scale.set(1, 0.82, 1);
@@ -625,7 +590,7 @@ export class EnemiesView {
       m.scale.setScalar(0.85 + 0.15 * p);
     } else if (st.state === 'spawning') {
       const p = prog;
-      sink = (1 - p) * (isBigBoss(st.kind) ? cfg.height * 0.6 : 0.9);
+      sink = (1 - p) * (isBigBoss(st.kind) || st.kind === 'loader' ? cfg.height * 0.6 : 0.9);
       m.scale.setScalar(0.7 + 0.3 * p);
     }
     if (dead) {
@@ -645,7 +610,9 @@ export class EnemiesView {
     if (!visible) return;
     this.applyEmissive(e, st, cfg, prog, time);
     this.updateTells(e, st, cfg, prog, time);
-    if (st.kind === 'loader') this.updateClaw(e, st, prog, time);
+    if (st.kind === 'loader') this.updateLoaderTells(e, st, prog, time);
+    if (st.kind === 'slag_foreman') this.updateAura(e, st, time);
+    if (st.kind === 'ash_broodback' || st.kind === 'graft_tender') this.updateSacs(e, st, time);
     if (isBigBoss(st.kind)) this.updateBossTells(e, st, cfg, prog, time);
     if (st.kind === 'slag_brute') this.updateShield(e, st, dt, time);
     if (st.kind === 'ash_lancer') this.updateAimLine(e, st, prog, time);
@@ -724,6 +691,12 @@ export class EnemiesView {
       f.z += 0.1 * k;
     }
     if (e.breakFlash > 0.02) f.add(this.tmp.set(1.0, 0.8, 0.5).multiplyScalar(e.breakFlash * 0.5));
+    // Covered by the Foreman: a steady furnace-orange sheen. Regrowing Tender: a green surge.
+    if (st.warded) {
+      f.x += 0.12;
+      f.y += 0.05;
+    }
+    if (st.healing) f.y += 0.08 + 0.05 * Math.sin(time * 9);
     if (st.ionized) {
       const p = 0.03 + 0.012 * Math.sin(time * 8 + st.id);
       f.x += 0.1 * p;
@@ -750,7 +723,7 @@ export class EnemiesView {
     } else if (e.mark) e.mark.visible = false;
 
     // walker / bloater / slagborn / carrier / stalker: flare at the chest
-    if (st.kind === 'walker' || st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'spore_carrier' || st.kind === 'vine_stalker' || st.kind === 'slag_brute') {
+    if (st.kind === 'walker' || st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'spore_carrier' || st.kind === 'vine_stalker' || st.kind === 'slag_brute' || st.kind === 'slag_foreman' || st.kind === 'ash_broodback' || st.kind === 'graft_tender') {
       const big = st.kind === 'walker' || st.kind === 'vine_stalker' ? 1 : st.kind === 'bloater' || st.kind === 'spore_carrier' ? 2 : 1.6;
       if (!e.tellSprite) {
         e.tellSprite = this.spr(cfg.tell, 1);
@@ -888,51 +861,54 @@ export class EnemiesView {
     }
   }
 
-  private updateClaw(e: EnemyInst, st: EnemyRenderState, prog: number, time: number): void {
-    const claw = e.claw!;
+  /** The Slag Foreman's aura, drawn on the floor at its real radius. */
+  private updateAura(e: EnemyInst, st: EnemyRenderState, time: number): void {
+    if (!e.slamRing) {
+      e.arcMat = new THREE.MeshBasicMaterial({ color: 0xff8a20, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const r = SLAG_FOREMAN.aura!.radius;
+      e.slamRing = new THREE.Mesh(new THREE.RingGeometry(r - 0.22, r, 64).rotateX(-Math.PI / 2), e.arcMat);
+      e.slamRing.position.y = 0.09;
+      e.slamRing.renderOrder = 3;
+      e.group.add(e.slamRing);
+    }
+    e.slamRing.visible = st.state !== 'dead' && st.state !== 'spawning';
+    e.arcMat!.opacity = 0.42 + 0.18 * Math.sin(time * 3 + st.id);
+  }
+
+  /** The glow on a Broodback's egg sacs, or the sap surge while a Graft Tender regrows. */
+  private updateSacs(e: EnemyInst, st: EnemyRenderState, time: number): void {
+    const brood = st.kind === 'ash_broodback';
+    if (!e.vent) {
+      e.vent = this.spr(brood ? 0x6aff50 : 0x90ff50, 1);
+      (e.vent.material as THREE.SpriteMaterial).depthTest = true;
+      // The sacs stand above and behind the head; the sap surge is at the chest.
+      e.vent.position.set(0, e.cfg.height * (brood ? 0.95 : 0.65), brood ? 0.55 : -0.3);
+      e.group.add(e.vent);
+    }
+    const on = st.state !== 'dead' && (brood || !!st.healing);
+    e.vent.visible = on;
+    if (!on) return;
+    const p = 0.5 + 0.5 * Math.sin(time * (brood ? 4 : 9) + st.id);
+    e.vent.scale.setScalar(brood ? 1.2 + 0.25 * p : 1.6 + 0.8 * p);
+    (e.vent.material as THREE.SpriteMaterial).opacity = brood ? 0.25 + 0.25 * p : 0.4 + 0.4 * p;
+  }
+
+  private updateLoaderTells(e: EnemyInst, st: EnemyRenderState, prog: number, time: number): void {
     const L = st.loader;
-    const fore = claw.getObjectByName('fore')!;
     const atk = L?.attack ?? null;
     const winding = st.state === 'windup';
     const attacking = st.state === 'attack';
     const dead = st.state === 'dead';
-    // base idle sway
-    let yaw = L?.clawYaw ?? 0;
-    let pitch = Math.sin(time * 1.3 + st.id) * 0.04;
-    let foreBend = 0.35;
-    if (winding) {
-      if (atk === 'slam') {
-        pitch = -1.0 * prog; // raise claw overhead
-        foreBend = 0.35 - 0.2 * prog;
-        yaw *= 0.2;
-      } else if (atk === 'sweep') {
-        pitch = -0.1;
-        foreBend = 0.1;
-      } else {
-        pitch = -0.7 * prog;
-      }
-    } else if (attacking) {
-      if (atk === 'slam') {
-        const k = clamp01(st.stateTime / 0.18);
-        pitch = -1.0 + 1.45 * k;
-        foreBend = 0.15;
-      } else if (atk === 'sweep') {
-        pitch = 0.05;
-        foreBend = 0.05;
-      }
-    }
-    if (dead) {
-      pitch = 0.6;
-      foreBend = 0.2;
-    }
-    claw.rotation.set(pitch, yaw, 0, 'YXZ');
-    fore.rotation.set(0, -foreBend, 0);
 
     // exposed joint glow
     const j = e.clawJoint!;
     const exposed = !!L?.jointExposed && !dead;
     j.visible = exposed;
     if (exposed) {
+      if (e.claw) {
+        e.claw.getWorldPosition(j.position);
+        e.group.worldToLocal(j.position);
+      } else j.position.set(e.cfg.height * 0.4, e.cfg.height * 0.45, 0);
       const p = 0.65 + 0.35 * Math.sin(time * 14);
       (j.material as THREE.SpriteMaterial).opacity = 0.7 * p + 0.3;
       j.scale.setScalar(0.9 + 0.35 * p);

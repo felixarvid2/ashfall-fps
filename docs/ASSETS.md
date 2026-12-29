@@ -227,10 +227,8 @@ Each LOD file (`_lod1`, `_lod2`) is shipped alongside its base file and has the 
 
 | Shipped path | Source path / commit or generation task | Creator / generator | Licence | Modifications | Attribution required | Role |
 |---|---|---|---|---|---|---|
-| `enemies/infected_colonist.glb` | Ashfall `enemies/infected_colonist.glb` (manifest `source: image`). Concept image step per Ashfall decision 2026-10-02 (`nano-banana-2`; per-asset concept not recorded). Meshy image-to-3D preview `01a0fcca-835e-761b-89f8-68669002d3b6`, refine `01a0fcce-2f81-700e-b27d-5cad384e35b3`, rig `01a0fcd0-fa12-7357-b2d0-58986ce40ab4`, animation `01a0fcd1-963c-72d4-90b0-111246cb4c85` (96 credits total). Clips: idle, walk, attack, hit, death | Meshy AI (rig and animation by Meshy); concept image generator per Ashfall decision | Meshy terms, plan-dependent | Ashfall optimizer only; no LODs | Not recorded | Scorched Walker (`enemy.walker`; Ashfall's Ash Walker re-coloured for the Refinery District) |
 | `enemies/quad_shell.glb` | Ashfall `enemies/quad_shell.glb`; Quaternius Sci-Fi Essentials Kit, `Enemy_QuadShell` (manifest credit "Quaternius Sci-Fi Essentials Kit Enemy_QuadShell (CC0)") | Quaternius | CC0 | Ashfall optimizer only; no LODs. Clips: Idle, Walk, Run, Attack, Hit, TurnOff (death) | No | SLAGWIRE: not registered; replaced by Meshy `meshy/enemies/slag_hound.glb`. Ashfall: Slag Hound (`enemy.hound`) |
 | `enemies/eye_drone.glb` | Ashfall `enemies/eye_drone.glb`; Quaternius Sci-Fi Essentials Kit, `Enemy_EyeDrone` (manifest credit "Quaternius Sci-Fi Essentials Kit Enemy_EyeDrone (CC0)") | Quaternius | CC0 | Ashfall optimizer only; no LODs. Clips: Idle, Attack, Hit | No | SLAGWIRE: not registered; replaced by Meshy `meshy/enemies/flame_drone.glb`. Ashfall: Flame Drone (`enemy.drone`). Ashfall also uses this model for its rust and governor drone variants |
-| `enemies/cargo_loader.glb` (+ `_lod1`, `_lod2`) | Ashfall `enemies/cargo_loader.glb`. Meshy text-to-3D preview `01a10091-42b2-7049-8598-47a7814f49ed`, refine `01a10172-94f8-730a-a2ee-f9d4a47f70c0` (30 credits). No clips (procedural animation) | Meshy AI (text-to-3D, prompt by Ashfall) | Meshy terms, plan-dependent | Ashfall optimizer: Meshopt, WebP, LODs | Not recorded | Cargo Loader, boss-scale role (`enemy.loader`). Ashfall: Heavy enemy in the Refinery District; base of Foreman Krell (Smelter 3 boss) and of the Warden in the Hydroponic Vaults |
 
 ## Weapons (superseded)
 
@@ -287,7 +285,7 @@ The two OFL licence files are shipped alongside the fonts: `public/assets/fonts/
 
 **CC0 items.** These need no attribution, but Ashfall credits them anyway. Quaternius `quad_shell.glb` and `eye_drone.glb` (Sci-Fi Essentials Kit, CC0 1.0 per Ashfall `docs/credits.md`). Poly Haven `ammo_box`, `old_tyre`, `wheel_rim`, `jerrycan` and `moon_rock_a/b/c` (CC0). Kenney `amb/industrial` (CC0). Abstraction `refinery_district.ogg` (CC0; credit appreciated, not required). Ashfall keeps the pack licence files in its gitignored `assets-src/third-party/`; they are not in this repo.
 
-**Meshy-generated items.** These are the 21 environment and prop models (12 earlier, plus 9 added 2026-12-04: `debris_rock` and eight props), `cargo_loader`, `infected_colonist`, and the two superseded weapons, all from Ashfall or the first SLAGWIRE weapon pass. The wave-1 Meshy set is in its own section above, and the same terms apply to it. Ownership of Meshy outputs depends on the plan the account was on when the tasks ran, under Meshy's terms. Neither the Ashfall nor the SLAGWIRE repo records which plan that was. Meshy's own explanation of commercial use is at https://help.meshy.ai/en/articles/9992001-can-i-use-meshy-assets-commercially-license-copyright-explained. That page was not re-read for this document. `assets-src/weapons/PROVENANCE.md` says to "confirm plan/terms before shipping". That confirmation is still open.
+**Meshy-generated items.** These are the 21 environment and prop models (12 earlier, plus 9 added 2026-12-04: `debris_rock` and eight props), and the two superseded weapons, all from Ashfall or the first SLAGWIRE weapon pass. The wave-1 Meshy set is in its own section above, and the same terms apply to it. Ownership of Meshy outputs depends on the plan the account was on when the tasks ran, under Meshy's terms. Neither the Ashfall nor the SLAGWIRE repo records which plan that was. Meshy's own explanation of commercial use is at https://help.meshy.ai/en/articles/9992001-can-i-use-meshy-assets-commercially-license-copyright-explained. That page was not re-read for this document. `assets-src/weapons/PROVENANCE.md` says to "confirm plan/terms before shipping". That confirmation is still open.
 
 **Ground textures with no recorded licence (verify).** All thirteen files in `textures/ground/`. Ashfall's `docs/decisions.md` (2026-10-03) says they were generated outside Meshy. The generator, prompt, licence and any credit are not recorded. Either confirm the source and terms before release, or replace them.
 
@@ -319,3 +317,33 @@ Meshy (tag `enemies2`): concept with nano-banana-2 text-to-image, mesh with mesh
 | `enemies/ash_bombard.glb` | Dune Bombard (Cinder Flats mini-boss) | 20k | 59 |
 | `ui/codex_{slag_brute,crucible_sow,ash_lancer,dune_bombard}.webp` | Field notes art: nano-banana text-to-image (tag `art2d_c`), cropped to 1024x765 | - | 12 |
 
+## Remakes and branch elites (2026-12-29)
+Same recipe and tag (`enemies2`). The two remakes keep their old ids and replace the last pre-Meshy enemy files (`enemies/infected_colonist.glb` and `enemies/cargo_loader.glb` with its LODs, both removed). Meshy terms, plan-dependent (verify). Task ids in `assets-src/meshy/manifest-enemies2.json`.
+
+| File (`public/assets/meshy/`) | In game | Tris | Credits |
+|---|---|---|---|
+| `enemies/refinery_walker.glb` | Scorched Walker base skin (`enemy.walker`) | 6.5k | 59 |
+| `enemies/cargo_loader.glb` | Cargo Loader boss (`enemy.loader`), now rigged: idle, walk, sweep, slam, call, death | 20k | 59 |
+| `enemies/slag_foreman.glb` | Slag Foreman (Slag elite) | 6.5k | 56 |
+| `enemies/ash_broodback.glb` | Ash Broodback (Cinder elite) | 6.5k | 56 |
+| `enemies/graft_tender.glb` | Graft Tender (Vaults elite; concept re-rolled once) | 6.5k | 62 |
+| `ui/codex_{slag_foreman,ash_broodback,graft_tender}.webp` | Field notes art: nano-banana-2 text-to-image (tag `art2d_c`), 1024 px wide | - | 18 |
+
+
+## Hydroponic Vaults hall landmarks (2026-12-29)
+Meshy (tag `vaults`, 270 credits): concept with nano-banana-2 (heroes) or nano-banana (variants) text-to-image, mesh with meshy-7.5 remesh 20000 (heroes, 1024 px) or meshy-t2.5 smart-topology (variants, 512 px). Meshy terms, plan-dependent (verify). Task ids in `assets-src/meshy/manifest-vaults.json`; concepts in `assets-src/meshy/concepts/`. LODs from `optimize.mjs --lods-only` (heroes at `--lod-ratios 0.6,0.4`). Two modifications: the airlock mesh is scaled 1.7x along X before optimizing (wider opening), and the standpipe concept was cropped to remove a background beam. All are branch-only (loaded with the Vaults).
+
+| File (`public/assets/meshy/props/`, + LODs) | In game | Tris | Credits |
+|---|---|---|---|
+| `seed_dome.glb` | Seed Nursery landmark | 20k | 36 |
+| `irrigation_wheel.glb` | Great Farm landmark (north wall) | 20k | 36 |
+| `pump_manifold.glb` | Pump Hall valve walls (two) | 20k | 36 |
+| `vault_airlock.glb` | open airlocks in the stair and exit corridors | 20k | 36 |
+| `lamp_rig.glb` | hanging grow-lamp rigs over the Farm aisle | 10k | 18 |
+| `germination_tanks.glb` | Nursery tank clusters | 9.7k | 18 |
+| `standpipe_cluster.glb` | Pump Hall pipe risers | 7.1k | 18 |
+| `grow_rack_wilted.glb` | rack-row variant (Farm) | 9.5k | 18 |
+| `wall_fan_bay.glb`, `wall_seed_bay.glb` | wall bay variants | 6.6k, 7.7k | 36 |
+| `ruptured_tank.glb` | irrigation tank variant | 8.1k | 18 |
+
+`pump_turbine_lod1` / `_lod2` were rebuilt at 0.6 / 0.4 (12.0k / 8.0k tris; no credits).

@@ -38,15 +38,12 @@ export const ASSETS: Record<string, AssetEntry> = {
   'prop.cargo_crate': model('prop.cargo_crate', 'props/cargo_crate.glb', 1.1),
   'prop.barricade': model('prop.barricade', 'props/barricade.glb', 1.3),
 
-  'enemy.walker': {
-    id: 'enemy.walker',
-    file: 'enemies/infected_colonist.glb',
-    kind: 'skinned',
-    heightMeters: 1.75,
-    meshopt: true,
-    clips: { idle: 'idle', walk: 'walk', run: 'walk', attack: 'attack', hit: 'hit', death: 'death' },
-  },
-  'enemy.loader': { ...model('enemy.loader', 'enemies/cargo_loader.glb', 3.2) },
+  // Meshy remakes of the two pre-Meshy enemies; the ids are the old ones so content stays as it was.
+  'enemy.walker': { id: 'enemy.walker', file: 'meshy/enemies/refinery_walker.glb', kind: 'skinned', heightMeters: 1.75, clips: { idle: 'Idle', walk: 'Stumble_Walk_inplace', run: 'Run_02', attack: 'Attack', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
+  'enemy.loader': { id: 'enemy.loader', file: 'meshy/enemies/cargo_loader.glb', kind: 'skinned', heightMeters: 3.2, clips: { idle: 'Idle', walk: 'Slow_Orc_Walk_inplace', attack: 'Heavy_Hammer_Swing', death: 'Fall_Dead_from_Abdominal_Injury' }, forward: '+z', meshopt: true },
+  'meshy.enemies.slag_foreman': { id: 'meshy.enemies.slag_foreman', file: 'meshy/enemies/slag_foreman.glb', kind: 'skinned', heightMeters: 2.5, clips: { idle: 'Idle', walk: 'Slow_Orc_Walk_inplace', attack: 'Attack', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
+  'meshy.enemies.ash_broodback': { id: 'meshy.enemies.ash_broodback', file: 'meshy/enemies/ash_broodback.glb', kind: 'skinned', heightMeters: 2.3, clips: { idle: 'Idle', walk: 'Slow_Orc_Walk_inplace', attack: 'Attack', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
+  'meshy.enemies.graft_tender': { id: 'meshy.enemies.graft_tender', file: 'meshy/enemies/graft_tender.glb', kind: 'skinned', heightMeters: 2.2, clips: { idle: 'Idle', walk: 'Stumble_Walk_inplace', attack: 'Attack', hit: 'Hit_Reaction', death: 'Dead' }, forward: '+z', meshopt: true },
 
   // Meshy assets (assets-src/meshy/manifest-*.json): ids meshy.<category>.<name>. Weapons: barrel along X, muzzle at -X (1.903 model units long).
   // Skinned rigs carry armature scale 0.01; clip names are the Meshy animation names. Bloater 'tell' clip (Zombie_Scream) is mapped render-side.

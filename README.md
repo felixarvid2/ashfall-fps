@@ -158,6 +158,8 @@ All four milestones are implemented: movement, weapons and import, horde encount
 
 Every branch ends on its own mini-boss. The Slag Fields have the shielded Slag Brute and the Crucible Sow, which pours burning pools. The Cinder Flats have the long-range Ash Lancer and the Dune Bombard, which walks a mortar barrage after you (2026-12-29).
 
+Each branch also has one elite in its later waves: the Slag Foreman (everything inside his furnace ring takes less damage), the Ash Broodback (bursts into crawlers when killed) and the Graft Tender (regrows health once left alone). The Cargo Loader and the base Scorched Walker are rigged Meshy models now. The Crucible Sow and Dune Bombard are plated outside their core window and last about a minute in headless bot runs with the starting loadout (Vault Matriarch, Pyre Colossus and Cargo Loader: about 20 to 40 s, unchanged).
+
 The following was run and checked on 2026-11-30:
 
 - `npm ci`, `npm run typecheck`, `npm test` (18 files, 198 tests) and `npm run build` all pass.
@@ -206,6 +208,8 @@ The following has not been verified here:
    | Seed Nursery | 681 / 336 | 1.50M / 0.63M |
    | Pump Hall | 130 / 87 | 0.39M / 0.27M |
    | Cinder Flats, looking north-west | 246 / 134 | 0.58M / 0.62M |
+
+   With the Vaults hall landmarks added (same views): Great Farm from the nursery door 201 / 0.70M, Seed Nursery 352 / 0.76M, Pump Hall 94 / 0.29M; the heaviest other Vaults view is the Farm from its own door, 238 / 0.76M.
 
    Real-GPU frame times are still unmeasured. `lumen_growth`, `cable_bundle`, `damaged_radio` and several Ashfall props still have LODs that the renderer rejects (UV mismatch), so they draw at full detail; `node scripts/meshy/optimize.mjs --lods-only <glb>` can rebuild them.
 8. **Cinder Flats polish.**

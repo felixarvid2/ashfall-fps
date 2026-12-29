@@ -223,8 +223,9 @@ const SLAG: EncounterTemplate = {
       [
         { kind: 'walker', count: 8, lanes: ['slag_nw', 'slag_ne'], burst: 4, gap: 3, pick: 'cycle', charge: 0.6 },
         { kind: 'hound', count: 3, lanes: ['slag_rear_w', 'slag_rear_e'], burst: 1, gap: 3, pick: 'cycle' },
+        { kind: 'slag_foreman', count: 1, lanes: ['slag_nw', 'slag_ne'], burst: 1, gap: 1, delay: 3 },
       ],
-      { liveCap: 16, budget: 20, advanceAt: 0, cooldown: 2 },
+      { liveCap: 16, budget: 28, advanceAt: 0, cooldown: 2 },
     ),
     SLAG_BOSS.wave,
   ],
@@ -279,8 +280,9 @@ const CINDER: EncounterTemplate = {
         { kind: 'walker', count: [8, 9], lanes: CINDER_GROUND, burst: 5, gap: 5, pick: 'cycle', charge: 0.6, delay: 1 },
         { kind: 'ash_lancer', count: 2, lanes: ['cinder_w', 'cinder_n'], burst: 1, gap: 6, delay: 4, pick: 'cycle' },
         { kind: 'bloater', count: 1, lanes: ['cinder_n', 'cinder_w'], burst: 1, gap: 1, delay: 8 },
+        { kind: 'ash_broodback', count: 1, lanes: ['cinder_w', 'cinder_n'], burst: 1, gap: 1, delay: 6 },
       ],
-      { liveCap: 34, budget: 50, advanceAt: 4, cooldown: 3, storm: 14 },
+      { liveCap: 35, budget: 58, advanceAt: 4, cooldown: 3, storm: 14 },
     ),
     wave(
       'DUNE WALKER',
@@ -302,9 +304,10 @@ const CINDER: EncounterTemplate = {
         { kind: 'ash_lancer', count: 3, lanes: ['cinder_w', 'cinder_nw', 'cinder_n'], burst: 1, gap: 9, delay: 6, pick: 'cycle' },
         { kind: 'drone', count: 4, lanes: ['cinder_air'], burst: 2, gap: 8, delay: 6 },
         { kind: 'bloater', count: 2, lanes: ['cinder_w', 'cinder_n'], burst: 1, gap: 7, delay: 8, pick: 'cycle' },
+        { kind: 'ash_broodback', count: 2, lanes: ['cinder_w', 'cinder_nw'], burst: 1, gap: 16, delay: 10, pick: 'cycle' },
       ],
       {
-        liveCap: 52, budget: 118, advanceAt: 8, cooldown: 2, maxTime: 90, storm: 18,
+        liveCap: 54, budget: 134, advanceAt: 8, cooldown: 2, maxTime: 90, storm: 18,
         resupply: [
           { kind: 'ammo_coil', pos: { x: -118, y: 0, z: -44 }, amount: 90 },
           { kind: 'ammo_coil', pos: { x: -128, y: 0, z: -50 }, amount: 90 },
@@ -466,8 +469,9 @@ const VAULTS: EncounterTemplate = {
         { kind: 'walker', count: [20, 22], lanes: VAULT_GROUND, burst: 5, gap: 2.6, pick: 'cycle', charge: 0.5 },
         { kind: 'vine_stalker', count: 6, lanes: VAULT_DOORS, burst: 2, gap: 5, pick: 'cycle', delay: 4 },
         { kind: 'bloater', count: 2, lanes: ['vault_pumps', 'vault_nursery'], burst: 1, gap: 9, delay: 6, pick: 'cycle' },
+        { kind: 'graft_tender', count: 1, lanes: ['vault_w1', 'vault_e1'], burst: 1, gap: 1, delay: 8 },
       ],
-      { liveCap: 30, budget: 44, advanceAt: 5, cooldown: 3 },
+      { liveCap: 31, budget: 51, advanceAt: 5, cooldown: 3 },
     ),
     wave(
       'THE HARVEST',
@@ -478,9 +482,10 @@ const VAULTS: EncounterTemplate = {
         { kind: 'spore_carrier', count: 2, lanes: ['vault_pumps'], burst: 1, gap: 10, delay: 6 },
         { kind: 'drone', count: 3, lanes: ['vault_air'], burst: 1, gap: 8, delay: 7 },
         { kind: 'slagborn', count: 1, lanes: ['vault_pumps'], burst: 1, gap: 1, delay: 12 },
+        { kind: 'graft_tender', count: 2, lanes: ['vault_w2', 'vault_e2'], burst: 1, gap: 18, delay: 10, pick: 'cycle' },
       ],
       {
-        liveCap: 56, budget: 110, advanceAt: 6, cooldown: 4, maxTime: 90,
+        liveCap: 57, budget: 124, advanceAt: 6, cooldown: 4, maxTime: 90,
         resupply: [
           { kind: 'ammo_coil', pos: { x: 120, y: 0, z: -14 }, amount: 90 },
           { kind: 'ammo_coil', pos: { x: 132, y: 0, z: -14 }, amount: 90 },

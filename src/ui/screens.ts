@@ -45,6 +45,21 @@ const CODEX: { img: string; name: string; note: string }[] = [
     name: 'Dune Bombard',
     note: 'Shells walk after you. Keep moving, jump its breech ring. Its plate sheds fire; wait for the reload.',
   },
+  {
+    img: 'ui/codex_slag_foreman.webp',
+    name: 'Slag Foreman',
+    note: 'Elite. Everything inside his furnace ring shrugs off damage. Put him down first.',
+  },
+  {
+    img: 'ui/codex_ash_broodback.webp',
+    name: 'Ash Broodback',
+    note: 'Elite. Its sacs burst into crawlers when it dies. Do not finish it at your feet.',
+  },
+  {
+    img: 'ui/codex_graft_tender.webp',
+    name: 'Graft Tender',
+    note: 'Elite. Leave it alone and it grows back. Once you start on it, finish it.',
+  },
 ];
 
 /** Compact "Field notes" strip for the main menu. */

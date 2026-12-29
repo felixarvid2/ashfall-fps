@@ -155,6 +155,11 @@ export class EnemyFx {
         });
         break;
       }
+      case 'split': {
+        // The sacs burst: a short green splash where the clutch comes out.
+        this.zone(pos, now, 2.2, 0.9, 0, 0x6aff50, 0x8c9c70, 1.6, THREE.NormalBlending);
+        break;
+      }
       case 'slag_pool': {
         const c = CRUCIBLE_SOW.pour.pool;
         this.zone(pos, now, c.radius, c.duration, c.arm, 0xff5008, 0xff8a20, 0.35, THREE.AdditiveBlending);

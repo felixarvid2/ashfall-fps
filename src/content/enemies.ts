@@ -646,6 +646,43 @@ export const ASH_BOMBARD: BombardProfile = {
   vent: { range: 8, windup: 1.1, duration: 0.3, speed: 11, maxRadius: 14, damage: 24, recover: 2.4, impactRadius: 3.5, clearHeight: 0.4 },
 };
 
+/**
+ * Branch elites: one per branch, a slow melee body with one rule that changes how its wave is fought.
+ *  - Slag Foreman: everything near him (bosses aside) takes reduced damage; kill him first.
+ *  - Ash Broodback: bursts into a clutch of crawlers when killed; do not finish it at your feet.
+ *  - Graft Tender: regrows lost health once left alone; finish what you start.
+ */
+export interface EliteProfile extends BaseProfile {
+  kind: 'slag_foreman' | 'ash_broodback' | 'graft_tender';
+  speed: number;
+  attackRange: number;
+  windup: number;
+  swing: number;
+  reach: number;
+  damage: number;
+  recover: number;
+  aura?: { radius: number; mul: number };
+  split?: { count: number; spread: number };
+  regen?: { delay: number; perSec: number };
+}
+
+const ELITE = { heavy: true, pushResist: 0, spawnTime: 0.8, attackRange: 2.4, swing: 0.2, reach: 2.8, recover: 1.3 } as const;
+
+export const SLAG_FOREMAN: EliteProfile = {
+  ...ELITE, kind: 'slag_foreman', name: 'Slag Foreman', hp: 280, radius: 0.7, height: 2.5, cost: 8, threat: 8,
+  speed: 1.8, windup: 0.8, damage: 14, aura: { radius: 8, mul: 0.6 },
+};
+
+export const ASH_BROODBACK: EliteProfile = {
+  ...ELITE, kind: 'ash_broodback', name: 'Ash Broodback', hp: 260, radius: 0.8, height: 2.3, cost: 8, threat: 8,
+  speed: 1.9, windup: 0.75, damage: 16, split: { count: 5, spread: 1.4 },
+};
+
+export const GRAFT_TENDER: EliteProfile = {
+  ...ELITE, kind: 'graft_tender', name: 'Graft Tender', hp: 280, radius: 0.7, height: 2.2, cost: 7, threat: 7,
+  speed: 2.2, windup: 0.7, damage: 16, regen: { delay: 1.5, perSec: 45 },
+};
+
 export const BOSS_KINDS = ['loader', 'matriarch', 'colossus', 'crucible_sow', 'ash_bombard'] as const;
 export function isBoss(kind: EnemyKind): boolean {
   return (BOSS_KINDS as readonly EnemyKind[]).includes(kind);
@@ -655,6 +692,7 @@ export const ENEMIES = {
   walker: WALKER, hound: HOUND, drone: DRONE, loader: LOADER, bloater: BLOATER, slagborn: SLAGBORN, crawler: CRAWLER,
   vine_stalker: VINE_STALKER, spore_carrier: SPORE_CARRIER, root_hound: ROOT_HOUND, matriarch: MATRIARCH, colossus: COLOSSUS,
   slag_brute: SLAG_BRUTE, ash_lancer: ASH_LANCER, crucible_sow: CRUCIBLE_SOW, ash_bombard: ASH_BOMBARD,
+  slag_foreman: SLAG_FOREMAN, ash_broodback: ASH_BROODBACK, graft_tender: GRAFT_TENDER,
 } as const;
 
 export type AnyEnemyProfile = (typeof ENEMIES)[EnemyKind];
