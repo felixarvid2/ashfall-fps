@@ -116,7 +116,7 @@ export function columnGeometry(radiusBottom: number, radiusTop: number, segs = 1
 // Sky dome: smoky gradient lit orange from the horizon.
 export function makeSkyMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uZone: { value: 0 }, uZTop: { value: new THREE.Color(0x0b0d14) }, uZHorizon: { value: new THREE.Color(0x4a4f5c) }, uStorm: { value: 0 }, uMelt: { value: 0 }, uHaze: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uGlow: { value: new THREE.Color(0) } },
+    uniforms: { uTime: { value: 0 }, uZone: { value: 0 }, uZTop: { value: new THREE.Color(0x0b0d14) }, uZHorizon: { value: new THREE.Color(0x4a4f5c) }, uStorm: { value: 0 }, uMelt: { value: 0 }, uHaze: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uGlow: { value: new THREE.Color(0) }, uInside: { value: 0 }, uWasteMix: { value: 0 }, uSkyW: { value: new THREE.Vector4(1, 0, 0, 0) } },
     vertexShader: /* glsl */ `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform float uZone; uniform float uStorm; uniform vec3 uZTop; uniform vec3 uZHorizon; varying vec3 vP;

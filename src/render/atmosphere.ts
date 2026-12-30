@@ -7,6 +7,7 @@ import { SHADOWS, type QualityDef, type ShadowQuality } from './quality';
 import { sceneLight } from './sceneLight';
 import type { SectorEnvs } from './sectorEnv';
 import { makeSkyMaterial } from './shaders';
+import { landmarkHaze, makeHdrSkyMaterial, skyWeights, type Skies } from './sky';
 
 /** Everything an atmosphere zone can change. Colours are linear THREE.Colors; intensities are absolute for this renderer. */
 interface Look {
@@ -103,6 +104,8 @@ const PLAIN_KEEP = 0.84;
 export class Atmosphere {
   readonly sky: THREE.Mesh;
   readonly skyMat: THREE.ShaderMaterial;
+  private hdrMat: THREE.ShaderMaterial | null = null;
+  private skyW = new THREE.Vector4(1, 0, 0, 0);
   readonly sun: THREE.DirectionalLight;
   /** Cascaded sun, in the scene instead of `sun` while cascades are on (never both: the light count is in every shader). */
   readonly sunCascade = new SunLight(0xd09a72, 2.8);
@@ -179,6 +182,16 @@ export class Atmosphere {
   setEnvironments(envs: SectorEnvs | null): void {
     this.envs = envs;
     if (!envs) this.scene.environment = this.roomEnv;
+  }
+
+  /** The photographed sky, or null for the drawn one. */
+  setSky(skies: Skies | null): void {
+    if (skies) this.hdrMat ??= makeHdrSkyMaterial(skies, this.skyMat.uniforms);
+    this.sky.material = skies ? this.hdrMat! : this.skyMat;
+  }
+
+  private get hdrSky(): boolean {
+    return this.sky.material !== this.skyMat;
   }
 
   private clearHaze(): void {
@@ -327,9 +340,12 @@ export class Atmosphere {
     this.zoneMix = zoneMix;
     this.interiorMix = inside;
     this.outdoorMix = outside;
+    skyWeights(focus.z, outside, this.skyW);
     if (this.envs) {
       // the dominant sector's map, dimmed through the zone border so the swap does not show
-      const e = this.envs[inside >= 0.5 ? 'vaults' : outside >= 0.5 ? 'cinder' : 'refinery'];
+      const w = this.skyW;
+      const open = w.y >= 0.5 ? 'slag' : w.w >= 0.5 ? 'relay' : 'refinery';
+      const e = this.envs[inside >= 0.5 ? 'vaults' : outside >= 0.5 ? 'cinder' : open];
       const border = 1 - Math.abs(2 * Math.max(inside, outside) - 1);
       this.scene.environment = e.texture;
       this.scene.environmentIntensity = e.intensity * (1 - 0.55 * border * border);
@@ -342,6 +358,12 @@ export class Atmosphere {
       shadow.needsUpdate = true;
     }
     this.skyMat.uniforms.uZone.value = zoneMix;
+    if (this.hdrSky) {
+      const u = this.skyMat.uniforms;
+      u.uSkyW.value.copy(this.skyW);
+      u.uInside.value = inside;
+      u.uWasteMix.value = outside;
+    }
 
     // --- storm gusts: thicker, dustier fog, dimmer light; no extra passes
     this.stormS += (Math.min(1, Math.max(0, storm)) - this.stormS) * (1 - Math.exp(-dt * 1.3));
@@ -395,6 +417,8 @@ export class Atmosphere {
     }
 
     this.skyMat.uniforms.uTime.value = time;
+    // in the open ash the haze is thick; the refinery's landmarks keep more of their shape
+    landmarkHaze.value.set(c.fog.r, c.fog.g, c.fog.b, this.hdrSky ? 0.45 + 0.5 * outside : 0);
     this.sky.position.copy(focus);
 
     // the single shadow box follows the player, snapped to shadow texels to avoid shimmer (unused by the cascades)

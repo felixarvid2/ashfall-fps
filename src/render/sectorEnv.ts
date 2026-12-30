@@ -1,12 +1,13 @@
 /**
- * Reflection and fill-light maps per sector, rendered once from tiny procedural scenes (a gradient dome and a few
- * unlit emitters). Surroundings are dark and the emitters small and bright: metal gets something to mirror without
+ * Reflection and fill-light maps per sector, rendered once from tiny scenes: a dome (the photographed clouds under this
+ * file's own colour ramp, or a plain gradient without them) and a few unlit emitters. Surroundings are dark and the emitters small and bright: metal gets something to mirror without
  * the ambient level rising.
  */
 import * as THREE from 'three';
 import type { LevelDef } from '../content/levelTypes';
+import { makeRamp, SKY_TEXEL, type Bands, type Skies } from './sky';
 
-export type Sector = 'refinery' | 'cinder' | 'vaults';
+export type Sector = 'refinery' | 'slag' | 'cinder' | 'relay' | 'vaults';
 
 export interface SectorEnv {
   texture: THREE.Texture;
@@ -16,9 +17,6 @@ export interface SectorEnv {
 export type SectorEnvs = Record<Sector, SectorEnv>;
 
 type RGB = readonly [number, number, number];
-
-/** Linear colours of the dome by elevation (y of the unit direction), lowest first. */
-type Bands = readonly (readonly [number, RGB])[];
 
 /** An unlit box at azimuth/elevation (radians) on a 14 m shell, facing the centre. */
 interface Glow {
@@ -51,6 +49,26 @@ function dome(bands: Bands): THREE.Mesh {
   return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }));
 }
 
+/**
+ * Clouds over the same ramp as the plain dome, so the mean light is unchanged. The sun behind them is capped: the
+ * directional light already brings it.
+ */
+function cloudDome(clouds: THREE.CubeTexture, bands: Bands): THREE.Mesh {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uClouds: { value: clouds }, uRamp: { value: makeRamp([bands], -1) } },
+    vertexShader: /* glsl */ `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform samplerCube uClouds; uniform sampler2D uRamp; varying vec3 vP;
+      ${SKY_TEXEL}
+      void main(){
+        vec3 d = normalize(vP);
+        vec3 k = min(skyTexel(uClouds, vec3(d.x, max(d.y, 0.004), d.z)), vec3(3.0));
+        gl_FragColor = vec4(texture2D(uRamp, vec2(d.y * 0.5 + 0.5, 0.5)).rgb * mix(vec3(1.0), k, smoothstep(0.0, 0.05, d.y)), 1.0);
+      }`,
+    side: THREE.BackSide,
+  });
+  return new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 48, 32), mat);
+}
+
 function glow(g: Glow): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BoxGeometry(g.w, g.h, 0.2), new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...g.color) }));
   m.position.set(Math.cos(g.el) * Math.sin(g.az), Math.sin(g.el), Math.cos(g.el) * Math.cos(g.az)).multiplyScalar(GLOW_R);
@@ -61,42 +79,60 @@ function glow(g: Glow): THREE.Mesh {
 /** Azimuth of the sun (atmosphere.ts), for the bright patch behind the smoke. */
 const SUN_AZ = Math.atan2(-0.62, 0.5);
 
-function refineryScene(): THREE.Scene {
+const REFINERY: Bands = [
+  [-1, [0.036, 0.028, 0.022]],
+  [-0.08, [0.07, 0.048, 0.033]],
+  [0.05, [0.44, 0.24, 0.12]],
+  [0.25, [0.2, 0.15, 0.125]],
+  // cold smoke overhead against the warm horizon: steel turned upward stays grey-blue
+  [0.55, [0.115, 0.125, 0.155]],
+  [1, [0.085, 0.1, 0.135]],
+];
+const SLAG: Bands = [
+  [-1, [0.045, 0.024, 0.014]],
+  [-0.08, [0.1, 0.045, 0.02]],
+  [0.05, [0.5, 0.2, 0.075]],
+  [0.25, [0.2, 0.125, 0.095]],
+  [0.55, [0.12, 0.115, 0.13]],
+  [1, [0.085, 0.092, 0.118]],
+];
+const RELAY: Bands = [
+  [-1, [0.034, 0.03, 0.028]],
+  [-0.08, [0.065, 0.054, 0.048]],
+  [0.05, [0.36, 0.235, 0.165]],
+  [0.25, [0.175, 0.16, 0.16]],
+  [0.55, [0.115, 0.13, 0.165]],
+  [1, [0.085, 0.104, 0.145]],
+];
+
+function refineryScene(bands: Bands, clouds?: THREE.CubeTexture): THREE.Scene {
   const s = new THREE.Scene();
   s.add(
-    dome([
-      [-1, [0.036, 0.028, 0.022]],
-      [-0.08, [0.07, 0.048, 0.033]],
-      [0.05, [0.44, 0.24, 0.12]],
-      [0.25, [0.2, 0.15, 0.125]],
-      // cold smoke overhead against the warm horizon: steel turned upward stays grey-blue
-      [0.55, [0.115, 0.125, 0.155]],
-      [1, [0.085, 0.1, 0.135]],
-    ]),
+    clouds ? cloudDome(clouds, bands) : dome(bands),
     // furnace mouths and flare stacks
     glow({ az: 0.7, el: 0.06, w: 3.2, h: 1.6, color: [7, 2.2, 0.45] }),
     glow({ az: 3.4, el: 0.12, w: 1.6, h: 2.4, color: [6, 1.7, 0.3] }),
     glow({ az: -2.1, el: 0.02, w: 4, h: 0.8, color: [3.5, 1.1, 0.25] }),
-    glow({ az: SUN_AZ, el: 0.65, w: 5, h: 4, color: [1.9, 1.35, 0.9] }),
   );
+  // the photograph has its own bright break there
+  if (!clouds) s.add(glow({ az: SUN_AZ, el: 0.65, w: 5, h: 4, color: [1.9, 1.35, 0.9] }));
   return s;
 }
 
-function cinderScene(level: LevelDef): THREE.Scene {
+function cinderScene(level: LevelDef, clouds?: THREE.CubeTexture): THREE.Scene {
   const zone = level.zones?.find((z) => !z.interior);
   const top = new THREE.Color(zone?.skyTop ?? 0x10131c);
   const hor = new THREE.Color(zone?.skyHorizon ?? 0x6a6a70);
   const s = new THREE.Scene();
-  s.add(
-    dome([
+  const bands: Bands = [
       [-1, [0.075, 0.072, 0.07]],
       [-0.05, [0.17, 0.168, 0.17]],
       [0.04, [hor.r * 3, hor.g * 3.15, hor.b * 3.4]],
       [0.4, [hor.r * 1.5, hor.g * 1.65, hor.b * 2]],
       [1, [top.r * 9, top.g * 10, top.b * 11]],
-    ]),
-    glow({ az: SUN_AZ, el: 0.65, w: 6, h: 5, color: [2.2, 2.6, 3.4] }),
-  );
+  ];
+  s.add(clouds ? cloudDome(clouds, bands) : dome(bands));
+  if (!clouds) s.add(glow({ az: SUN_AZ, el: 0.65, w: 6, h: 5, color: [2.2, 2.6, 3.4] }));
   return s;
 }
 
@@ -127,7 +163,7 @@ function vaultsScene(level: LevelDef): THREE.Scene {
   return s;
 }
 
-export function makeSectorEnvs(renderer: THREE.WebGLRenderer, level: LevelDef): SectorEnvs {
+export function makeSectorEnvs(renderer: THREE.WebGLRenderer, level: LevelDef, skies: Skies | null): SectorEnvs {
   const pm = new THREE.PMREMGenerator(renderer);
   // default size (256), the same as the studio room's map: swapping them never changes a shader
   const bake = (scene: THREE.Scene, intensity: number): SectorEnv => {
@@ -136,14 +172,18 @@ export function makeSectorEnvs(renderer: THREE.WebGLRenderer, level: LevelDef): 
       const m = o as THREE.Mesh;
       if (m.isMesh) {
         m.geometry.dispose();
-        (m.material as THREE.Material).dispose();
+        const mat = m.material as THREE.ShaderMaterial;
+        mat.uniforms?.uRamp?.value.dispose();
+        mat.dispose();
       }
     });
     return { texture, intensity };
   };
   const envs: SectorEnvs = {
-    refinery: bake(refineryScene(), 1.35),
-    cinder: bake(cinderScene(level), 0.85),
+    refinery: bake(refineryScene(REFINERY, skies?.clouds.yard), 1.35),
+    slag: bake(refineryScene(SLAG, skies?.clouds.slag), 1.35),
+    cinder: bake(cinderScene(level, skies?.clouds.cinder), 0.85),
+    relay: bake(refineryScene(RELAY, skies?.clouds.yard), 1.35),
     vaults: bake(vaultsScene(level), 0.75),
   };
   pm.dispose();

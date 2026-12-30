@@ -11,6 +11,8 @@ import { Shafts, selectShaftLamps, type ShaftDef } from './shafts';
 import { columnGeometry, makeBeamMaterial, makeEmberPitMaterial, makeFlameMaterial } from './shaders';
 import { applySurface, removeSurface, SURFACE_LOOKS } from './surface';
 import type { QualityDef } from './quality';
+import { ridgeGeometry, ridgeWalls } from './ridges';
+import { hazeFeet } from './sky';
 import { makeGlowTexture, makeHazardTexture, makeSignTexture } from './textures';
 
 interface SurfDef {
@@ -181,6 +183,10 @@ export class LevelView {
   private batcher: PropBatcher;
   private surfaceDetail = true;
   private scenery: THREE.Object3D[] = [];
+  /** Far-off pipework the photographed sky's own skyline replaces, and the ridges that come with that sky. */
+  private drawnSkyOnly = new Set<THREE.Object3D>();
+  private ridges: THREE.Mesh | null = null;
+  private hdrSky = false;
 
   constructor(private assets: AssetLibrary, private fx: Fx) {
     this.batcher = new PropBatcher(assets);
@@ -224,6 +230,7 @@ export class LevelView {
   /** Light shafts and shadowed spot lights for the current quality level. */
   setLighting(q: QualityDef): void {
     this.shafts.enabled = q.shafts;
+    this.hdrSky = q.hdrSky;
     this.spots.setCount(q.spotShadows);
   }
 
@@ -238,6 +245,8 @@ export class LevelView {
     this.shafts.clear();
     this.shaftDefs = [];
     this.scenery = [];
+    this.drawnSkyOnly.clear();
+    this.ridges = null;
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && m.geometry && !m.userData.sharedGeo) m.geometry.dispose();
@@ -470,6 +479,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   build(level: LevelDef): void {
     this.clear();
     this.buildBoxes(level);
+    this.buildRidges(level);
     this.buildProps(level);
     this.matchBlastGates();
     this.buildGrowLamps(level);
@@ -557,6 +567,17 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     }
   }
 
+  private buildRidges(level: LevelDef): void {
+    const parts = ridgeWalls(level.boxes).map((w, i) => ridgeGeometry(w.box, w.inward, 911 + i * 37));
+    const merged = parts.length ? mergeGeometries(parts, false) : null;
+    for (const g of parts) g.dispose();
+    if (!merged) return;
+    this.ridges = new THREE.Mesh(merged, this.material('ash'));
+    this.ridges.receiveShadow = true;
+    this.ridges.name = 'level:ridges';
+    this.group.add(this.ridges);
+  }
+
   // ------------------------------------------------------------- props
   private darkenLandmark(root: THREE.Object3D): void {
     root.traverse((o) => {
@@ -570,6 +591,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
           s.fog = false;
           if (s.color) s.color.multiplyScalar(0.42);
           if (s.envMapIntensity !== undefined) s.envMapIntensity = 0.2;
+          hazeFeet(c);
           this.landmarkMats.set(x, c);
         }
         return c;
@@ -608,6 +630,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       this.darkenLandmark(obj);
       this.group.add(obj);
       this.scenery.push(obj);
+      if (p.asset === 'prop.refinery_silhouette') this.drawnSkyOnly.add(obj);
       if (p.asset === 'prop.the_pillar' && !this.pillar) {
         const h = p.height ?? 70;
         const mat = makeFlameMaterial(0xfff2b8, 0xff3c04);
@@ -1049,7 +1072,8 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     const camPos = camera.position;
     this.batcher.update(camera);
     // deep inside the Vaults none of the outdoor skyline can be seen
-    for (const o of this.scenery) o.visible = !this.batcher.sealed;
+    for (const o of this.scenery) o.visible = !this.batcher.sealed && !(this.hdrSky && this.drawnSkyOnly.has(o));
+    if (this.ridges) this.ridges.visible = this.hdrSky && !this.batcher.sealed;
     if (this.pillar) this.pillar.flame.visible = this.pillar.glow.visible = !this.batcher.sealed;
     for (const m of this.shaderMats) m.uniforms.uTime.value = time;
     this.uTime.value = time;

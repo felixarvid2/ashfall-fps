@@ -25,6 +25,8 @@ export interface QualityDef {
   cascades: boolean;
   /** Reflections and fill light rendered from each sector's own sky; false = the neutral studio room. */
   sectorEnv: boolean;
+  /** Photographed HDR sky with silhouettes (sky.ts), also as the source of the reflections; false = the drawn dome. */
+  hdrSky: boolean;
   /** Height fog and a brighter haze toward the sun. */
   heightFog: boolean;
   /** Baked sky visibility and lamp light (sceneLight.ts). */
@@ -39,10 +41,10 @@ export interface QualityDef {
 
 /** `high` is the default and is aimed at an RTX 5060 Laptop (8 GB). */
 export const QUALITY: Record<Quality, QualityDef> = {
-  low: { label: 'Low', post: false, msaa: 0, aoScale: 0.5, aoSamples: 8, lights: 3, maxPixelRatio: 1, surfaceDetail: false, cascades: false, sectorEnv: false, heightFog: false, lightVolume: false, shafts: false, spotShadows: 0, preset: { ao: false, bloom: 0, shadows: 'low' } },
-  medium: { label: 'Medium', post: true, msaa: 2, aoScale: 0.5, aoSamples: 8, lights: 4, maxPixelRatio: 1.25, surfaceDetail: true, cascades: true, sectorEnv: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 0, preset: { ao: true, bloom: 0.6, shadows: 'medium' } },
-  high: { label: 'High', post: true, msaa: 4, aoScale: 0.5, aoSamples: 16, lights: 8, maxPixelRatio: 2, surfaceDetail: true, cascades: true, sectorEnv: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 1, preset: { ao: true, bloom: 0.6, shadows: 'high' } },
-  ultra: { label: 'Ultra', post: true, msaa: 4, aoScale: 1, aoSamples: 16, lights: 12, maxPixelRatio: 2, surfaceDetail: true, cascades: true, sectorEnv: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 2, preset: { ao: true, bloom: 0.6, shadows: 'high' } },
+  low: { label: 'Low', post: false, msaa: 0, aoScale: 0.5, aoSamples: 8, lights: 3, maxPixelRatio: 1, surfaceDetail: false, cascades: false, sectorEnv: false, hdrSky: false, heightFog: false, lightVolume: false, shafts: false, spotShadows: 0, preset: { ao: false, bloom: 0, shadows: 'low' } },
+  medium: { label: 'Medium', post: true, msaa: 2, aoScale: 0.5, aoSamples: 8, lights: 4, maxPixelRatio: 1.25, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 0, preset: { ao: true, bloom: 0.6, shadows: 'medium' } },
+  high: { label: 'High', post: true, msaa: 4, aoScale: 0.5, aoSamples: 16, lights: 8, maxPixelRatio: 2, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 1, preset: { ao: true, bloom: 0.6, shadows: 'high' } },
+  ultra: { label: 'Ultra', post: true, msaa: 4, aoScale: 1, aoSamples: 16, lights: 12, maxPixelRatio: 2, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 2, preset: { ao: true, bloom: 0.6, shadows: 'high' } },
 };
 
 /** Sun shadows per level: map size and half-extent (m) of the single box; size per cascade and reach (m) of the cascades. */

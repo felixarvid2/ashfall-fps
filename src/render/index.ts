@@ -13,6 +13,7 @@ import { Fx } from './fx';
 import { LevelView } from './level';
 import { loadLightVolume, setLightVolumeStrength } from './lightVolume';
 import { installSceneLight } from './sceneLight';
+import { loadSkies, type Skies } from './sky';
 import { makeSectorEnvs, type SectorEnvs } from './sectorEnv';
 import { sunSweep } from './propBatch';
 import { installAdditiveCurve, PostPipeline } from './post';
@@ -73,6 +74,8 @@ export class GameRenderer {
   private lastFov = 90;
   private env: THREE.Texture;
   private sectorEnvs: SectorEnvs | null = null;
+  private skies: Skies | null = null;
+  private skyAsked = false;
   private levelDef: LevelDef | null = null;
   private post: PostPipeline | null = null;
   /** Extra resolution factor from the frame-time controller (game/autoScale.ts). */
@@ -157,10 +160,26 @@ export class GameRenderer {
   /** Sector maps are rendered once, the first time a level and a preset that wants them meet. */
   private applyEnvironment(): void {
     const on = QUALITY[this.settings.quality].sectorEnv;
-    if (on && this.levelDef) this.sectorEnvs ??= makeSectorEnvs(this.renderer, this.levelDef);
+    if (on && this.levelDef) this.sectorEnvs ??= makeSectorEnvs(this.renderer, this.levelDef, this.skies);
     this.atmosphere.setEnvironments(on ? this.sectorEnvs : null);
     const vaults = on ? this.sectorEnvs?.vaults : null;
     this.level.setInteriorEnvironment(vaults?.texture ?? null, vaults?.intensity ?? 1);
+  }
+
+  /** Fetches the photographed sky once a preset wants it, then renders the reflections again from it. */
+  private async applySky(): Promise<void> {
+    const wanted = QUALITY[this.settings.quality].hdrSky;
+    if (wanted && !this.skyAsked) {
+      this.skyAsked = true;
+      this.skies = await loadSkies();
+      if (this.skies && this.sectorEnvs) {
+        const old = this.sectorEnvs;
+        this.sectorEnvs = null;
+        this.applyEnvironment();
+        for (const e of Object.values(old)) e.texture.dispose();
+      }
+    }
+    this.atmosphere.setSky(QUALITY[this.settings.quality].hdrSky ? this.skies : null);
   }
 
   resetRun(): void {
@@ -180,6 +199,7 @@ export class GameRenderer {
     sunSweep.x = sweep?.x ?? 0;
     sunSweep.z = sweep?.y ?? 0;
     this.applyEnvironment();
+    void this.applySky();
     setLightVolumeStrength(q.lightVolume ? 1 : 0);
     if (q.lightVolume) void loadLightVolume();
     this.level.setSurfaceDetail(q.surfaceDetail);
