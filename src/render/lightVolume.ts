@@ -28,13 +28,17 @@ async function inflate(b64: string): Promise<Uint8Array> {
 }
 
 let ready = false;
+let loading: Promise<void> | null = null;
 let wanted = 0;
 /** Bounced light relative to the baked value, and how strongly the volume darkens closed places. */
 const BOUNCE = 1.6;
 
 /** Loads the baked volume once. Without it (missing file, old browser) the lighting simply stays unshaded. */
-export async function loadLightVolume(): Promise<void> {
-  if (ready) return;
+export function loadLightVolume(): Promise<void> {
+  return (loading ??= load());
+}
+
+async function load(): Promise<void> {
   try {
     const res = await fetch(assetUrl('textures/light_volume.json'));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

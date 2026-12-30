@@ -30,9 +30,10 @@ const OPEN_FAR = 16;
 const MAX_RAY = 60;
 const LAMP_PITCH = 8;
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
-const SUN = unit([-0.45, 0.78, 0.42]);
-const SUN_BASE = [0.63 * 2.8, 0.32 * 2.8, 0.17 * 2.8];
-const SUN_CINDER = [0.4 * 2, 0.48 * 2, 0.64 * 2];
+/** CASCADE_SUN in src/render/atmosphere.ts. */
+const SUN = unit([-0.62, 0.6, 0.5]);
+const SUN_BASE = [0.75 * 6.2, 0.55 * 6.2, 0.38 * 6.2];
+const SUN_CINDER = [0.4 * 5, 0.48 * 5, 0.64 * 5];
 const LAMP = [16, 26, 17];
 /** Linear albedo per surface; anything not listed is 0.22 grey. */
 const ALBEDO = {

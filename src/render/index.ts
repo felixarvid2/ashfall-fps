@@ -11,9 +11,12 @@ import { EmergeView } from './emerge';
 import { EnemiesView } from './enemies';
 import { Fx } from './fx';
 import { LevelView } from './level';
+import { loadLightVolume, setLightVolumeStrength } from './lightVolume';
 import { installSceneLight } from './sceneLight';
+import { makeSectorEnvs, type SectorEnvs } from './sectorEnv';
+import { sunSweep } from './propBatch';
 import { installAdditiveCurve, PostPipeline } from './post';
-import { QUALITY } from './quality';
+import { QUALITY, SHADOWS } from './quality';
 import { Viewmodel } from './viewmodel';
 
 const DEFAULT_SETTINGS: Settings = {
@@ -69,6 +72,8 @@ export class GameRenderer {
   private tmpV2 = new THREE.Vector2();
   private lastFov = 90;
   private env: THREE.Texture;
+  private sectorEnvs: SectorEnvs | null = null;
+  private levelDef: LevelDef | null = null;
   private post: PostPipeline | null = null;
   /** Extra resolution factor from the frame-time controller (game/autoScale.ts). */
   private dynamicScale = 1;
@@ -145,6 +150,15 @@ export class GameRenderer {
     this.level.build(level);
     this.atmosphere.setZones(level.zones);
     this.fx.reset();
+    this.levelDef = level;
+    this.applyEnvironment();
+  }
+
+  /** Sector maps are rendered once, the first time a level and a preset that wants them meet. */
+  private applyEnvironment(): void {
+    const on = QUALITY[this.settings.quality].sectorEnv;
+    if (on && this.levelDef) this.sectorEnvs ??= makeSectorEnvs(this.renderer, this.levelDef);
+    this.atmosphere.setEnvironments(on ? this.sectorEnvs : null);
   }
 
   resetRun(): void {
@@ -157,7 +171,15 @@ export class GameRenderer {
     this.settings = { ...s };
     const q = QUALITY[s.quality];
     this.atmosphere.setShadowQuality(s.shadows);
-    this.level.setShadowReach(this.atmosphere.shadowHalf);
+    this.atmosphere.setQuality(q);
+    // the cascades reach much further than the single box; `reach` here is what the level turns into metres
+    this.level.setShadowReach(q.cascades ? SHADOWS[s.shadows].cascadeFar : this.atmosphere.shadowHalf);
+    const sweep = q.cascades ? this.atmosphere.shadowSweep : null;
+    sunSweep.x = sweep?.x ?? 0;
+    sunSweep.z = sweep?.y ?? 0;
+    this.applyEnvironment();
+    setLightVolumeStrength(q.lightVolume ? 1 : 0);
+    if (q.lightVolume) void loadLightVolume();
     this.level.setSurfaceDetail(q.surfaceDetail);
     this.level.setLighting(q);
     this.fx.setLightCount(q.lights);
@@ -260,7 +282,13 @@ export class GameRenderer {
 
     // --- viewmodel
     const vm = this.viewmodel;
-    if (vm) vm.update(frame.viewmodel, dt, this.settings);
+    if (vm) {
+      vm.update(frame.viewmodel, dt, this.settings);
+      const sector = QUALITY[this.settings.quality].sectorEnv;
+      const envI = sector ? this.scene.environmentIntensity * (1.4 - 0.05 * this.atmosphere.interiorMix) : 0.32;
+      vm.eye.copy(this.camera.position);
+      vm.setSectorLight(this.scene.environment, envI, sector ? this.atmosphere.outdoorMix : 0, sector ? this.atmosphere.interiorMix : 0);
+    }
 
     // --- world, then weapon on top
     if (this.post) {

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
 import type { AtmosphereZone } from '../content/levelTypes';
 import { ParticleSystem } from './particles';
 import { makeGlowTexture } from './textures';
-import { SHADOWS, type ShadowQuality } from './quality';
+import { SHADOWS, type QualityDef, type ShadowQuality } from './quality';
+import { sceneLight } from './sceneLight';
+import type { SectorEnvs } from './sectorEnv';
 import { makeSkyMaterial } from './shaders';
 
 /** Everything an atmosphere zone can change. Colours are linear THREE.Colors; intensities are absolute for this renderer. */
@@ -73,12 +76,40 @@ export const VAULTS_LOOK = {
   interior: true,
 } as const;
 
+/**
+ * Height fog per sector (extra density at ground level in 1/m, falloff with height in 1/m) and the colour of the glow
+ * toward the sun. Ground is y = 0 in every sector. At eye height and 40 m the total fog stays near 40 %.
+ */
+const HAZE = {
+  refinery: { d: 0.005, fall: 0.18, glow: new THREE.Color().setRGB(0.16, 0.075, 0.03) },
+  cinder: { d: 0.0085, fall: 0.1, glow: new THREE.Color().setRGB(0.17, 0.185, 0.23) },
+  vaults: { d: 0.001, fall: 0.25 },
+};
+/**
+ * Outdoor light balance with the cascaded sun: a lower, stronger sun and a colder fill, so walls, dunes and
+ * machinery get a lit and a shaded side. The bake (scripts/assets/light-volume.mjs) uses the same sun direction.
+ */
+const CASCADE_SUN = new THREE.Vector3(-0.62, 0.6, 0.5).normalize();
+const SUN_GAIN = 2.2;
+/** Paler than the haze, so stone and steel keep their own colour where the sun hits. */
+const SUN_PALE = new THREE.Color(0xe6cdb0);
+const FILL_GAIN = 1.5;
+const FILL_COLD = new THREE.Color(0x66707e);
+/** Share of the plain exp2 density kept outdoors where the height fog takes over. */
+const PLAIN_KEEP = 0.84;
+
 /** Fog, lights, sky dome, ash/ember drift; blends toward LevelDef atmosphere zones. */
 
 export class Atmosphere {
   readonly sky: THREE.Mesh;
   readonly skyMat: THREE.ShaderMaterial;
   readonly sun: THREE.DirectionalLight;
+  /** Cascaded sun, in the scene instead of `sun` while cascades are on (never both: the light count is in every shader). */
+  readonly sunCascade = new SunLight(0xd09a72, 2.8);
+  private cascades = false;
+  private heightFog = false;
+  private envs: SectorEnvs | null = null;
+  private roomEnv: THREE.Texture | null;
   readonly hemi: THREE.HemisphereLight;
   readonly ambient: ParticleSystem;
   private spawnAcc = 0;
@@ -108,13 +139,65 @@ export class Atmosphere {
   /** Half-extent (m) of the sun's shadow box. */
   shadowHalf = 26;
 
+  /** Plain density that fogs about as much as both terms at 30 m and eye height (the AO pass fades with it). */
   get fogDensity(): number {
-    return this.fog.density;
+    const h = sceneLight.heightFog;
+    return Math.sqrt(this.fog.density * this.fog.density + (h[0] * Math.exp(-h[1] * 1.7)) / 30);
+  }
+
+  private get activeDir(): THREE.Vector3 {
+    return this.cascades ? CASCADE_SUN : this.sunDir;
+  }
+
+  private get activeSun(): THREE.DirectionalLight | SunLight {
+    return this.cascades ? this.sunCascade : this.sun;
+  }
+
+  /** Horizontal run of a sun shadow per metre of caster height (world x, z). */
+  get shadowSweep(): THREE.Vector2 {
+    return new THREE.Vector2(-this.activeDir.x / this.activeDir.y, -this.activeDir.z / this.activeDir.y);
+  }
+
+  /** Cascaded sun and height fog on/off. */
+  setQuality(q: Pick<QualityDef, 'cascades' | 'heightFog'>): void {
+    this.heightFog = q.heightFog;
+    if (!q.heightFog) this.clearHaze();
+    if (q.cascades === this.cascades) return;
+    const old = this.activeSun;
+    this.cascades = q.cascades;
+    const next = this.activeSun;
+    this.scene.remove(old, this.sun.target);
+    old.shadow.map?.dispose();
+    old.shadow.map = null;
+    this.scene.add(next);
+    if (next === this.sun) this.scene.add(this.sun.target);
+    // one render even indoors, so the light never lacks a map
+    next.shadow.needsUpdate = true;
+  }
+
+  /** Per-sector environment maps, or null for the studio room. */
+  setEnvironments(envs: SectorEnvs | null): void {
+    this.envs = envs;
+    if (!envs) this.scene.environment = this.roomEnv;
+  }
+
+  private clearHaze(): void {
+    sceneLight.heightFog[0] = 0;
+    sceneLight.sunFog[3] = 0;
+    this.skyMat.uniforms.uMelt.value = 0;
   }
 
   /** Shadow map size and reach. */
   setShadowQuality(q: ShadowQuality): void {
-    const { size, half } = SHADOWS[q];
+    const { size, half, cascadeSize, cascadeFar } = SHADOWS[q];
+    const cs = this.sunCascade.shadow;
+    if (cs.mapSize.x !== cascadeSize || cs.camera.far !== cascadeFar) {
+      cs.mapSize.set(cascadeSize, cascadeSize);
+      cs.camera.far = cascadeFar;
+      cs.map?.dispose();
+      cs.map = null;
+      cs.needsUpdate = true;
+    }
     const s = this.sun.shadow;
     if (s.mapSize.x === size && this.shadowHalf === half) return;
     this.shadowHalf = half;
@@ -129,6 +212,7 @@ export class Atmosphere {
 
   constructor(private scene: THREE.Scene) {
     this.envBase = scene.environmentIntensity;
+    this.roomEnv = scene.environment;
     this.bg = new THREE.Color(0x1c1410);
     scene.background = this.bg;
     this.fog = new THREE.FogExp2(0x1c1410, 0.0185);
@@ -154,6 +238,14 @@ export class Atmosphere {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.05;
     scene.add(this.sun, this.sun.target);
+
+    // no target: it shines from its position toward the origin, and snaps its own texels
+    this.sunCascade.position.copy(CASCADE_SUN).multiplyScalar(100);
+    this.sunCascade.castShadow = true;
+    this.sunCascade.shadow.mapSize.set(1024, 1024);
+    this.sunCascade.shadow.camera.far = 45;
+    this.sunCascade.shadow.bias = -0.0002;
+    this.sunCascade.shadow.normalBias = 0.06;
 
     this.base.fog.set(0x1c1410);
     this.base.fogD = 0.0185;
@@ -235,12 +327,19 @@ export class Atmosphere {
     this.zoneMix = zoneMix;
     this.interiorMix = inside;
     this.outdoorMix = outside;
-    this.scene.environmentIntensity = this.envBase * (1 - 0.3 * inside);
+    if (this.envs) {
+      // the dominant sector's map, dimmed through the zone border so the swap does not show
+      const e = this.envs[inside >= 0.5 ? 'vaults' : outside >= 0.5 ? 'cinder' : 'refinery'];
+      const border = 1 - Math.abs(2 * Math.max(inside, outside) - 1);
+      this.scene.environment = e.texture;
+      this.scene.environmentIntensity = e.intensity * (1 - 0.55 * border * border);
+    } else this.scene.environmentIntensity = this.envBase * (1 - 0.3 * inside);
     // indoors the sun is at zero: skip its shadow pass (one last render keeps the map valid; toggling castShadow would recompile)
     const shadowOn = inside < 0.99;
-    if (this.sun.shadow.autoUpdate !== shadowOn) {
-      this.sun.shadow.autoUpdate = shadowOn;
-      this.sun.shadow.needsUpdate = true;
+    const shadow = this.activeSun.shadow;
+    if (shadow.autoUpdate !== shadowOn) {
+      shadow.autoUpdate = shadowOn;
+      shadow.needsUpdate = true;
     }
     this.skyMat.uniforms.uZone.value = zoneMix;
 
@@ -248,9 +347,17 @@ export class Atmosphere {
     this.stormS += (Math.min(1, Math.max(0, storm)) - this.stormS) * (1 - Math.exp(-dt * 1.3));
     const st = this.stormS < 0.003 ? 0 : this.stormS * (1 - inside);
     this.skyMat.uniforms.uStorm.value = st;
+    if (this.cascades) {
+      const out = 1 - inside;
+      c.sunI *= 1 + (SUN_GAIN * (1 + 0.25 * outside) - 1) * out;
+      c.ambI *= 1 - (1 - FILL_GAIN) * out;
+      c.amb.lerp(FILL_COLD, 0.6 * out);
+      c.sun.lerp(SUN_PALE, 0.8 * out * (1 - outside));
+    }
+    if (this.heightFog) c.fogD *= PLAIN_KEEP + (1 - PLAIN_KEEP) * inside;
     if (st > 0) {
       c.fog.lerp(this.stormDust, st * 0.65);
-      c.fogD += st * 0.03;
+      c.fogD += st * (this.heightFog ? 0.027 : 0.03);
       c.sunI *= 1 - 0.4 * st;
       c.ambI *= 1 - 0.12 * st;
     }
@@ -262,11 +369,33 @@ export class Atmosphere {
     this.hemi.intensity = c.ambI;
     this.sun.color.copy(c.sun);
     this.sun.intensity = c.sunI;
+    this.sunCascade.color.copy(c.sun);
+    this.sunCascade.intensity = c.sunI;
+
+    if (this.heightFog) {
+      const r = HAZE.refinery, o = HAZE.cinder, i = HAZE.vaults;
+      const mix = THREE.MathUtils.lerp;
+      const h = sceneLight.heightFog;
+      h[0] = mix(mix(r.d, o.d, outside), i.d, inside) * (1 + 0.6 * st);
+      h[1] = mix(mix(r.fall, o.fall, outside), i.fall, inside);
+      h[2] = 0;
+      const glow = this.tmpC.copy(r.glow).lerp(o.glow, outside);
+      const w = (1 - inside) * (1 - 0.7 * st);
+      const dir = this.activeDir;
+      sceneLight.sunFog.set([dir.x, dir.y, dir.z, w]);
+      sceneLight.sunFogColor.set([glow.r, glow.g, glow.b]);
+      const u = this.skyMat.uniforms;
+      // the refinery keeps most of its bright horizon band behind the dark silhouettes; Cinder Flats melts away
+      u.uMelt.value = mix(0.35, 1, outside);
+      u.uHaze.value.copy(c.fog);
+      u.uSunDir.value.copy(dir);
+      u.uGlow.value.copy(glow).multiplyScalar(w);
+    }
 
     this.skyMat.uniforms.uTime.value = time;
     this.sky.position.copy(focus);
 
-    // sun follows the player, snapped to shadow texels to avoid shimmer
+    // the single shadow box follows the player, snapped to shadow texels to avoid shimmer (unused by the cascades)
     const size = (2 * this.shadowHalf) / this.sun.shadow.mapSize.x;
     this.snap.lookAt(this.sunDir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
     this.snapInv.copy(this.snap).invert();

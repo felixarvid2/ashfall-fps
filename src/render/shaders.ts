@@ -116,10 +116,11 @@ export function columnGeometry(radiusBottom: number, radiusTop: number, segs = 1
 // Sky dome: smoky gradient lit orange from the horizon.
 export function makeSkyMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uZone: { value: 0 }, uZTop: { value: new THREE.Color(0x0b0d14) }, uZHorizon: { value: new THREE.Color(0x4a4f5c) }, uStorm: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uZone: { value: 0 }, uZTop: { value: new THREE.Color(0x0b0d14) }, uZHorizon: { value: new THREE.Color(0x4a4f5c) }, uStorm: { value: 0 }, uMelt: { value: 0 }, uHaze: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uGlow: { value: new THREE.Color(0) } },
     vertexShader: /* glsl */ `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform float uZone; uniform float uStorm; uniform vec3 uZTop; uniform vec3 uZHorizon; varying vec3 vP;
+      uniform float uMelt; uniform vec3 uHaze; uniform vec3 uSunDir; uniform vec3 uGlow;
       ${NOISE}
       void main(){
         vec3 d = normalize(vP);
@@ -138,6 +139,14 @@ export function makeSkyMaterial(): THREE.ShaderMaterial {
         float sm = vn(uv * 1.3 + vec2(uTime * 0.01, 0.0)) * 0.6 + vn(uv * 3.1 - vec2(0.0, uTime * 0.015)) * 0.4;
         c *= 0.55 + 0.9 * sm;
         c += mix(vec3(0.5, 0.18, 0.05), uZHorizon * 0.7, uZone) * pow(max(0.0, 1.0 - h * 3.2), 2.0) * (0.4 + 0.6 * sm) * (1.0 - 0.45 * uZone);
+        // HDR frame only (uMelt 0 otherwise): a soft bright patch behind the smoke toward the sun, and the dome
+        // sinking into the fog above the horizon, with the same sun term the fogged geometry gets (sceneLight.ts)
+        if (uMelt > 0.0) {
+          float s = max(dot(d, uSunDir), 0.0);
+          c += uGlow * (0.9 * pow(s, 48.0) + 0.45 * pow(s, 8.0)) * (0.25 + 1.3 * sm);
+          vec3 haze = uHaze + uGlow * (0.35 * s * s + 0.65 * pow(s, 10.0));
+          c = mix(c, haze, uMelt * (1.0 - smoothstep(0.03, 0.24 + 0.4 * uStorm, d.y)));
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

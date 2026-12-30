@@ -16,6 +16,11 @@ const HAZE_CULL_SIZE = 4;
 const SHADOW_REACH = 45;
 /** Casters this close (less for low ones) stay in the buffers off screen: their shadow can still be on it. */
 const CASTER_KEEP = 24;
+/**
+ * Horizontal run of a sun shadow per metre of height, set while the sun is cascaded (0, 0 = off): casters anywhere
+ * in reach, behind the player or toward the sun, then stay in the buffers when their shadow can be on screen.
+ */
+export const sunSweep = { x: 0, z: 0 };
 
 interface Item {
   x: number;
@@ -61,6 +66,7 @@ export class PropBatcher {
   private frustum = new THREE.Frustum();
   private viewProj = new THREE.Matrix4();
   private cull = new THREE.Sphere();
+  private sweep = new THREE.Sphere();
 
   /** Casters closer than this (m) are drawn into the sun's shadow map. */
   shadowReach = SHADOW_REACH;
@@ -140,6 +146,16 @@ export class PropBatcher {
     return d < d1 ? 0 : d < d2 ? 1 : 2;
   }
 
+  /** Outdoor caster whose swept shadow (sphere around caster and shadow tip) touches the view. */
+  private shadowInView(b: Batch, it: Item, c: THREE.Vector3): boolean {
+    if ((!sunSweep.x && !sunSweep.z) || !b.castShadow || it.indoor) return false;
+    if (Math.hypot(it.x - c.x, it.z - c.z) - it.sphere.radius >= this.shadowReach) return false;
+    const dx = sunSweep.x * it.h, dy = -it.h, dz = sunSweep.z * it.h;
+    this.sweep.center.set(it.sphere.center.x + dx / 2, it.sphere.center.y + dy / 2, it.sphere.center.z + dz / 2);
+    this.sweep.radius = it.sphere.radius + Math.hypot(dx, dy, dz) / 2;
+    return this.frustum.intersectsSphere(this.sweep);
+  }
+
   update(camera: THREE.Camera): void {
     if (!this.level) return;
     const c = camera.position;
@@ -159,7 +175,7 @@ export class PropBatcher {
           this.cull.copy(it.sphere);
           // a caster close by may throw its shadow into view from off screen: the sun pass needs it drawn
           const caster = b.castShadow && Math.hypot(it.x - c.x, it.z - c.z) - it.sphere.radius < Math.min(CASTER_KEEP, 4 + it.h * 3);
-          if (caster || this.frustum.intersectsSphere(this.cull)) {
+          if (caster || this.frustum.intersectsSphere(this.cull) || this.shadowInView(b, it, c)) {
             // long interior pieces (bays, girders) keep their detail by their near end
             const d = Math.max(0, Math.hypot(it.x - c.x, it.y - c.y, it.z - c.z) - (it.indoor ? it.sphere.radius * 0.5 : 0));
             const want = this.lodFor(it, d);

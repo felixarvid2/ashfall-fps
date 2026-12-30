@@ -6,6 +6,8 @@ import type { AssetLibrary } from './assets';
 import { ASSETS } from '../content/assets';
 import type { Fx } from './fx';
 import { PropBatcher } from './propBatch';
+import { VaultLights } from './vaultLights';
+import { Shafts, selectShaftLamps, type ShaftDef } from './shafts';
 import { columnGeometry, makeBeamMaterial, makeEmberPitMaterial, makeFlameMaterial } from './shaders';
 import { applySurface, removeSurface, SURFACE_LOOKS } from './surface';
 import type { QualityDef } from './quality';
@@ -172,6 +174,9 @@ export class LevelView {
 
   private growLamps: THREE.Vector3[] = [];
   private uTime = { value: 0 };
+  private spots = new VaultLights();
+  private shafts = new Shafts();
+  private shaftDefs: ShaftDef[] = [];
 
   private batcher: PropBatcher;
   private surfaceDetail = true;
@@ -179,6 +184,7 @@ export class LevelView {
 
   constructor(private assets: AssetLibrary, private fx: Fx) {
     this.batcher = new PropBatcher(assets);
+    this.group.add(this.spots.group, this.shafts.group);
   }
 
   /** Normal/ORM maps and the grime shader on box surfaces; off = plain albedo (quality 'low'). */
@@ -202,7 +208,10 @@ export class LevelView {
   }
 
   /** Light shafts and shadowed spot lights for the current quality level. */
-  setLighting(_q: QualityDef): void {}
+  setLighting(q: QualityDef): void {
+    this.shafts.enabled = q.shafts;
+    this.spots.setCount(q.spotShadows);
+  }
 
   /** How far from the player props can cast into the sun's shadow map (half-extent of the map, m). */
   setShadowReach(half: number): void {
@@ -211,12 +220,17 @@ export class LevelView {
 
   clear(): void {
     this.batcher.clear();
+    this.spots.clear();
+    this.shafts.clear();
+    this.shaftDefs = [];
     this.scenery = [];
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && m.geometry && !m.userData.sharedGeo) m.geometry.dispose();
     });
     this.group.clear();
+    // the spot lights never leave the scene: their count is part of every lit shader
+    this.group.add(this.spots.group, this.shafts.group);
     this.gates = [];
     this.vents = [];
     this.caches.clear();
@@ -304,9 +318,10 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   private growLit(mat: THREE.MeshStandardMaterial, wet: number): void {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uWet = { value: wet };
+      sh.uniforms.uSpotFill = this.spots.fill;
       sh.vertexShader = 'varying vec3 vGW; varying vec3 vGN;\n' + sh.vertexShader.replace('#include <project_vertex>', GROW_VERT);
       sh.fragmentShader =
-        'uniform float uWet;\n' +
+        'uniform float uWet; uniform vec4 uSpotFill[2];\n' +
         GROW_GLSL +
         sh.fragmentShader
           .replace(
@@ -332,8 +347,11 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   {
     float ld = lampDist(vGW.xz);
     float pool = exp(-ld * ld / 5.0);
+    // where a shadowed spot hangs, it replaces most of this unshadowed fill (or its shadows would wash out)
+    float taken = 0.0;
+    for (int i = 0; i < 2; i++) taken = max(taken, uSpotFill[i].z * (1.0 - smoothstep(uSpotFill[i].w * 0.5, uSpotFill[i].w + 0.01, distance(vGW.xz, uSpotFill[i].xy))));
     float k = gUp * pool * 0.55 + (1.0 - abs(vGN.y)) * pool * 0.16 + smoothstep(0.6, 0.95, -vGN.y) * (pool * 0.35 + 0.07);
-    totalEmissiveRadiance += diffuseColor.rgb * vec3(0.78, 1.0, 0.8) * k;
+    totalEmissiveRadiance += diffuseColor.rgb * vec3(0.78, 1.0, 0.8) * k * (1.0 - 0.85 * taken);
     if (puddle > 0.01) {
       // mirror the strips: follow the reflected view ray up to a nominal ceiling 7 m above the floor
       vec3 v = vGW - cameraPosition;
@@ -447,6 +465,42 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     this.buildRack(level);
     this.buildRelay(level);
     this.buildExtraction(level);
+    this.spots.setLevel(level, this.assets);
+    this.buildShafts(level);
+  }
+
+  /** Dusty air where a light means something. Grow lamps, floodlights, hot slag and the relay beacon. */
+  private buildShafts(level: LevelDef): void {
+    const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+    const defs = this.shaftDefs;
+    for (const l of selectShaftLamps(this.growLamps, level)) {
+      // long like the strip above it
+      defs.push({ set: 'vault', from: v(l.x, l.y, l.z), to: v(l.x, 0, l.z), r0: [1.7, 0.35], r1: [3.6, 2.6], color: 0xc4ffd8, intensity: 0.13 });
+    }
+    for (const p of level.props) {
+      const h = p.height ?? 2;
+      if (/floodlight_tower/.test(p.asset)) {
+        // thrown inward, toward the route through the sector
+        const from = v(p.pos.x, p.pos.y + h * 0.92, p.pos.z);
+        const to = v(p.pos.x - (Math.sign(p.pos.x) || 1) * 8, p.pos.y, p.pos.z - 4);
+        defs.push({ set: 'outdoor', from, to, r0: [0.5, 0.35], r1: [3.4, 3], color: 0xffe2b0, intensity: 0.55 });
+      } else if (/slag_heap/.test(p.asset)) {
+        defs.push({ set: 'outdoor', from: v(p.pos.x, p.pos.y + h * 0.5, p.pos.z), to: v(p.pos.x, p.pos.y + h + 3, p.pos.z), r0: [0.8, 0.8], r1: [1.7, 1.7], color: 0xff7020, intensity: 0.24 });
+      }
+    }
+    // heat standing over the open slag
+    for (const b of level.boxes) {
+      if (b.mat !== 'cooling_slag' || b.size.y > 0.5) continue;
+      for (const side of [-0.22, 0.24]) {
+        const x = b.pos.x + side * b.size.x, z = b.pos.z - side * 0.7 * b.size.z;
+        defs.push({ set: 'outdoor', from: v(x, b.pos.y, z), to: v(x, b.pos.y + 4.5, z), r0: [b.size.x * 0.14, b.size.z * 0.14], r1: [b.size.x * 0.2, b.size.z * 0.2], color: 0xff5a14, intensity: 0.045 });
+      }
+    }
+    if (this.relay) {
+      const top = this.relay.top;
+      defs.push({ set: 'relay', from: top.clone(), to: v(top.x, level.relay.pos.y, top.z), r0: [0.6, 0.6], r1: [4.5, 4.5], color: 0x5fe0ff, intensity: 0.34 });
+    }
+    this.shafts.build(defs);
   }
 
   // ------------------------------------------------------------- boxes
@@ -748,8 +802,8 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       // heat haze: faint grey rising wisps
       this.fx.smoke.emit(v.pos.x + (Math.random() - 0.5) * v.radius, v.pos.y + 0.2, v.pos.z + (Math.random() - 0.5) * v.radius, 0, 1.2 + Math.random(), 0, 1.4, 0.3, 0.2, 0.15, 0.22, 0.3, 0.9);
     }
-    if (phase === 'active') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.0, v.pos.z).clone(), 0xff6a20, 1.3, camPos);
-    else if (phase === 'warn') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.4 + 0.3 * f, camPos);
+    if (phase === 'active') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.0, v.pos.z).clone(), 0xff6a20, 1.3, camPos, 0, true);
+    else if (phase === 'warn') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.4 + 0.3 * f, camPos, 0, true);
   }
 
   /** Spore vent: a cluster of Lumen pods on a stained patch, with a ring marking the cloud radius. */
@@ -818,7 +872,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       this.fx.sparks.emit(x, v.pos.y - 0.4 + Math.random() * (phase === 'active' ? 1.8 : 0.5), z, (Math.random() - 0.5) * 0.6, 0.2 + Math.random() * (phase === 'warn' ? 1.6 : 0.6), (Math.random() - 0.5) * 0.6, 1 + Math.random(), 0.35, 1, 0.2, 0.9, 0.07, 0.03);
       if (phase === 'active') this.fx.smoke.emit(x, v.pos.y - 0.2 + Math.random(), z, Math.cos(a) * 0.3, 0.15 + Math.random() * 0.3, Math.sin(a) * 0.3, 1.8 + Math.random() * 0.8, 0.3, 0.62, 0.16, 0.75, 1.5, 3.2);
     }
-    if (phase !== 'idle') this.fx.requestLight(v.pos, 0x6dff4a, phase === 'active' ? 1.2 : 0.4 + 0.4 * f, camPos);
+    if (phase !== 'idle') this.fx.requestLight(v.pos, 0x6dff4a, phase === 'active' ? 1.2 : 0.4 + 0.4 * f, camPos, 0, true);
   }
 
   private updateGateLamps(g: GateObj, isOpen: boolean, frame: RenderFrame, time: number, camPos: THREE.Vector3): void {
@@ -985,10 +1039,12 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     if (this.pillar) this.pillar.flame.visible = this.pillar.glow.visible = !this.batcher.sealed;
     for (const m of this.shaderMats) m.uniforms.uTime.value = time;
     this.uTime.value = time;
+    this.spots.update(frame.enemies, dt, camera);
+    this.shafts.update(time, this.spots.inside, this.batcher.sealed, frame.relay.done);
     for (const p of this.growLamps) {
       const d = camPos.distanceTo(p);
       // fade out toward the cutoff so lamps do not pop in as the player moves
-      if (d < 22) this.fx.requestLight(p, 0xd4ffdc, 1.7 * Math.min(1, (22 - d) / 10), camPos, 160);
+      if (d < 22) this.fx.requestLight(p, 0xd4ffdc, 1.7 * Math.min(1, (22 - d) / 10) * (1 - 0.6 * this.spots.coverage(p.x, p.z)), camPos, 160);
     }
 
     for (const g of this.gates) {
@@ -1037,9 +1093,9 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       if (phase === 'active') {
         if (Math.random() < dt * 45)
           this.fx.sparks.emit(v.pos.x + (Math.random() - 0.5) * v.radius, v.pos.y, v.pos.z + (Math.random() - 0.5) * v.radius, (Math.random() - 0.5) * 1.2, 4 + Math.random() * 5, (Math.random() - 0.5) * 1.2, 1 + Math.random(), 1, 0.45, 0.1, 0.9, 0.07, 0.015, 1);
-        this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.4, v.pos.z).clone(), 0xff7a28, 1.2, camPos);
+        this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.4, v.pos.z).clone(), 0xff7a28, 1.2, camPos, 0, true);
       } else if (phase === 'warn') {
-        this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.35 + 0.3 * Math.sin(time * 16), camPos);
+        this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.35 + 0.3 * Math.sin(time * 16), camPos, 0, true);
       }
     }
 

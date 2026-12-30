@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lightVolumeAt } from './lightVolume';
 import type { WeaponId } from '../sim/types';
 import { MUZZLE_OFFSET, type ViewmodelState } from './types';
 import type { Settings } from '../ui/types';
@@ -88,18 +89,38 @@ export class Viewmodel {
   private steamAcc = 0;
   private steamNext = 0;
 
+  /** Drawn in its own scene: light it by the baked volume at the player's position. */
+  readonly eye = new THREE.Vector3();
+  private tints: { light: THREE.Light; to: THREE.Color[] }[];
+
+  /** The sector's environment map, and key/fill light tinted toward it (weights 0, 0 = the refinery's colours). */
+  setSectorLight(env: THREE.Texture | null, envIntensity: number, cinder: number, vaults: number): void {
+    this.scene.environment = env;
+    this.scene.environmentIntensity = envIntensity;
+    for (const t of this.tints) t.light.color.copy(t.to[0]).lerp(t.to[1], cinder).lerp(t.to[2], vaults);
+  }
+
   constructor(private assets: AssetLibrary, env: THREE.Texture) {
     this.camera.position.set(0, 0, 0);
     this.scene.environment = env;
     this.scene.environmentIntensity = 0.32;
+    this.scene.onBeforeRender = () => lightVolumeAt(this.eye);
+    this.scene.onAfterRender = () => lightVolumeAt(null);
 
-    this.scene.add(new THREE.AmbientLight(0x8a7060, 0.4));
+    const amb = new THREE.AmbientLight(0x8a7060, 0.4);
+    this.scene.add(amb);
     const key = new THREE.DirectionalLight(0xffc896, 1.05);
     key.position.set(-1.5, 2, 1);
     this.scene.add(key);
     const rim = new THREE.PointLight(0xff6a20, 2.2, 3, 1.5);
     rim.position.set(0.85, -0.35, -0.15);
     this.scene.add(rim);
+    // refinery (as built), Cinder Flats, Vaults
+    this.tints = [
+      { light: amb, to: [0x8a7060, 0x7a7a80, 0x7c7a6c] },
+      { light: key, to: [0xffc896, 0xdcdcea, 0xf4f0dc] },
+      { light: rim, to: [0xff6a20, 0xb08a80, 0xc0b070] },
+    ].map(({ light, to }) => ({ light, to: to.map((c) => new THREE.Color(c)) }));
 
     const fl = makeFlashTexture();
     this.flashSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: fl, color: 0xffc070, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false }));

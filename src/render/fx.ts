@@ -11,7 +11,122 @@ import { makeDecalTexture, makeGlowTexture } from './textures';
 const v3 = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** A light somebody wants this frame. */
+export interface LightCand {
+  p: THREE.Vector3;
+  c: number;
+  i: number;
+  /** Squared distance to the camera plus the requester's bias: smaller wins. */
+  d: number;
+  /** Stable over frames for the same light. */
+  key: number;
+  /** Explosions, fire, muzzle and impact: goes before steady lamps and switches on at once. */
+  combat: boolean;
+  /** Set by assignPool. */
+  first?: number;
+  score?: number;
+}
+
+/** What one pooled light is showing. */
+export interface LightSlot {
+  key: number | null;
+  x: number;
+  y: number;
+  z: number;
+  c: number;
+  i: number;
+  /** 0..1, multiplies the intensity. */
+  fade: number;
+  combat: boolean;
+  taken: boolean;
+}
+
+export const emptySlot = (): LightSlot => ({ key: null, x: 0, y: 0, z: 0, c: 0, i: 0, fade: 0, combat: false, taken: false });
+
+/** Seconds for a steady lamp to fade in or out of a pooled light. */
+export const LIGHT_FADE = 0.2;
+/** Combat lights further off than this (m²) do not push lamps out: nobody sees what they light. */
+const COMBAT_REACH = 40 * 40;
+
+const byRank = (a: LightCand, b: LightCand) => b.first! - a.first! || a.score! - b.score!;
+
+function show(s: LightSlot, c: LightCand): void {
+  s.key = c.key;
+  s.x = c.p.x;
+  s.y = c.p.y;
+  s.z = c.p.z;
+  s.c = c.c;
+  s.i = c.i;
+  s.combat = c.combat;
+  s.taken = true;
+}
+
+function holder(slots: readonly LightSlot[], key: number, takenOnly: boolean): LightSlot | null {
+  for (const s of slots) if (s.key === key && (!takenOnly || s.taken)) return s;
+  return null;
+}
+
+/**
+ * Hands the pooled lights to the best candidates: combat before steady, then nearest. A light stays with its
+ * candidate unless another is clearly closer; steady lamps fade out before the light is reused, combat lights take
+ * one at once. A slot's output is `fade * i`. `cands` is reordered.
+ */
+export function assignPool(slots: LightSlot[], cands: LightCand[], dt: number): void {
+  for (const c of cands) {
+    c.first = c.combat && c.d < COMBAT_REACH ? 1 : 0;
+    // hysteresis: the holder counts as about 15 % closer
+    c.score = holder(slots, c.key, false) ? c.d * 0.72 - 4 : c.d;
+  }
+  cands.sort(byRank);
+  const n = Math.min(slots.length, cands.length);
+  const step = dt / LIGHT_FADE;
+  for (const s of slots) s.taken = false;
+  // lights that keep their candidate
+  for (let k = 0; k < n; k++) {
+    const c = cands[k]!;
+    const s = holder(slots, c.key, false);
+    if (!s || s.taken) continue;
+    show(s, c);
+    s.fade = c.combat ? 1 : Math.min(1, s.fade + step);
+  }
+  // the others fade out; a spent flash is simply gone
+  for (const s of slots) {
+    if (s.taken || s.key === null) continue;
+    let alive = false;
+    for (const c of cands) if (c.key === s.key) alive = true;
+    s.fade = s.combat && !alive ? 0 : s.fade - step;
+    if (s.fade <= 0) {
+      s.fade = 0;
+      s.key = null;
+    }
+  }
+  // new candidates: a free light, or for combat the dimmest one still fading
+  for (let k = 0; k < n; k++) {
+    const c = cands[k]!;
+    if (holder(slots, c.key, true)) continue;
+    let to: LightSlot | null = null;
+    for (const s of slots) {
+      if (s.taken) continue;
+      if (s.key === null) {
+        to = s;
+        break;
+      }
+      if (c.combat && (!to || s.fade < to.fade)) to = s;
+    }
+    if (!to) continue;
+    show(to, c);
+    to.fade = c.combat ? 1 : Math.min(1, step);
+  }
+}
+
+/** Identity of a light that stands still: its position to half a metre. */
+export function lightKey(p: { x: number; y: number; z: number }): number {
+  return ((Math.round(p.x * 2) + 4096) * 8192 + (Math.round(p.z * 2) + 4096)) * 256 + (Math.round(p.y * 2) & 255);
+}
+
 interface Flash {
+  /** Light key of this use of the pooled flash. */
+  key: number;
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
   life: number;
@@ -80,7 +195,10 @@ export class Fx {
   private geoBeacon = new THREE.CylinderGeometry(0.5, 0.8, 1, 12, 1, true).translate(0, 0.5, 0);
   private geoDecal = new THREE.PlaneGeometry(1, 1);
   private decalTex = makeDecalTexture();
-  private lightCands: { p: THREE.Vector3; c: number; i: number; d: number }[] = [];
+  private lightCands: LightCand[] = [];
+  private slots: LightSlot[] = [emptySlot(), emptySlot(), emptySlot()];
+  private flashSerial = 0;
+  private frameDt = 0;
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
   private nowT = 0;
@@ -106,7 +224,7 @@ export class Fx {
       mesh.visible = false;
       mesh.renderOrder = 4;
       this.group.add(mesh);
-      this.flashes.push({ mesh, mat, life: 0, max: 1, s0: 1, s1: 1, alpha: 1, light: 0, color: 0xffffff, kind: 'sphere' });
+      this.flashes.push({ key: 0, mesh, mat, life: 0, max: 1, s0: 1, s1: 1, alpha: 1, light: 0, color: 0xffffff, kind: 'sphere' });
     }
     for (let i = 0; i < 28; i++) {
       const mat = new THREE.MeshBasicMaterial({ map: this.decalTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
@@ -146,6 +264,7 @@ export class Fx {
     for (const p of this.fireballs.values()) this.group.remove(p.group);
     this.fireballs.clear();
     this.bossBlows.clear();
+    this.slots = this.slots.map(emptySlot);
   }
 
   // -------------------------------------------------------------- events
@@ -486,6 +605,7 @@ export class Fx {
   private addFlash(kind: Flash['kind'], pos: Vec3, color: number, life: number, s0: number, s1: number, alpha: number, light: number): Flash | null {
     const f = this.flashes.find((x) => x.life <= 0) ?? this.flashes[0];
     f.kind = kind;
+    f.key = -1 - this.flashSerial++;
     f.mesh.geometry = kind === 'sphere' ? this.geoSphere : kind === 'cone' ? this.geoCone : kind === 'ring' ? this.geoRing : this.geoBeacon;
     f.mesh.visible = true;
     f.mesh.position.set(pos.x, pos.y, pos.z);
@@ -509,6 +629,7 @@ export class Fx {
   // -------------------------------------------------------------- frame
   update(frame: RenderFrame, dt: number, cam: THREE.Camera, pixelScale: number, settings: Settings | null): void {
     this.nowT = frame.time;
+    this.frameDt = dt;
     this.flashScale = settings ? 0.4 + 0.6 * settings.flashIntensity : 1;
     this.sparks.setScale(pixelScale);
     this.smoke.setScale(pixelScale);
@@ -540,7 +661,7 @@ export class Fx {
           f.mat.opacity = f.alpha * (1 - t) * (1 - t) * this.flashScale;
         }
       }
-      if (f.light > 0) this.lightCands.push({ p: f.mesh.position, c: f.color, i: f.light * (1 - t), d: cam.position.distanceToSquared(f.mesh.position) });
+      if (f.light > 0) this.lightCands.push({ p: f.mesh.position, c: f.color, i: f.light * (1 - t), d: cam.position.distanceToSquared(f.mesh.position), key: f.key, combat: true });
     }
     for (const d of this.decals) {
       if (d.life <= 0) continue;
@@ -558,18 +679,16 @@ export class Fx {
     this.updatePickups(frame.pickups, frame.time);
   }
 
-  /** Call after every system had a chance to requestLight(): assigns the pooled lights to the nearest candidates. */
+  /** Call after every system had a chance to requestLight(): assigns the pooled lights (see assignPool). */
   assignLights(): void {
-    this.lightCands.sort((a, b) => a.d - b.d);
+    assignPool(this.slots, this.lightCands, this.frameDt);
     for (let i = 0; i < this.lights.length; i++) {
-      const c = this.lightCands[i];
-      const l = this.lights[i];
-      if (c) {
-        l.position.copy(c.p);
-        l.color.setHex(c.c);
-        l.intensity = c.i * 14 * this.flashScale;
-        l.distance = 12;
-      } else l.intensity = 0;
+      const s = this.slots[i]!;
+      const l = this.lights[i]!;
+      l.position.set(s.x, s.y, s.z);
+      l.color.setHex(s.c);
+      l.intensity = s.fade * s.i * 14 * this.flashScale;
+      l.distance = 12;
     }
   }
 
@@ -581,12 +700,14 @@ export class Fx {
       this.lights.push(l);
       this.group.add(l);
     }
+    while (this.slots.length > n) this.slots.pop();
+    while (this.slots.length < n) this.slots.push(emptySlot());
   }
 
-  /** Lets level code (vents) request a pooled light for this frame. */
-  requestLight(p: THREE.Vector3, color: number, intensity: number, camPos: THREE.Vector3, bias = 0): void {
-    // bias (m²) lets steady fill lamps yield to transient combat lights
-    this.lightCands.push({ p, c: color, i: intensity, d: camPos.distanceToSquared(p) + bias });
+  /** Lets level code request a pooled light for this frame. `combat` = fire and eruptions, not lamps. */
+  requestLight(p: THREE.Vector3, color: number, intensity: number, camPos: THREE.Vector3, bias = 0, combat = false): void {
+    // bias (m²) lets steady fill lamps yield to other lights
+    this.lightCands.push({ p, c: color, i: intensity, d: camPos.distanceToSquared(p) + bias, key: lightKey(p), combat });
   }
 
   // --------------------------------------------------------- fireballs
@@ -620,7 +741,7 @@ export class Fx {
         f.trail = 0.025;
         this.sparks.emit(p.pos.x, p.pos.y, p.pos.z, rnd(-0.5, 0.5) - p.vel.x * 0.05, rnd(-0.2, 0.8), rnd(-0.5, 0.5) - p.vel.z * 0.05, rnd(0.25, 0.5), 1, rnd(0.3, 0.55), 0.08, 0.9, 0.22, 0.04, -0.5);
       }
-      this.lightCands.push({ p: f.group.position, c: 0xff7020, i: 1.1, d: cam.position.distanceToSquared(f.group.position) - 400 });
+      this.lightCands.push({ p: f.group.position, c: 0xff7020, i: 1.1, d: cam.position.distanceToSquared(f.group.position) - 400, key: -1e9 - p.id, combat: true });
     }
     for (const [id, f] of this.fireballs) {
       if (!f.seen) {
@@ -668,7 +789,7 @@ export class Fx {
         c.ring.scale.setScalar(s.radius);
         c.ringMat.opacity = (0.18 + 0.4 * f) * (on ? 1 : 0.55);
       }
-      this.lightCands.push({ p: c.group.position, c: 0xff7020, i: f === null ? 0.5 : 1, d: cam.position.distanceToSquared(c.group.position) - 100 });
+      this.lightCands.push({ p: c.group.position, c: 0xff7020, i: f === null ? 0.5 : 1, d: cam.position.distanceToSquared(c.group.position) - 100, key: -2e9 - s.id, combat: true });
     }
     for (const [id, c] of this.canisters) {
       if (!c.seen) {
@@ -709,7 +830,7 @@ export class Fx {
       const o = this.ordnance(`o${s.id}`, 0x8a5cff, 0x150a30, 0.14);
       o.position.set(s.pos.x, s.pos.y, s.pos.z);
       this.sparks.emit(s.pos.x, s.pos.y, s.pos.z, rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(-0.5, 0.5), rnd(0.15, 0.3), 0.6, 0.45, 1, 0.9, 0.06, 0.008, 0);
-      this.lightCands.push({ p: o.position, c: 0x8a5cff, i: 0.5, d: cam.position.distanceToSquared(o.position) - 60 });
+      this.lightCands.push({ p: o.position, c: 0x8a5cff, i: 0.5, d: cam.position.distanceToSquared(o.position) - 60, key: -3e9 - s.id, combat: true });
     }
     for (const s of frame.wells ?? []) {
       seen.add(`w${s.id}`);
@@ -736,7 +857,7 @@ export class Fx {
         const y = rnd(-0.6, 1.2);
         this.sparks.emit(s.pos.x + Math.cos(a) * r, s.pos.y + y, s.pos.z + Math.sin(a) * r, -Math.cos(a) * r * 2.6 - Math.sin(a) * 2, -y * 2.2, -Math.sin(a) * r * 2.6 + Math.cos(a) * 2, 0.32, 0.65, 0.5, 1, 0.9, 0.07, 0.01, 0);
       }
-      this.lightCands.push({ p: o.position, c: 0x8a5cff, i: 0.8, d: cam.position.distanceToSquared(o.position) - 120 });
+      this.lightCands.push({ p: o.position, c: 0x8a5cff, i: 0.8, d: cam.position.distanceToSquared(o.position) - 120, key: -4e9 - s.id, combat: true });
     }
     for (const s of frame.shells ?? []) {
       seen.add(`s${s.id}`);
@@ -768,7 +889,7 @@ export class Fx {
       o.position.set(s.pos.x, s.pos.y, s.pos.z);
       o.children[0]!.rotation.y += dt * 38;
       this.sparks.emit(s.pos.x, s.pos.y, s.pos.z, rnd(-0.6, 0.6), rnd(-0.4, 0.6), rnd(-0.6, 0.6), rnd(0.1, 0.24), 1, 0.65, 0.25, 0.8, 0.05, 0.008, 3);
-      this.lightCands.push({ p: o.position, c: 0xffa040, i: 0.45, d: cam.position.distanceToSquared(o.position) - 60 });
+      this.lightCands.push({ p: o.position, c: 0xffa040, i: 0.45, d: cam.position.distanceToSquared(o.position) - 60, key: -5e9 - s.id, combat: true });
     }
     for (const [id, o] of this.discs) {
       if (seen.has(id)) continue;
@@ -786,7 +907,7 @@ export class Fx {
         const r = Math.sqrt(Math.random()) * p.radius;
         this.sparks.emit(p.pos.x + Math.cos(a) * r, p.pos.y - 0.2, p.pos.z + Math.sin(a) * r, rnd(-0.2, 0.2), rnd(0.8, 2.4), rnd(-0.2, 0.2), rnd(0.3, 0.7), 1, rnd(0.3, 0.55), 0.08, 0.9, 0.16, 0.02, -0.5);
       }
-      this.lightCands.push({ p: this.tmp.set(p.pos.x, p.pos.y + 0.4, p.pos.z).clone(), c: 0xff6010, i: 0.8, d: cam.position.distanceToSquared(this.tmp) });
+      this.lightCands.push({ p: this.tmp.set(p.pos.x, p.pos.y + 0.4, p.pos.z).clone(), c: 0xff6010, i: 0.8, d: cam.position.distanceToSquared(this.tmp), key: -6e9 - p.id, combat: true });
     }
   }
 
