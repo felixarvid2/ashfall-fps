@@ -3,6 +3,7 @@ import { ASSETS } from '../content/assets';
 import { ENCOUNTERS } from '../content/encounters';
 import type { LevelDef } from '../content/levelTypes';
 import { deriveAssetSets, type AssetSets } from './assetSets';
+import { SPORE_NEST } from './level';
 import { ENEMY_CFG, SECTOR_SKINS, enemyCfg } from './enemies';
 
 export function assetSetsFor(level: LevelDef): AssetSets {
@@ -26,5 +27,7 @@ export function assetSetsFor(level: LevelDef): AssetSets {
       ? { ...p, pos: { x: (vaults.min.x + vaults.max.x) / 2, y: p.pos.y, z: (vaults.min.z + vaults.max.z) / 2 } }
       : p,
   );
+  // The vents' nests are built by the renderer from the hazard list.
+  for (const h of level.hazards) if (h.kind === 'spore_vent') props.push({ asset: SPORE_NEST, pos: h.pos, yaw: 0 });
   return deriveAssetSets({ ...level, props }, Object.values(ENCOUNTERS), kinds, ids, sectorSkins);
 }

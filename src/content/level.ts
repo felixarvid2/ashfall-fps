@@ -746,7 +746,6 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
   const put = (asset: string, x: number, z: number, h: number, collider: PropDef['collider'], yaw = 0): void => {
     props.push({ asset: `ashfall.props.${asset}`, pos: V(x, 0, z), yaw, height: h, collider });
   };
-  for (const [x, z] of [[126, 12], [100, -9], [152, -9], [126, -36], [128, -104]] as const) put('spore_nest', x, z, 0.6, null, x);
   for (const [x, z] of [[91, 33], [161, 32], [147, -146], [89, -90]] as const) put('spore_feeder', x, z, 2.4, CYL(2.4, 1.3), z);
   for (const [x, z] of [[97, 36], [123, 36], [100, -60], [128, -60], [100, -82], [128, -82]] as const) put('stim_pylon', x, z, 2.6, CYL(2.6, 0.32));
   for (const [x, z, yaw] of [

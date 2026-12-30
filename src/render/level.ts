@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BoxDef, HazardDef, LevelDef, PropDef, SurfaceMat } from '../content/levelTypes';
 import type { RenderFrame } from './types';
 import type { AssetLibrary } from './assets';
@@ -77,6 +77,9 @@ const RACK_GUN_LEN = 0.9;
 const RACK_GUN_Y = 0.78;
 const RACK_GUN_Z = 0.12;
 
+/** The model that stands on every spore vent. */
+export const SPORE_NEST = 'ashfall.props.spore_nest';
+
 /**
  * Box geometry with meter-scaled UVs (world-ish tiling) already transformed to world space. `aEdge` is each
  * vertex's height above the box bottom and depth below its top (the surface shader's grime follows them).
@@ -115,7 +118,10 @@ interface VentObj {
   id: string;
   kind: 'vent' | 'ember_pit' | 'spore_vent';
   /** spore_vent only: swelling pod + radius ring. */
-  pod?: THREE.Mesh;
+  /** The spore nest, its glow (see sporeGlow) and whether its materials are its own yet. */
+  pod?: THREE.Object3D;
+  podGlow?: { value: number };
+  podReady?: boolean;
   ring?: THREE.MeshBasicMaterial;
   /** ember_pit only: seam shader + low flame sheet + heat glow. */
   seamMat?: THREE.ShaderMaterial;
@@ -874,52 +880,14 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     else if (phase === 'warn') this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 0.4, v.pos.z).clone(), 0xff5a18, 0.4 + 0.3 * f, camPos, 0, true);
   }
 
-  /** Spore vent: a cluster of Lumen pods on a stained patch, with a ring marking the cloud radius. */
+  /** Spore vent: a nest of Lumen pods on a stained patch, with a ring marking the cloud radius. */
   private buildSporeVent(h: HazardDef, group: THREE.Group): void {
-    const parts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + h.pos.x;
-      const d = i === 0 ? 0 : 0.55 + 0.15 * (i % 3);
-      const r = i === 0 ? 0.48 : 0.22 + 0.06 * (i % 2);
-      // welded so that computeVertexNormals smooths the skin (the icosahedron comes with one vertex per face corner)
-      const ico = new THREE.IcosahedronGeometry(r, i === 0 ? 9 : 6);
-      ico.deleteAttribute('normal');
-      ico.deleteAttribute('uv');
-      const g = mergeVertices(ico);
-      ico.dispose();
-      const pa = g.getAttribute('position');
-      const col = new Float32Array(pa.count * 3);
-      for (let k = 0; k < pa.count; k++) {
-        const x = pa.getX(k) / r, y = pa.getY(k) / r, z = pa.getZ(k) / r;
-        const a5 = Math.atan2(z, x);
-        // swollen, softly ribbed sac with a puckered mouth on top; dark veins wander down the sides
-        const side = 1 - y * y * y * y;
-        const rib = (Math.sqrt(Math.abs(Math.sin(a5 * 2.5 + i + y * 1.2))) - 0.7) * 0.13 * side;
-        const lump = Math.sin(x * 3.1 + i) * Math.sin(y * 2.7 + 1) * Math.sin(z * 3.4 + 2 * i) * 0.11;
-        const mouth = THREE.MathUtils.clamp((y - 0.86) / 0.14, 0, 1);
-        const bump = rib + lump;
-        pa.setXYZ(k, x * r * (1 + bump), (y - mouth * 0.32) * r * (1 + bump), z * r * (1 + bump));
-        const wander = Math.sin(y * 5 + i) * 1.3 + Math.sin(x * 7 + z * 6) * 0.6;
-        const vein = (1 - THREE.MathUtils.smoothstep(Math.abs(Math.sin(a5 * 3.5 + wander)), 0, 0.42)) * side;
-        const mottle = Math.sin(x * 8.3 + z * 2 + i) * Math.sin(y * 7.1 + x * 3) * Math.sin(z * 8.9 - y * 2);
-        const lip = THREE.MathUtils.smoothstep(y, 0.72, 0.88) * (1 - mouth);
-        // (the glow multiplies by v squared: the 1.29 keeps its average strength where it was)
-        const v = THREE.MathUtils.clamp(1.29 * (0.42 + y * 0.16 + bump * 1.6 - vein * 0.24 + mottle * 0.2 + lip * 0.55 - mouth * 0.3), 0.12, 1.2);
-        col.set([v, v, v], k * 3);
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      g.computeVertexNormals();
-      parts.push(g.scale(1, 1.3, 1).translate(Math.cos(a) * d, r * 0.8, Math.sin(a) * d));
-    }
-    const podGeo = mergeGeometries(parts, false)!;
-    for (const g of parts) g.dispose();
-    const podMat = new THREE.MeshStandardMaterial({ color: 0x4a6234, roughness: 0.4, emissive: 0x3fd822, emissiveIntensity: 0.12, vertexColors: true });
-    // glow follows the vertex shading so the seams light up, not the whole silhouette
-    podMat.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb * vColor.rgb;');
-    };
-    podMat.customProgramCacheKey = () => 'sporepod';
-    const pod = new THREE.Mesh(podGeo, podMat);
+    const pod = this.assets.makeStatic(SPORE_NEST, 1.15, { lod: true });
+    pod.rotation.y = h.pos.x;
+    pod.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.castShadow = m.receiveShadow = true;
+    });
     const discMat = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0x6dff4a, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const disc = new THREE.Mesh(new THREE.CircleGeometry(h.radius * 1.2, 32).rotateX(-Math.PI / 2), discMat);
     disc.position.y = 0.04;
@@ -930,9 +898,40 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     ring.position.y = 0.06;
     ring.renderOrder = 2;
     group.add(pod, disc, ring);
-    this.disposables.push(podMat, discMat, ringMat);
+    this.disposables.push(discMat, ringMat);
     this.group.add(group);
-    this.vents.push({ id: h.id, kind: 'spore_vent', group, disc, discMat, flame: pod, flameMat: podMat as unknown as THREE.ShaderMaterial, pod, ring: ringMat, emberAcc: 0, pos: new THREE.Vector3(h.pos.x, h.pos.y + 0.6, h.pos.z), radius: h.radius, inten: 0 });
+    this.vents.push({ id: h.id, kind: 'spore_vent', group, disc, discMat, flame: disc, flameMat: discMat as unknown as THREE.ShaderMaterial, pod, ring: ringMat, emberAcc: 0, pos: new THREE.Vector3(h.pos.x, h.pos.y + 0.6, h.pos.z), radius: h.radius, inten: 0 });
+  }
+
+  /** The nest's own glow uniform. Its materials are cloned on first use, as the model may stream in after the level. */
+  private sporeGlow(v: VentObj): { value: number } {
+    v.podGlow ??= { value: 0 };
+    if (v.podReady) return v.podGlow;
+    const glow = v.podGlow;
+    const own = new Map<THREE.Material, THREE.Material>();
+    v.pod!.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.visible || !(m.material instanceof THREE.MeshStandardMaterial)) return; // (the stand-in is hidden)
+      let mat = own.get(m.material);
+      if (!mat) {
+        const skin = (mat = m.material.clone()) as THREE.MeshStandardMaterial;
+        skin.color.setHex(0x9a7a62); // a bruised husk at rest: the green belongs to the warning
+        skin.emissiveIntensity *= 0.6;
+        // the whole skin lights up from within, its pale parts most, so the warning reads from across the hall
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uSpore = glow;
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform float uSpore;')
+            .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(0.05, 0.69, 0.016) * uSpore * (0.25 + 4.5 * diffuseColor.g);');
+        };
+        mat.customProgramCacheKey = () => 'sporenest';
+        own.set(m.material, mat);
+        this.disposables.push(mat);
+      }
+      m.material = mat;
+    });
+    v.podReady = own.size > 0;
+    return glow;
   }
 
   private updateSporeVent(v: VentObj, phase: 'idle' | 'warn' | 'active', dt: number, time: number, camPos: THREE.Vector3): void {
@@ -941,7 +940,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     v.inten += ((phase === 'active' ? 1 : 0) - v.inten) * Math.min(1, dt * (phase === 'active' ? 8 : 1.6));
     const swell = phase === 'warn' ? 1.18 + 0.14 * f : phase === 'active' ? 0.75 : 1 + 0.03 * Math.sin(time * 1.6 + v.pos.x);
     v.pod!.scale.setScalar(v.pod!.scale.x + (swell - v.pod!.scale.x) * Math.min(1, dt * 9));
-    (v.pod!.material as THREE.MeshStandardMaterial).emissiveIntensity = phase === 'warn' ? 0.5 + 1.3 * f : phase === 'active' ? 1.1 : 0.14;
+    this.sporeGlow(v).value = phase === 'warn' ? 0.5 + 1.3 * f : phase === 'active' ? 1.1 : 0.14;
     v.discMat.opacity = phase === 'warn' ? 0.3 + 0.3 * f : 0.2 + 0.4 * v.inten;
     v.ring!.opacity = phase === 'warn' ? 0.35 + 0.55 * f : 0.08 + 0.6 * v.inten;
     const near = camPos.distanceToSquared(v.pos) < 45 * 45;
