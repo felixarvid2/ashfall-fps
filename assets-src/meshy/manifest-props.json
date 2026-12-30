@@ -87,8 +87,7 @@
   "file": "meshy/props/relay_uplink.glb",
   "kind": "model",
   "lods": [
-   "meshy/props/relay_uplink_lod1.glb",
-   "meshy/props/relay_uplink_lod2.glb"
+   "meshy/props/relay_uplink_lod1.glb"
   ],
   "heightMeters": 9,
   "tris": 19917,

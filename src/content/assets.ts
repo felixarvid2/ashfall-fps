@@ -2,11 +2,17 @@ import type { AssetEntry } from './assetTypes';
 
 /**
  * Shipped assets. Provenance: docs/ASSETS.md. Files copied unmodified from
- * felixarvid2/Ashfall @ 7c2b0a6 (public/assets) unless noted. Ashfall models
+ * felixarvid2/Ashfall @ 7c2b0a6 (public/assets) unless noted (some LOD files were rebuilt, see docs/ASSETS.md). Ashfall models
  * use EXT_meshopt_compression + EXT_texture_webp + KHR_mesh_quantization, and
  * their LOD files carry no images (share textures from LOD0).
  */
-const lods = (file: string): string[] => [file.replace('.glb', '_lod1.glb'), file.replace('.glb', '_lod2.glb')];
+/** Props without a second level: it would smear the texture unless it kept nearly all of LOD1's triangles. */
+const ONE_LOD = new Set(
+  ['environment/pipe_cluster', 'props/crashed_lander', 'props/giant_crane', 'props/motorbike', 'props/spore_feeder', 'props/spore_nest'].map((n) => `${n}.glb`),
+);
+/** Too few triangles to spare any without tearing its lettering. */
+const NO_LOD = new Set(['props/control_terminal.glb']);
+const lods = (file: string): string[] => (NO_LOD.has(file) ? [] : ONE_LOD.has(file) ? [1] : [1, 2]).map((n) => file.replace('.glb', `_lod${n}.glb`));
 const model = (id: string, file: string, heightMeters: number): AssetEntry => ({
   id,
   file,
@@ -103,7 +109,7 @@ export const ASSETS: Record<string, AssetEntry> = {
   'meshy.props.ore_sacks': { id: 'meshy.props.ore_sacks', file: 'meshy/props/ore_sacks.glb', lods: ['meshy/props/ore_sacks_lod1.glb', 'meshy/props/ore_sacks_lod2.glb'], kind: 'model', heightMeters: 1.2, forward: '-z', meshopt: true },
   'meshy.props.pallet_stack': { id: 'meshy.props.pallet_stack', file: 'meshy/props/pallet_stack.glb', lods: ['meshy/props/pallet_stack_lod1.glb', 'meshy/props/pallet_stack_lod2.glb'], kind: 'model', heightMeters: 2, forward: '+z', meshopt: true },
   'meshy.props.relay_console': { id: 'meshy.props.relay_console', file: 'meshy/props/relay_console.glb', lods: ['meshy/props/relay_console_lod1.glb', 'meshy/props/relay_console_lod2.glb'], kind: 'model', heightMeters: 1.4, forward: '-z', meshopt: true },
-  'meshy.props.relay_uplink': { id: 'meshy.props.relay_uplink', file: 'meshy/props/relay_uplink.glb', lods: ['meshy/props/relay_uplink_lod1.glb', 'meshy/props/relay_uplink_lod2.glb'], kind: 'model', heightMeters: 9, forward: '-z', meshopt: true },
+  'meshy.props.relay_uplink': { id: 'meshy.props.relay_uplink', file: 'meshy/props/relay_uplink.glb', lods: ['meshy/props/relay_uplink_lod1.glb'], kind: 'model', heightMeters: 9, forward: '-z', meshopt: true },
   'meshy.props.sandbag_wall': { id: 'meshy.props.sandbag_wall', file: 'meshy/props/sandbag_wall.glb', lods: ['meshy/props/sandbag_wall_lod1.glb', 'meshy/props/sandbag_wall_lod2.glb'], kind: 'model', heightMeters: 1.2, forward: '+z', meshopt: true },
   'meshy.props.scaffold': { id: 'meshy.props.scaffold', file: 'meshy/props/scaffold.glb', lods: ['meshy/props/scaffold_lod1.glb', 'meshy/props/scaffold_lod2.glb'], kind: 'model', heightMeters: 4, forward: '-z', meshopt: true },
   'meshy.props.server_cabinet': { id: 'meshy.props.server_cabinet', file: 'meshy/props/server_cabinet.glb', lods: ['meshy/props/server_cabinet_lod1.glb', 'meshy/props/server_cabinet_lod2.glb'], kind: 'model', heightMeters: 2, forward: '+z', meshopt: true },

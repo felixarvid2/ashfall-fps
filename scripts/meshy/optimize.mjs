@@ -16,10 +16,13 @@
  *   resizes and re-encodes only the textures larger than --max. Geometry, LOD files, material names
  *   and compression are left as they are; files already within budget are not rewritten.
  *
- * LODs-only mode (shipped static files): `--lods-only <glb...> [--lod-ratios 0.45,0.18]` (re)writes just
- *   <name>_lod1.glb / _lod2.glb from the LOD0 on disk, which is left untouched. The simplifier weighs UVs and
- *   normals and never falls back to the sloppy mode, so textures do not smear (at worst a LOD keeps more
- *   triangles than asked for).
+ * LODs-only mode (shipped static files): `--lods-only <glb...> [--lod-ratios 0.45,0.18] [--keep-seams]` (re)writes
+ *   just <name>_lod1.glb / _lod2.glb from the LOD0 on disk, which is left untouched. The simplifier weighs UVs and
+ *   normals and never falls back to the sloppy mode; corners are moved to the seam copy of their position that
+ *   keeps the UV triangle together, and the settings are tightened until little of the surface is torn across
+ *   the atlas (at worst a LOD keeps more triangles than asked for, or is dropped for saving too little).
+ *   --keep-seams never collapses across a seam (for large readable decals, e.g. props/control_terminal.glb).
+ *   tests/lodUv.test.ts checks the result with the renderer's own UV test.
  *
  * Options
  *   --out <file>        output GLB (LODs are written next to it as <name>_lod1.glb, <name>_lod2.glb)
@@ -148,8 +151,97 @@ async function simplifyTo(doc, target) {
   await doc.transform(prune());
 }
 
-/** Like simplifyTo, but UV/normal-aware and without the sloppy fallback that drags texels across islands. */
-async function simplifyClean(doc, ratio) {
+/** Simplifier settings `relod` chooses from: UV weight x shape error (relative to mesh extent). */
+const LOD_SEARCH = [1.5, 3, 6, 10, 20].flatMap((uv) => [0.08, 0.2].map((error) => ({ uv, error })));
+
+/** Vertices sharing each vertex's position (copies split by UV or normal seams). */
+function seamCopies(positions) {
+  const at = new Map();
+  return Array.from({ length: positions.length / 3 }, (_, i) => {
+    const key = `${positions[i * 3]},${positions[i * 3 + 1]},${positions[i * 3 + 2]}`;
+    let list = at.get(key);
+    if (!list) at.set(key, (list = []));
+    list.push(i);
+    return list;
+  });
+}
+
+/** How far a triangle's UV edges are from the length the atlas would give edges of that size. */
+function uvMisfit(a, b, c, positions, attrs, density) {
+  let sum = 0;
+  for (const [x, y] of [[a, b], [b, c], [c, a]]) {
+    const d = Math.hypot(positions[x * 3] - positions[y * 3], positions[x * 3 + 1] - positions[y * 3 + 1], positions[x * 3 + 2] - positions[y * 3 + 2]);
+    sum += Math.abs(Math.hypot(attrs[x * 5] - attrs[y * 5], attrs[x * 5 + 1] - attrs[y * 5 + 1]) - density * d);
+  }
+  return sum;
+}
+
+/** A triangle whose UVs are far longer (drags over other islands) or shorter (streaks) than its size calls for. */
+function isTorn(a, b, c, positions, attrs, density) {
+  return [[a, b], [b, c], [c, a]].some(([x, y]) => {
+    const d = Math.hypot(positions[x * 3] - positions[y * 3], positions[x * 3 + 1] - positions[y * 3 + 1], positions[x * 3 + 2] - positions[y * 3 + 2]);
+    const uv = Math.hypot(attrs[x * 5] - attrs[y * 5], attrs[x * 5 + 1] - attrs[y * 5 + 1]);
+    return uv - 2.5 * density * d > 0.04 || 0.3 * density * d - uv > 0.04;
+  });
+}
+
+/**
+ * After collapses a triangle's corners may sit on unrelated UV islands. For torn triangles, pick per corner the
+ * existing copy of that position (exact same point, so the same vertex UVs as LOD0) that fits the atlas best.
+ */
+function retarget(indices, positions, attrs, copies, density) {
+  const out = Uint32Array.from(indices);
+  const turn = (a, b) => 1 - (attrs[a * 5 + 2] * attrs[b * 5 + 2] + attrs[a * 5 + 3] * attrs[b * 5 + 3] + attrs[a * 5 + 4] * attrs[b * 5 + 4]);
+  for (let t = 0; t < out.length; t += 3) {
+    const [i, j, k] = [out[t], out[t + 1], out[t + 2]];
+    if (!isTorn(i, j, k, positions, attrs, density)) continue;
+    let best = Infinity;
+    for (const a of copies[i])
+      for (const b of copies[j])
+        for (const c of copies[k]) {
+          const cost = uvMisfit(a, b, c, positions, attrs, density) + 0.05 * (turn(a, i) + turn(b, j) + turn(c, k));
+          if (cost < best) {
+            best = cost;
+            out[t] = a;
+            out[t + 1] = b;
+            out[t + 2] = c;
+          }
+        }
+  }
+  return out;
+}
+
+/** Median UV length per metre of an unsimplified mesh: its normal texel density. */
+function uvDensity(indices, positions, attrs) {
+  const r = [];
+  for (let t = 0; t < indices.length; t += 3)
+    for (let e = 0; e < 3; e++) {
+      const a = indices[t + e], b = indices[t + ((e + 1) % 3)];
+      const d = Math.hypot(positions[a * 3] - positions[b * 3], positions[a * 3 + 1] - positions[b * 3 + 1], positions[a * 3 + 2] - positions[b * 3 + 2]);
+      if (d > 1e-6) r.push(Math.hypot(attrs[a * 5] - attrs[b * 5], attrs[a * 5 + 1] - attrs[b * 5 + 1]) / d);
+    }
+  return r.sort((x, y) => x - y)[r.length >> 1] ?? 0;
+}
+
+/** Share of the surface area whose UV triangle is torn across the atlas (it shows as a smear). */
+function tornShare(indices, positions, attrs, density) {
+  let torn = 0, all = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
+    const u = [0, 1, 2].map((i) => positions[b * 3 + i] - positions[a * 3 + i]);
+    const v = [0, 1, 2].map((i) => positions[c * 3 + i] - positions[a * 3 + i]);
+    const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]);
+    all += area;
+    if (isTorn(a, b, c, positions, attrs, density)) torn += area;
+  }
+  return all ? torn / all : 0;
+}
+
+/**
+ * Like simplifyTo, but UV/normal-aware, without the sloppy fallback, and limited by the visible result:
+ * of the LOD_SEARCH settings, the fewest triangles whose torn share stays within `maxTorn`.
+ */
+async function simplifyClean(doc, ratio, maxTorn, flags) {
   await doc.transform(weld());
   for (const mesh of doc.getRoot().listMeshes())
     for (const prim of mesh.listPrimitives()) {
@@ -169,7 +261,16 @@ async function simplifyClean(doc, ratio) {
       }
       const indices = Uint32Array.from(idx.getArray());
       const want = Math.max(3, Math.floor((indices.length / 3) * ratio) * 3);
-      const [result] = MeshoptSimplifier.simplifyWithAttributes(indices, positions, 3, attrs, 5, [1.5, 1.5, 0.3, 0.3, 0.3], null, want, 0.08, ['Permissive', 'Prune']);
+      const copies = seamCopies(positions);
+      const density = uvDensity(indices, positions, attrs);
+      let pick;
+      for (const s of LOD_SEARCH) {
+        const [simple] = MeshoptSimplifier.simplifyWithAttributes(indices, positions, 3, attrs, 5, [s.uv, s.uv, 0.3, 0.3, 0.3], null, want, s.error, flags);
+        const out = retarget(simple, positions, attrs, copies, density);
+        const torn = tornShare(out, positions, attrs, density);
+        const over = Math.max(0, torn - maxTorn);
+        if (!pick || over < pick.over || (over === pick.over && out.length < pick.out.length)) pick = { out, over };
+      }
       // The renderer scales each LOD by its own bounds, so a lost tip would shift it: keep the extreme
       // vertices alive through compaction with a zero-area triangle each.
       const lo = [0, 0, 0], hi = [0, 0, 0];
@@ -179,8 +280,8 @@ async function simplifyClean(doc, ratio) {
           if (positions[i * 3 + a] > positions[hi[a] * 3 + a]) hi[a] = i;
         }
       const kept = [...lo, ...hi].flatMap((i) => [i, i, i]);
-      if (result.length < 3) continue;
-      idx.setArray(new Uint32Array([...result, ...kept]));
+      if (pick.out.length < 3) continue;
+      idx.setArray(new Uint32Array([...pick.out, ...kept]));
       compactPrimitive(prim);
     }
   await doc.transform(prune({ keepAttributes: true }));
@@ -197,20 +298,30 @@ function textureInfo(doc) {
   });
 }
 
-export async function relod(file, ratios = [0.45, 0.18]) {
+/**
+ * (Re)write <name>_lod1.glb, _lod2.glb from the LOD0 on disk. A level that saves under 15 % on the one before is
+ * not worth drawing and gets no file (the levels after it move up): set the registry's `lods` to what is written.
+ */
+export async function relod(file, ratios = [0.45, 0.18], keepSeams = false) {
+  const flags = keepSeams ? ['Prune'] : ['Permissive', 'Prune'];
   const io = await makeIO();
+  const name = (n) => file.replace(/\.glb$/i, `_lod${n}.glb`);
   const out = [];
+  let prev = countTriangles(await io.read(file));
   for (const [i, r] of ratios.entries()) {
     const lod = await io.read(file);
     lod.setLogger(new Logger(Logger.Verbosity.WARN));
-    nameMaterials(lod);
-    await simplifyClean(lod, r);
+    // Farther levels cover fewer pixels, so they may tear a little more of the atlas.
+    await simplifyClean(lod, r, i ? 0.08 : 0.04, flags);
     stripTextures(lod);
     await lod.transform(prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder }));
-    const f = file.replace(/\.glb$/i, `_lod${i + 1}.glb`);
+    const tris = countTriangles(lod);
+    if (tris > prev * 0.85) continue;
+    const f = name(out.length + 1);
     await io.write(f, lod);
-    out.push({ file: f, tris: countTriangles(lod) });
+    out.push({ file: f, tris: (prev = tris) });
   }
+  for (let n = out.length + 1; n <= ratios.length; n++) fs.rmSync(name(n), { force: true });
   return out;
 }
 
@@ -295,10 +406,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url
   // `--rebudget a.glb b.glb`: the files are positionals, so take the flag out before parsing.
   const inPlace = argv.includes('--rebudget');
   const lodsOnly = argv.includes('--lods-only');
-  const o = parseArgs(argv.filter((a) => a !== '--rebudget' && a !== '--lods-only'));
+  const o = parseArgs(argv.filter((a) => !['--rebudget', '--lods-only', '--keep-seams'].includes(a)));
+  if (argv.includes('--keep-seams')) o['keep-seams'] = true;
   if (lodsOnly) {
     const ratios = o['lod-ratios'] ? String(o['lod-ratios']).split(',').map(Number) : undefined;
-    for (const f of o._) console.log(`${path.basename(f)}: LODs ${(await relod(f, ratios)).map((l) => l.tris).join(' / ')} tris`);
+    for (const f of o._) console.log(`${path.basename(f)}: LODs ${(await relod(f, ratios, !!o['keep-seams'])).map((l) => l.tris).join(' / ') || 'none'} tris`);
   } else if (inPlace) {
     for (const f of o._) {
       const r = await rebudget(f, { max: Number(o.max ?? 512), quality: Number(o.quality ?? 88) });

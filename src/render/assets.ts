@@ -5,6 +5,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { ASSETS } from '../content/assets';
 import { assetUrl } from '../content/assetTypes';
 import type { AssetSets } from './assetSets';
+import { LOD_UV_MAX, LOD_UV_STRIDE, meanUvError } from './lodUv';
 
 /** Parallel downloads at boot / for background (branch) loading during play. */
 const BOOT_CONCURRENCY = 6;
@@ -21,12 +22,6 @@ interface Deferred {
 
 const MODELS_AS_JSON = import.meta.env.VITE_MODEL_FORMAT === 'json';
 import { makeCrackEmissive, makeHueEmissive } from './textures';
-
-/**
- * LOD files whose simplified triangles stretch across UV islands (verified
- * visually: texture looks smeared/muddy vs LOD0) even though vertex UVs match.
- */
-const LOD_BLOCKLIST = new Set(['props/fuel_tank_lod1.glb', 'props/fuel_tank_lod2.glb']);
 
 /** One drawable piece of a static prop normalized to 1 m height (see PropBatcher). */
 export interface InstancePart {
@@ -449,31 +444,7 @@ export class AssetLibrary {
       });
       return out;
     };
-    const A = collect(a, 1);
-    const B = collect(b, 5);
-    if (!A.length || !B.length) return 1;
-    let sum = 0;
-    let cnt = 0;
-    for (let j = 0; j < B.length; j += 5) {
-      let best = Infinity;
-      for (let i = 0; i < A.length; i += 5) {
-        const dx = A[i] - B[j], dy = A[i + 1] - B[j + 1], dz = A[i + 2] - B[j + 2];
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d < best) best = d;
-      }
-      const tol = best + 1e-6;
-      let e = Infinity;
-      for (let i = 0; i < A.length; i += 5) {
-        const dx = A[i] - B[j], dy = A[i + 1] - B[j + 1], dz = A[i + 2] - B[j + 2];
-        if (dx * dx + dy * dy + dz * dz <= tol) {
-          const du = A[i + 3] - B[j + 3], dv = A[i + 4] - B[j + 4];
-          e = Math.min(e, Math.hypot(du, dv));
-        }
-      }
-      sum += Math.min(e, 1);
-      cnt++;
-    }
-    return sum / Math.max(1, cnt);
+    return meanUvError(collect(a, 1), collect(b, LOD_UV_STRIDE));
   }
 
   /** Match LOD materials to LOD0 materials (LOD files carry no images). Returns false if unusable. */
@@ -546,14 +517,14 @@ export class AssetLibrary {
         // verify the LOD's UVs line up with LOD0's texture atlas; otherwise skip the LOD
         let err = this.uvErr.get(file);
         if (err === undefined) {
-          err = LOD_BLOCKLIST.has(file) ? 1 : this.uvError(lod0, norm);
+          err = this.uvError(lod0, norm);
           this.uvErr.set(file, err);
-          if (err > 0.03) {
+          if (err > LOD_UV_MAX) {
             this.skippedLods.push(file);
             console.warn(`[render] LOD skipped (uv error ${err.toFixed(3)}):`, file);
           }
         }
-        if (err > 0.03) return;
+        if (err > LOD_UV_MAX) return;
         lod.addLevel(norm, dist[i] ?? d2);
       });
       out = lod;
