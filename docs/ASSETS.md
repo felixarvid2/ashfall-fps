@@ -1,6 +1,6 @@
 # Shipped asset provenance
 
-Source repo: `felixarvid2/Ashfall` at commit `7c2b0a6612c1009771d298dac04f8aad21a66b3a` (read-only clone). Most files under `public/assets/` were copied from its `public/assets/` byte-for-byte; the copies were spot-checked with `cmp` and are identical. Ashfall's models, textures and audio are unmodified outputs of Ashfall's optimizer (Meshopt-compressed GLB, WebP textures, LOD files built from LOD0 with no embedded images). The exceptions are the Meshy models and textures generated for SLAGWIRE, listed in "Meshy-generated assets (2026-11-30)" and "Cinder Flats (2026-12-04)". The two earlier text-to-3D weapon models in `weapons/` are superseded and no longer referenced. "Role" is the in-game use in SLAGWIRE where the code shows one; otherwise it is the Ashfall role, marked as such.
+Source repo: `felixarvid2/Ashfall` at commit `7c2b0a6612c1009771d298dac04f8aad21a66b3a` (read-only clone). Most files under `public/assets/` were copied from its `public/assets/` byte-for-byte; the copies were spot-checked with `cmp` and are identical. Ashfall's models, textures and audio are unmodified outputs of Ashfall's optimizer (Meshopt-compressed GLB, WebP textures, LOD files built from LOD0 with no embedded images). The exceptions are the Meshy models and textures generated for SLAGWIRE, listed in "Meshy-generated assets (2026-11-30)" and "Cinder Flats (2026-12-04)", and the photographed sky maps are listed in "Sector skies (2026-12-30)". The two earlier text-to-3D weapon models in `weapons/` are superseded and no longer referenced. "Role" is the in-game use in SLAGWIRE where the code shows one; otherwise it is the Ashfall role, marked as such.
 
 ## Meshy-generated assets (2026-11-30)
 
@@ -378,3 +378,17 @@ Clip variants (animation tasks, 3 credits per clip, 531 credits) are merged into
 | `military_concrete_normal/orm` | `textures/ground/military_concrete.webp` | concrete |
 | `steel_grating_normal/orm` | `textures/ground/steel_grating.webp` | conveyor |
 | `slag_ground_normal/orm` | `textures/ground/slag_ground.webp` | slag |
+
+## Sector skies (2026-12-30)
+
+Three photographed skies behind the sectors, baked by `node scripts/assets/sky.mjs` from the Poly Haven "pure sky" HDRIs. The 4K `.hdr` originals are not kept in the repository; the script downloads them when they are missing. Paths below are relative to `public/assets/`. Licence: CC0 (Poly Haven, https://polyhaven.com; terms at https://polyhaven.com/license). No Meshy credits were used.
+
+| Sky | Poly Haven source | Files (`textures/sky/`, bytes) | Used over |
+|---|---|---|---|
+| yard | `kloppenheim_07_puresky`: original Greg Zaal, sky edits Jarod Guest, https://polyhaven.com/a/kloppenheim_07_puresky | `yard_a.webp` 55876, `yard_b.webp` 51252, `yard_t.webp` 47904 | the yard and the relay |
+| slag | `overcast_soil_puresky`: original Sergej Majboroda, sky edits Jarod Guest, https://polyhaven.com/a/overcast_soil_puresky | `slag_a.webp` 47682, `slag_b.webp` 46040, `slag_t.webp` 28354 | the Slag Fields |
+| cinder | `kloofendal_overcast_puresky`: Greg Zaal, https://polyhaven.com/a/kloofendal_overcast_puresky | `cinder_a.webp` 30164, `cinder_b.webp` 36226, `cinder_t.webp` 39070 | the Cinder Flats |
+
+Modifications (all in `scripts/assets/sky.mjs`): each photo is turned so the light sits at the game's sun, divided by its mean brightness per height, and its contrast raised. The yard photo also has its stars removed. Each sky is stored as 1024 px WebP cube faces: `_a` holds the upper halves of the +x and -x faces, `_b` the upper halves of +z and -z, and `_t` the +y face. The colour comes from the per-sector ramps in `SKY_BANDS` in `src/render/sky.ts`, not from the files.
+
+Generated in code, not from photographs: the distant silhouettes (`src/render/skyline.ts`) and the Cinder Flats ridges (`src/render/ridges.ts`).
