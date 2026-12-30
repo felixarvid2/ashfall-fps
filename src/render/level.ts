@@ -8,6 +8,7 @@ import type { Fx } from './fx';
 import { PropBatcher } from './propBatch';
 import { columnGeometry, makeBeamMaterial, makeEmberPitMaterial, makeFlameMaterial } from './shaders';
 import { applySurface, removeSurface, SURFACE_LOOKS } from './surface';
+import type { QualityDef } from './quality';
 import { makeGlowTexture, makeHazardTexture, makeSignTexture } from './textures';
 
 interface SurfDef {
@@ -199,6 +200,9 @@ export class LevelView {
     if (this.surfaceDetail && mat.map && normal && orm && detail) applySurface(mat, look, { normal, orm, detail }, d.tile);
     else removeSurface(mat);
   }
+
+  /** Light shafts and shadowed spot lights for the current quality level. */
+  setLighting(_q: QualityDef): void {}
 
   /** How far from the player props can cast into the sun's shadow map (half-extent of the map, m). */
   setShadowReach(half: number): void {

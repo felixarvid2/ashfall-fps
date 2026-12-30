@@ -11,6 +11,7 @@ import { EmergeView } from './emerge';
 import { EnemiesView } from './enemies';
 import { Fx } from './fx';
 import { LevelView } from './level';
+import { installSceneLight } from './sceneLight';
 import { installAdditiveCurve, PostPipeline } from './post';
 import { QUALITY } from './quality';
 import { Viewmodel } from './viewmodel';
@@ -74,6 +75,7 @@ export class GameRenderer {
 
   constructor(private canvas: HTMLCanvasElement) {
     installAdditiveCurve();
+    installSceneLight();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;
@@ -157,6 +159,7 @@ export class GameRenderer {
     this.atmosphere.setShadowQuality(s.shadows);
     this.level.setShadowReach(this.atmosphere.shadowHalf);
     this.level.setSurfaceDetail(q.surfaceDetail);
+    this.level.setLighting(q);
     this.fx.setLightCount(q.lights);
     this.applyPixelRatio();
   }
