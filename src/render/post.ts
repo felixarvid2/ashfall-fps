@@ -208,11 +208,12 @@ void main(){
  */
 export function installAdditiveCurve(): void {
   const P = THREE.Material.prototype;
-  // Plain untextured additive shapes are ground markers (warning rings, lanes, cones): never dimmed, slightly boosted.
+  // Plain untextured additive shapes are ground markers (warning rings, lanes, cones). Opacity tells the player idle
+  // from danger, so it needs the curve too (0.08 must stay faint); the boost keeps strong markers as bright as before.
   const marker = (m: THREE.Material) => (m as THREE.MeshBasicMaterial).isMeshBasicMaterial === true && !(m as THREE.MeshBasicMaterial).map && !m.vertexColors;
   P.onBeforeCompile = function (this: THREE.Material, sh) {
     if (this.blending !== THREE.AdditiveBlending) return;
-    const code = marker(this) ? 'gl_FragColor.rgb *= 1.7;' : 'gl_FragColor.a = pow(clamp(gl_FragColor.a, 0.0, 1.0), 1.5);';
+    const code = marker(this) ? 'gl_FragColor = vec4(gl_FragColor.rgb * 2.0, pow(clamp(gl_FragColor.a, 0.0, 1.0), 1.6));' : 'gl_FragColor.a = pow(clamp(gl_FragColor.a, 0.0, 1.0), 1.5);';
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <colorspace_fragment>',
       `#ifndef TONE_MAPPING\n  ${code}\n#endif\n#include <colorspace_fragment>`,
