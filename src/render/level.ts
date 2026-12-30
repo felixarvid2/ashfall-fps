@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BoxDef, HazardDef, LevelDef, PropDef, SurfaceMat } from '../content/levelTypes';
 import type { RenderFrame } from './types';
 import type { AssetLibrary } from './assets';
@@ -881,16 +881,30 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       const a = (i / 6) * Math.PI * 2 + h.pos.x;
       const d = i === 0 ? 0 : 0.55 + 0.15 * (i % 3);
       const r = i === 0 ? 0.48 : 0.22 + 0.06 * (i % 2);
-      const g = new THREE.IcosahedronGeometry(r, 3);
+      // welded so that computeVertexNormals smooths the skin (the icosahedron comes with one vertex per face corner)
+      const ico = new THREE.IcosahedronGeometry(r, i === 0 ? 9 : 6);
+      ico.deleteAttribute('normal');
+      ico.deleteAttribute('uv');
+      const g = mergeVertices(ico);
+      ico.dispose();
       const pa = g.getAttribute('position');
       const col = new Float32Array(pa.count * 3);
       for (let k = 0; k < pa.count; k++) {
         const x = pa.getX(k) / r, y = pa.getY(k) / r, z = pa.getZ(k) / r;
-        // knobbly, ribbed skin: dark husk with brighter seams (same value for coincident vertices)
-        const bump = Math.sin(Math.atan2(z, x) * 5 + i) * 0.09 + Math.sin(x * 9 + i) * Math.sin(y * 8) * Math.sin(z * 9) * 0.14;
-        const open = y > 0.75 ? 1 - (y - 0.75) * 1.4 : 1;
-        pa.setXYZ(k, x * r * (1 + bump), y * r * (1 + bump) * open, z * r * (1 + bump));
-        const v = THREE.MathUtils.clamp(0.45 + bump * 4 + (y > 0.6 ? (y - 0.6) * 1.6 : 0), 0.12, 1.2);
+        const a5 = Math.atan2(z, x);
+        // swollen, softly ribbed sac with a puckered mouth on top; dark veins wander down the sides
+        const side = 1 - y * y * y * y;
+        const rib = (Math.sqrt(Math.abs(Math.sin(a5 * 2.5 + i + y * 1.2))) - 0.7) * 0.13 * side;
+        const lump = Math.sin(x * 3.1 + i) * Math.sin(y * 2.7 + 1) * Math.sin(z * 3.4 + 2 * i) * 0.11;
+        const mouth = THREE.MathUtils.clamp((y - 0.86) / 0.14, 0, 1);
+        const bump = rib + lump;
+        pa.setXYZ(k, x * r * (1 + bump), (y - mouth * 0.32) * r * (1 + bump), z * r * (1 + bump));
+        const wander = Math.sin(y * 5 + i) * 1.3 + Math.sin(x * 7 + z * 6) * 0.6;
+        const vein = (1 - THREE.MathUtils.smoothstep(Math.abs(Math.sin(a5 * 3.5 + wander)), 0, 0.42)) * side;
+        const mottle = Math.sin(x * 8.3 + z * 2 + i) * Math.sin(y * 7.1 + x * 3) * Math.sin(z * 8.9 - y * 2);
+        const lip = THREE.MathUtils.smoothstep(y, 0.72, 0.88) * (1 - mouth);
+        // (the glow multiplies by v squared: the 1.29 keeps its average strength where it was)
+        const v = THREE.MathUtils.clamp(1.29 * (0.42 + y * 0.16 + bump * 1.6 - vein * 0.24 + mottle * 0.2 + lip * 0.55 - mouth * 0.3), 0.12, 1.2);
         col.set([v, v, v], k * 3);
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));

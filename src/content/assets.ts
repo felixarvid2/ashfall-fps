@@ -8,7 +8,7 @@ import type { AssetEntry } from './assetTypes';
  */
 /** Props without a second level: it would smear the texture unless it kept nearly all of LOD1's triangles. */
 const ONE_LOD = new Set(
-  ['environment/pipe_cluster', 'props/crashed_lander', 'props/giant_crane', 'props/motorbike', 'props/spore_feeder', 'props/spore_nest'].map((n) => `${n}.glb`),
+  ['props/crashed_lander', 'props/giant_crane', 'props/motorbike', 'props/spore_feeder'].map((n) => `${n}.glb`),
 );
 /** Too few triangles to spare any without tearing its lettering. */
 const NO_LOD = new Set(['props/control_terminal.glb']);
@@ -158,7 +158,7 @@ export const ASSETS: Record<string, AssetEntry> = {
   // --- Cinder Flats (docs/cinder-flats-plan.md) ---------------------------------------------------
   // Ashfall files copied unmodified (ids ashfall.<props|env|tex>.<name>); heights from Ashfall assets/manifest.json
   // (tyre / rim / jerrycan have no manifest height: measured estimates).
-  ...ashfallProps({ crashed_lander: 3, meridian_freighter: 16, water_tanker: 3.4, fuel_station: 6, motorbike: 1.1, escape_pod: 2.4, explosive_barrel: 1.1, generator: 1.8 }),
+  ...ashfallProps({ crashed_lander: 3, meridian_freighter: 16, water_tanker: 3.4, fuel_station: 6, motorbike: 1.1, escape_pod: 1.45, explosive_barrel: 1.1, generator: 1.8 }),
   ...ashfallEnv({ debris_rock: 0.4, moon_rock_a: 0.6, moon_rock_b: 0.6, moon_rock_c: 0.6, old_tyre: 0.9, wheel_rim: 0.7, jerrycan: 0.5 }),
   ...ashfallTex(['ash_plain', 'cracked_asphalt', 'dry_silt', 'rail_track', 'scorched_flagstones']),
   // Meshy "later kit" props promoted from assets-src/meshy/later (heights: assets-src/meshy/manifest-later2.json).
