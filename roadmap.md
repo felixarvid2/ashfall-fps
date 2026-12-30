@@ -2,7 +2,7 @@
 
 Skriven 2026-12-30, utifrån renderkoden i `src/render/` och skärmbilder från gården, Cinder Flats, Hydroponic Vaults och reläet.
 
-**Status 2026-12-30:** etapp 0 och 1 är byggda, och etapp 2 är påbörjad på gården, Slag Fields och reläet. Bildfrekvensen är ännu inte mätt på ett riktigt grafikkort. Avsnittet "Hur det ser ut i dag" beskriver läget före arbetet.
+**Status 2026-12-30:** etapp 0, 1, 3 och 4 är byggda. Etapp 2 är delvis klar: gården, Slag Fields och reläet har fått nya material. Bildfrekvensen är ännu inte mätt på ett riktigt grafikkort. Avsnittet "Hur det ser ut i dag" beskriver läget före arbetet.
 
 ## Kort version
 
@@ -112,37 +112,44 @@ Ordning: värld → ambient occlusion → vapen → bloom → tonmappning och gr
 - [x] **Höjddimma** som ligger tätare vid marken, med ljusare dimma mot solen.
 - [x] **Ljusstrålar** under utvalda odlingslampor, vid strålkastarna, över slaggen och runt reläfyren.
 
-**Klart när:** varje sektor går att känna igen på ljuset i en suddad, avfärgad skärmbild. Kontrollerat med `scripts/bench/blurcheck.mjs`: raffinaderiet, Cinder Flats och Vaults skiljer sig tydligt. Gården och slaggfälten liknar varandra, eftersom de delar himmel.
+**Klart när:** varje sektor går att känna igen på ljuset i en suddad, avfärgad skärmbild. Kontrollerat med `scripts/bench/blurcheck.mjs`: raffinaderiet, Cinder Flats och Vaults skiljer sig tydligt. Gården och slaggfälten liknade varandra, eftersom de delade himmel; det löste etapp 4.
 
 **Inte mätt:** bildtid på RTX 5060. Benchmarkrapporten skriver ut vilka ljusfunktioner som var på.
 
-## Etapp 4: Form, himmel och effekter (stor)
+## Etapp 4: Form, himmel och effekter (stor) – klar
 
-**Banan**
-- [ ] Fasade kanter på alla lådor, genererade i `boxGeometry`. Kanterna fångar ljus och tar bort prototypkänslan. Kollisionen är oförändrad.
-- [ ] Modulära påbyggnader på stora väggar: balkar, ribbor, rör, kabelstegar, paneler och trasiga krön. Instansieras via `propBatch.ts`.
-- [ ] Övergångar mellan vägg och mark: grushögar, askdrivor, rötter och skräp.
-- [ ] Ytdekaler: skyltmålning, sot, läckage, däckspår.
-- [ ] Längre bort: siluetter i två till tre lager och himmel med rökmoln, så att horisonten i Cinder Flats inte slutar i en rak linje.
+**Banan** (Medel och uppåt, Låg behåller de enkla lådorna)
+- [x] **Fasade kanter** på lådornas fria kanter, upp till 6,5 cm och bara inåt (`boxForm.ts`). Skarvar och väggfötter är fortfarande skarpa. Kollisionen är oförändrad.
+- [x] **Påbyggnader på väggar** (`wallKit.ts`): ribbor, balkar, trasiga krön, rör, kabelstegar, plåtar och skåp i raffinaderiet, klippblock och spontplåt i Cinder, ribbor och ledningar i Vaults. De slås ihop till ett objekt per material och kartruta i stället för att instansieras; det ger färre ritanrop än `propBatch.ts` hade gett.
+- [x] **Övergångar mellan vägg och mark** (`groundDecor.ts`): låga drivor, skräp och rötter, högst 28 cm.
+- [x] **Ytdekaler** (`levelDecals.ts`): linjemålning, stenciler, sot, läckage, däckspår och olja. Golvdekaler undviker faror och föremål.
+- [x] **HDR-himmel** (`sky.ts`): tre CC0-foton från Poly Haven, bakade till 0,4 MB med `scripts/assets/sky.mjs`. Gården, slaggfälten, Cinder Flats och reläet har var sin himmel, och samma moln lyser upp reflektionerna. Molnen driver.
+- [x] **Horisont:** silhuetter i tre lager (`skyline.ts`) och åsar på de höga askväggarna (`ridges.ts`), så att Cinder Flats inte slutar i en rak linje.
+- [x] **Fristående skyltar** har ram, baksida och stolpar, eller hänger från taket i Vaults (`signFrames.ts`). Förut svävade de.
 
-**Strid**
-- [ ] Mjuka partiklar som tonas mot djupet, och rök med animerade texturer och ljus.
-- [ ] Dekaler per vapen och yta (brännmärke, hål, stänk, slagg), 128 på Hög.
-- [ ] Värmedaller över ugnar, askgropar och överhettade vapen.
-- [ ] Kroppar som löses upp med glöd i kanten efter dödsanimationen.
+**Strid** (Medel och uppåt)
+- [x] **Mjuka partiklar** som tonas mot djupet, och animerad rök med ljus från sol, himmel och eldar. Röken tunnas ut framför spårljus och varningsringar.
+- [x] **Dekaler per vapen** (brännmärke, hål, stänk, slagg): 64 på Medel, 128 på Hög, 192 på Ultra, i ett enda ritanrop.
+- [x] **Värmedaller** över ventiler, askgropar, slagg, ugnar, brinnande mark och ett överhettat Induction Array. Ringar på marken och området runt siktet står stilla.
+- [x] **Kroppar som löses upp** med en tunn glödande kant efter dödsanimationen.
 
 **Fiender och vapen**
 - [x] Kantljus på fiender, så att de skiljer sig från bakgrunden även med mer kontrast i bilden.
-- [ ] Egna gångcykler för Smelter Priest, Smelter Zealot och Scorched Miner, och varianter för hundarna.
-- [ ] Vapnen får sektorns miljöljus, glödande delar som svarar på värme och laddning, och sot som byggs upp. Vapnen svävar fortfarande fritt.
+- [x] **Egna gångstilar** för Smelter Priest, Smelter Zealot och Scorched Miner. Hundarna varierar i steg, storlek och hållning, men har samma gångcykel: båda raserna har bara fem klipp, och nya kräver Meshy-krediter (se etapp 5).
+- [x] **Vapnen** får sektorns ljus, glöder där de är varma och sotas ner under en runda. De svävar fortfarande fritt.
 
-**Klart när:** en förstagångstittare inte kan peka ut var banan består av lådor.
+**Klart när:** en förstagångstittare inte kan peka ut var banan består av lådor. Bedömt på stillbilder från alla sektorer. Det som fortfarande ser lådlikt ut är Vaults hallar sedda utifrån, över gårdsmuren, och rostcontainrarna på gården.
+
+**Kostnad på Hög:** upp till 58 fler ritanrop och 190 000 fler trianglar per vy i stickproven.
+
+**Inte mätt:** bildtid på RTX 5060. Det behövs en körning av benchmarken innan antalet lampor, dekaler och påbyggnader kan låsas.
 
 ## Etapp 5: Nya modeller (kräver godkännande)
 
 Görs sist. Bättre ljus och material lyfter alla befintliga modeller och visar vilka som faktiskt behöver bytas.
 
 - [ ] Lista de modeller som ser sämst ut i de fasta kameravyerna efter etapp 4.
+- [ ] Egna gång- och språngklipp för Slag Hound och Root Hound.
 - [ ] Modulära väggar, plattformskanter och ramper för varje sektor.
 - [ ] Bygg om LOD:er som renderaren avvisar: `lumen_growth`, `cable_bundle`, `damaged_radio` och flera Ashfall-föremål. Kräver inga krediter.
 - [ ] Kostnadsförslag innan något genereras.

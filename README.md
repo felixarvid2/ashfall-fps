@@ -67,6 +67,8 @@ The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/musi
 
 **Lighting.** `src/render/sceneLight.ts` adds height fog and a baked light volume to every material. The volume (`public/assets/textures/light_volume.json`) holds how open each place is and the light bounced off its walls. After changing boxes in `src/content/level.ts`, run `node scripts/assets/light-volume.mjs` (about ten seconds); `tests/lightVolume.test.ts` fails while it is out of date.
 
+**Skies and level detail.** From Medium up, each sector has its own photographed HDR sky (CC0, credits in `docs/ASSETS.md`), baked by `node scripts/assets/sky.mjs`; the colours come from `SKY_BANDS` in `src/render/sky.ts`. Chamfers, wall fittings, dirt, floor marks and sign posts are generated from the level boxes when the level is built (`src/render/levelDressing.ts`), so they follow any change in `src/content/level.ts` and never affect collision.
+
 ## The run
 
 1. **Deployment.** You start with the Coil Carbine and a deployment draft (one of three cards). Once you have extracted at least once, the Arc Scattergun can be your starter instead. You can enter a seed manually in the run setup. The seed is shown on the pause and results screens.
