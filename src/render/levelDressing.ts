@@ -148,7 +148,7 @@ export class LevelDressing {
       bin.geos.push(geo);
     };
     // only the masonry and rock are big enough on screen for a chamfer to be worth 44 triangles a box
-    for (const p of [...kit.pieces, ...ground.scrap, ...planSignFrames(level)]) add(p.mat, p.x, p.z, pieceGeometry(p, mats.tile(p.mat), CASTERS.has(p.mat)));
+    for (const p of [...kit.pieces, ...ground.scrap]) add(p.mat, p.x, p.z, pieceGeometry(p, mats.tile(p.mat), CASTERS.has(p.mat)));
     for (const p of ground.piles) add(p.mat, p.rows[0]![0]!, p.rows[0]![2]!, pileGeometry(p, mats.tile(p.mat)));
     for (const curve of planRoots(site)) {
       const at = curve.getPoint(0);
@@ -161,6 +161,8 @@ export class LevelDressing {
       // rust carries container ribs and cabinets, which should not pop in close by
       this.mesh(bin.geos, mats.material(bin.mat), cast, cast ? BULK_RANGE : bin.mat === 'rust' || bin.mat === 'vault_roof' ? DECAL_RANGE + 10 : DETAIL_RANGE, `dressing:${bin.mat}`);
     }
+    // signs are readable from afar, so what holds them never drops out
+    this.mesh(planSignFrames(level).map((p) => pieceGeometry(p, mats.tile(p.mat), false)), mats.material('rust'), false, Infinity, 'dressing:signs');
     const cells = new Map<string, Quad[]>();
     for (const q of planDecals(site, kit.marks)) {
       const key = `${Math.floor(q.p[0]! / CHUNK)},${Math.floor(q.p[2]! / CHUNK)}`;
@@ -202,7 +204,7 @@ export class LevelDressing {
       // flat distance to the chunk's footprint (its sphere would reach far past a long, thin one)
       const d = Math.hypot(Math.max(box.min.x - camera.x, 0, camera.x - box.max.x), Math.max(box.min.z - camera.z, 0, camera.z - box.max.z));
       // the Vaults start at x 36; chunks wholly outside them are never seen from deep inside
-      c.mesh.visible = d < (roofed && !sealed ? ROOFED_RANGE : c.range) && !(sealed && box.max.x < 36);
+      c.mesh.visible = d < (roofed && !sealed && c.range < Infinity ? ROOFED_RANGE : c.range) && !(sealed && box.max.x < 36);
       if (c.casts) c.mesh.castShadow = !roofed && d < SHADOW_RANGE;
     }
   }

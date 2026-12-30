@@ -1313,7 +1313,7 @@ props.push({ asset: 'meshy.props.catwalk_stairs', pos: V(37.2, 0, -200), yaw: Ma
 }
 
 const signs: SignDef[] = [
-  { pos: V(-6, 3.4, 134.2), yaw: 0, width: 5, height: 1.6, style: 'stencil', lines: ['RECOVERY TEAM 7', 'DEPLOYMENT PAD', 'FOLLOW THE SIGNAL NORTH'] },
+  { pos: V(-6, 3.4, 134.47), yaw: Math.PI, width: 5, height: 1.6, style: 'stencil', lines: ['RECOVERY TEAM 7', 'DEPLOYMENT PAD', 'FOLLOW THE SIGNAL NORTH'] },
   { pos: V(-14.4, 2.2, 97), yaw: Math.PI / 2, width: 3.2, height: 1.4, style: 'stencil', lines: ['SIDEARM LOCKER', 'ARC SCATTERGUN - ISSUE 2', 'TAKE IT. YOU WILL NEED IT.'] },
   { pos: V(-14, 3.6, 30.7), yaw: 0, width: 5.5, height: 1.6, style: 'warning', lines: ['MAIN GATE - LINE 5', 'DO NOT OPEN VALVE 6', 'WHATEVER COMES OUT IS NOT COOLANT'] },
   { pos: V(0, 4.5, 30.7), yaw: 0, width: 5, height: 1.4, style: 'stencil', lines: ['NORTH GATE - SLAG FIELDS', 'LINE 5. VENTS CYCLE.', 'THE OTHER GATES LOCK'] },
@@ -1329,13 +1329,13 @@ const signs: SignDef[] = [
   { pos: V(-94, 4.4, 46.6), yaw: 0, width: 4.5, height: 1.4, style: 'warning', lines: ['CINDER FLATS', 'NO WALLS. NO COVER. NO RESCUE.'] },
   { pos: V(-60, 3.2, -150.4), yaw: 0, width: 4, height: 1.3, style: 'stencil', lines: ['ROUTE 7 - REFINERY GATE 9', 'RELAY APPROACH AHEAD'] },
   { pos: V(-3.47, 1.8, 6), yaw: Math.PI / 2, width: 3, height: 1.2, style: 'scrawl', lines: ['LINE 5 RUNNING BACKWARDS', 'SINCE TUESDAY. NOBODY KNOWS WHY.'] },
-  { pos: V(0, 3.6, -0.7), yaw: 0, width: 5, height: 1.6, style: 'warning', lines: ['SLAG FIELDS', 'VENTS CYCLE - WATCH THE GLOW'] },
-  { pos: V(-9, 2.6, -64), yaw: Math.PI / 2, width: 3, height: 1.2, style: 'warning', lines: ['VENT 3', 'STAND CLEAR WHEN GLOWING'] },
-  { pos: V(37.5, 2.6, -64), yaw: -Math.PI / 2, width: 3, height: 1.2, style: 'warning', lines: ['VENT 4', 'STEAM - 1.5 S WARNING'] },
+  { pos: V(0, 3.6, -0.55), yaw: 0, width: 5, height: 1.6, style: 'warning', lines: ['SLAG FIELDS', 'VENTS CYCLE - WATCH THE GLOW'] },
+  { pos: V(-12.47, 2.6, -72), yaw: Math.PI / 2, width: 2.7, height: 1.1, style: 'warning', lines: ['VENT 3', 'STAND CLEAR WHEN GLOWING'] },
+  { pos: V(54.47, 2.6, -62), yaw: -Math.PI / 2, width: 3, height: 1.2, style: 'warning', lines: ['VENT 4', 'STEAM - 1.5 S WARNING'] },
   { pos: V(-54.4, 3, -20), yaw: Math.PI / 2, width: 4, height: 1.4, style: 'scrawl', lines: ['THE LUMEN IS ROT.', 'ONLY THE FURNACE MAKES THE FLESH PURE.', '- SMELTERS'] },
   { pos: V(0, 4, -119.3), yaw: 0, width: 5, height: 1.4, style: 'stencil', lines: ['RELAY 9 - UPLINK', 'AUTHORISED PERSONNEL'] },
   { pos: V(0, 4.6, -165.3), yaw: 0, width: 6, height: 1.6, style: 'warning', lines: ['RELAY PLATFORM', 'CARGO LOADER 3 - OFFLINE', 'DO NOT APPROACH'] },
-  { pos: V(0, 7.5, -234.6), yaw: 0, width: 6, height: 1.6, style: 'stencil', lines: ['UPLINK 9 - SHUT DOWN', 'EXTRACTION NORTH'] },
+  { pos: V(0, 7.5, -235.7), yaw: 0, width: 6, height: 1.6, style: 'stencil', lines: ['UPLINK 9 - SHUT DOWN', 'EXTRACTION NORTH'] },
 ];
 
 const radio: LevelDef['radio'] = [

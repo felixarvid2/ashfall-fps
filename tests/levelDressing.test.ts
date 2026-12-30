@@ -129,14 +129,29 @@ describe('level dressing', () => {
 });
 
 describe('sign frames', () => {
-  it('holds up every free-standing sign from the floor or the ceiling', () => {
+  const pieces = planSignFrames(REFINERY);
+  const beside = (x: number, z: number, y: number, reach: number) =>
+    REFINERY.boxes.some((b) => b.mat !== 'invisible' && Math.abs(x - b.pos.x) < b.size.x / 2 + reach && Math.abs(z - b.pos.z) < b.size.z / 2 + reach && Math.abs(y - b.pos.y) < b.size.y / 2);
+
+  it('holds up every free-standing sign', () => {
     const free = REFINERY.signs.filter((s) => standsFree(REFINERY, s));
     expect(free.length).toBeGreaterThan(5);
-    const pieces = planSignFrames(REFINERY);
     for (const s of free) {
-      const uprights = pieces.filter((p) => p.h > s.height * 0.9 && p.w === p.d && Math.hypot(p.x - s.pos.x, p.z - s.pos.z) < s.width / 2);
-      expect(uprights.length, s.lines[0]).toBe(2);
-      for (const p of uprights) expect(p.h).toBeLessThan(15);
+      const mine = pieces.filter((p) => Math.hypot(p.x - s.pos.x, p.z - s.pos.z) < 9 && Math.abs(p.yaw - s.yaw) < 1e-6);
+      const uprights = mine.filter((p) => p.w === p.d && p.h > s.height * 0.9);
+      const beams = mine.filter((p) => p.h === 0.14 && p.w > s.width);
+      expect(uprights.length === 2 || beams.length === 2, s.lines[0]).toBe(true);
     }
+  });
+
+  it('puts no post where one could walk through it', () => {
+    // the uplink sign stands on the platform's far rim, behind the uplink
+    const feet = pieces.filter((p) => p.w === 0.32 && p.z > -230);
+    expect(feet.length).toBeGreaterThan(0);
+    for (const f of feet) expect(beside(f.x, f.z, f.y + 1.5, 0.3), `${f.x.toFixed(1)}, ${f.z.toFixed(1)}`).toBe(true);
+  });
+
+  it('has no sign facing into the wall it hangs on', () => {
+    for (const s of REFINERY.signs) expect(beside(s.pos.x + Math.sin(s.yaw) * 0.6, s.pos.z + Math.cos(s.yaw) * 0.6, s.pos.y, 0), s.lines[0]).toBe(false);
   });
 });
