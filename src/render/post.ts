@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { HazePass } from './haze';
+import { softPass } from './particles';
 
 /**
- * HDR frame: world (MSAA, half float) -> ambient occlusion -> weapon -> bloom -> tone map, grade, vignette, dither.
+ * HDR frame: world (MSAA, half float) -> ambient occlusion and heat haze -> soft particles -> weapon -> bloom ->
+ * tone map, grade, vignette, dither.
  * Shaders that include <tonemapping_fragment>/<colorspace_fragment> need no change: three.js turns both into no-ops
  * while it renders to a target, so tone mapping happens once, in the final pass.
  */
@@ -113,9 +116,26 @@ void main(){
 const COMPOSITE_FRAG = /* glsl */ `
 uniform sampler2D tScene; uniform sampler2D tAO; uniform highp sampler2D tDepth; uniform vec2 uTexel;
 uniform float uPower; uniform float uFog; uniform float uNear; uniform float uFar; uniform float uDebug;
+uniform float uAOOn; uniform sampler2D tHaze; uniform float uHaze; uniform float uDebugHeat; uniform float uAspectWH;
 varying vec2 vUv;
+/** Largest heat offset, as a share of the frame height (a couple of pixels at 1080p). */
+#define HAZE_MAX 0.0022
+/** Where the world is read from: shifted by the hot air, never near the crosshair. */
+vec2 hazeUv(){
+  vec2 o = texture2D(tHaze, vUv).rg;
+  o /= max(1.0, length(o));
+  o *= smoothstep(0.035, 0.14, length((vUv - 0.5) * vec2(uAspectWH, 1.0)));
+  vec2 uv = vUv + o * HAZE_MAX * vec2(1.0 / uAspectWH, 1.0);
+  // glowing markers, tracers and eyes hold still
+  vec3 a = texture2D(tScene, vUv).rgb, b = texture2D(tScene, uv).rgb;
+  float lum = max(max(a.r, max(a.g, a.b)), max(b.r, max(b.g, b.b)));
+  return mix(uv, vUv, smoothstep(0.8, 1.8, lum));
+}
 void main(){
-  vec4 c = texture2D(tScene, vUv);
+  vec2 uv = uHaze > 0.5 ? hazeUv() : vUv;
+  vec4 c = texture2D(tScene, uv);
+  if (uDebugHeat > 0.5) { gl_FragColor = vec4(c.rgb * 0.4 + vec3(abs(uv - vUv) * 500.0, 0.0), 1.0); return; }
+  if (uAOOn < 0.5) { gl_FragColor = vec4(c.rgb, 1.0); return; }
   float d = texture2D(tDepth, vUv).x;
   float z = uNear * uFar / (uFar - d * (uFar - uNear));
   // depth-aware upsample of the smaller AO buffer: no halos around silhouettes
@@ -253,10 +273,14 @@ export class PostPipeline {
   private look: Grade = grade([1, 1, 1], [1, 1, 1], 1, 1);
   /** Dev: show the AO term only. */
   debugAO = false;
+  /** Dev: show where the heat haze moves the picture. */
+  debugHeat = false;
+  private haze = new HazePass();
 
   private composite = quadMat(COMPOSITE_FRAG, {
     tScene: { value: null }, tAO: { value: null }, tDepth: { value: null },
     uTexel: { value: new THREE.Vector2() }, uPower: { value: 2.2 }, uFog: { value: 0 }, uNear: { value: 0.1 }, uFar: { value: 100 }, uDebug: { value: 0 },
+    uAOOn: { value: 1 }, tHaze: { value: null }, uHaze: { value: 0 }, uDebugHeat: { value: 0 }, uAspectWH: { value: 1 },
   });
   private ao = quadMat(AO_FRAG, {
     tDepth: { value: null }, uProj: { value: new THREE.Vector2() }, uSize: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 100 }, uRadius: { value: 1.6 },
@@ -295,8 +319,9 @@ export class PostPipeline {
     this.release();
     const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.world = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: o.msaa, depthTexture: depth });
-    // without AO the weapon is drawn straight into `world`
-    this.frame = o.ao ? new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: o.msaa }) : this.world;
+    // always its own target: the soft particles drawn into it read the world's depth and colour
+    this.frame = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: o.msaa });
+    this.haze.resize(w, h);
     if (o.ao) {
       const aw = Math.max(2, Math.round(w * o.aoScale)), ah = Math.max(2, Math.round(h * o.aoScale));
       const t: THREE.RenderTargetOptions = { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
@@ -319,7 +344,7 @@ export class PostPipeline {
     if (this.world) {
       this.world.depthTexture?.dispose();
       this.world.dispose();
-      if (this.frame !== this.world) this.frame.dispose();
+      this.frame.dispose();
     }
     for (const d of this.down) d.dispose();
     this.down = [];
@@ -359,27 +384,40 @@ export class PostPipeline {
     this.final.uniforms.uContrast.value = mix('contrast');
   }
 
-  /** Draws the frame to the canvas. `fog` = exp2 density. */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, weapon: { scene: THREE.Scene; camera: THREE.Camera } | null, time: number, fog: number): void {
+  /** Draws the frame to the canvas. `soft` is drawn over the world with a depth fade, `fog` = exp2 density. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, soft: THREE.Scene, weapon: { scene: THREE.Scene; camera: THREE.Camera } | null, time: number, fog: number): void {
     const r = this.renderer;
     r.setRenderTarget(this.world);
     r.clear(true, true, true);
     r.render(scene, camera);
 
+    const u = this.composite.uniforms;
+    const offsets = this.haze.render(r, camera, this.world.depthTexture!, time);
+    u.tHaze.value = offsets ?? this.black;
+    u.uHaze.value = offsets ? 1 : 0;
+    u.uDebugHeat.value = this.debugHeat ? 1 : 0;
+    u.uAspectWH.value = this.w / this.h;
+    u.uAOOn.value = this.opts.ao ? 1 : 0;
     if (this.opts.ao) {
-      const u = this.composite.uniforms;
       u.tAO.value = this.runAO(camera);
       u.uTexel.value.set(1 / this.aoSoft!.width, 1 / this.aoSoft!.height);
-      u.tScene.value = this.world.texture;
-      u.tDepth.value = this.world.depthTexture;
-      u.uFog.value = fog;
-      u.uNear.value = camera.near;
-      u.uFar.value = camera.far;
-      u.uDebug.value = this.debugAO ? 1 : 0;
-      r.setRenderTarget(this.frame);
-      r.clear(true, true, true);
-      this.draw(this.composite, this.frame);
-    }
+    } else u.tAO.value = this.black;
+    u.tScene.value = this.world.texture;
+    u.tDepth.value = this.world.depthTexture;
+    u.uFog.value = fog;
+    u.uNear.value = camera.near;
+    u.uFar.value = camera.far;
+    u.uDebug.value = this.debugAO ? 1 : 0;
+    r.setRenderTarget(this.frame);
+    r.clear(true, true, true);
+    this.draw(this.composite, this.frame);
+
+    softPass.tDepth.value = this.world.depthTexture;
+    softPass.tColor.value = this.world.texture;
+    softPass.uRes.value.set(this.w, this.h);
+    softPass.uNearFar.value.set(camera.near, camera.far);
+    r.setRenderTarget(this.frame);
+    r.render(soft, camera);
     if (weapon) {
       r.setRenderTarget(this.frame);
       r.clearDepth();
@@ -422,6 +460,7 @@ export class PostPipeline {
 
   dispose(): void {
     this.release();
+    this.haze.dispose();
     for (const m of [this.ao, this.aoBlur, this.composite, this.first, this.next, this.up, this.final]) m.dispose();
     this.black.dispose();
     this.quad.dispose();

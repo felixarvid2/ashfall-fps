@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { ASH_BOMBARD, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, ROOT_HOUND, SAPPER, SPORE_CARRIER, WARDEN } from '../content/enemies';
 import type { GameEvent, Vec3 } from '../sim/types';
+import { addHeat } from './haze';
 import { makeGlowTexture } from './textures';
 
 interface Effect {
@@ -95,6 +96,8 @@ export class EnemyFx {
     this.add(g, pos, now, life, (age) => {
       const grow = Math.min(1, age / Math.max(0.05, arm));
       const fade = Math.min(1, (life - age) / 0.8);
+      // burning ground shimmers (dropped by post.ts's quality levels without haze)
+      if (blending === THREE.AdditiveBlending) addHeat(pos, radius * 0.5, 0.7 * fade * grow);
       disc.material.opacity = 0.14 * fade * grow;
       rim.material.opacity = (0.35 + 0.15 * Math.sin(age * 6)) * fade;
       for (const q of puffs) {

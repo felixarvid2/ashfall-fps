@@ -10,12 +10,14 @@ import { Atmosphere } from './atmosphere';
 import { EmergeView } from './emerge';
 import { EnemiesView } from './enemies';
 import { Fx } from './fx';
+import { heat } from './haze';
 import { LevelView } from './level';
 import { loadLightVolume, setLightVolumeStrength } from './lightVolume';
 import { installSceneLight } from './sceneLight';
 import { loadSkies, type Skies } from './sky';
 import { makeSectorEnvs, type SectorEnvs } from './sectorEnv';
 import { sunSweep } from './propBatch';
+import { smokeLight } from './particles';
 import { installAdditiveCurve, PostPipeline } from './post';
 import { QUALITY, SHADOWS } from './quality';
 import { Viewmodel } from './viewmodel';
@@ -206,6 +208,7 @@ export class GameRenderer {
     this.level.setSurfaceDetail(q.surfaceDetail);
     this.level.setLighting(q);
     this.fx.setLightCount(q.lights);
+    this.fx.setDetail(q.fxDetail, q.decals);
     this.enemies.setFlashIntensity(s.flashIntensity);
     this.applyPixelRatio();
   }
@@ -312,12 +315,21 @@ export class GameRenderer {
       const envI = sector ? this.scene.environmentIntensity * (1.4 + 0.4 * this.atmosphere.interiorMix) : 0.32;
       vm.eye.copy(this.camera.position);
       vm.setSectorLight(this.scene.environment, envI, sector ? this.atmosphere.outdoorMix : 0, sector ? this.atmosphere.interiorMix : 0);
+      // an array running hot shimmers above its muzzle
+      const hot = frame.viewmodel.weapon === 'induction_array' ? (frame.viewmodel.heat ?? 0) : 0;
+      if (hot > 0.55) {
+        vm.muzzleCameraSpace(frame.viewmodel.weapon, this.tmpV);
+        // in the air, so what is below the muzzle shimmers too
+        this.fx.addHeat(cam.localToWorld(this.tmpV), 0.07, (hot - 0.55) * 1.6, -1e4);
+      }
     }
+    this.lightSmoke(cam);
 
     // --- world, then weapon on top
     if (this.post) {
       this.post.setLook(this.atmosphere.outdoorMix, this.atmosphere.interiorMix);
-      this.post.render(this.scene, cam, vm, t, this.atmosphere.fogDensity);
+      this.fx.softScene.fog = this.scene.fog;
+      this.post.render(this.scene, cam, this.fx.softScene, vm, t, this.atmosphere.fogDensity);
     } else {
       r.clear(true, true, true);
       r.render(this.scene, cam);
@@ -326,6 +338,8 @@ export class GameRenderer {
         r.render(vm.scene, vm.camera);
       }
     }
+    // hot spots are collected anew every frame
+    heat.n = 0;
     const amt = frame.flash.amount * this.settings.flashIntensity;
     if (amt > 0.004) {
       this.overlayMat.uniforms.uAmount.value = amt;
@@ -333,6 +347,18 @@ export class GameRenderer {
       r.clearDepth();
       r.render(this.overlayScene, this.overlayCam);
     }
+  }
+
+  /** Sun and sky for the soft smoke, in view space. */
+  private lightSmoke(cam: THREE.PerspectiveCamera): void {
+    const a = this.atmosphere;
+    const sweep = a.shadowSweep;
+    const sun = a.sunCascade.parent ? a.sunCascade : a.sun;
+    smokeLight.uSunDir.value.set(-sweep.x, 1, -sweep.y).normalize().transformDirection(cam.matrixWorldInverse);
+    smokeLight.uUp.value.set(0, 1, 0).transformDirection(cam.matrixWorldInverse);
+    // indoors there is no sun to be lit or shaded by
+    smokeLight.uSun.value.copy(sun.color).multiplyScalar(Math.min(1, sun.intensity / 4) * (1 - a.interiorMix));
+    this.fx.lightSmoke(cam.matrixWorldInverse);
   }
 
   stats(): { drawCalls: number; triangles: number } {

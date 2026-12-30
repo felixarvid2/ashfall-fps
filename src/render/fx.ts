@@ -5,7 +5,10 @@ import { WEAPONS } from '../content/weapons';
 import { COLOSSUS, MATRIARCH, SAPPER, WARDEN } from '../content/enemies';
 import type { Settings } from '../ui/types';
 import type { AssetLibrary } from './assets';
-import { BeamPool, ParticleSystem } from './particles';
+import { decalFor, Decals, DECAL_SCORCH, DECAL_SPATTER, type DecalShape } from './decals';
+import { addHeat } from './haze';
+import { BeamPool, ParticleSystem, smokeLight, SoftParticles } from './particles';
+import { makeSmokeAtlas } from './smokeAtlas';
 import { makeDecalTexture, makeGlowTexture } from './textures';
 
 const v3 = (v: Vec3) => new THREE.Vector3(v.x, v.y, v.z);
@@ -163,12 +166,26 @@ interface FireballObj {
   trail: number;
 }
 
+/** Enemies that hover: they leave no spatter, there is no telling where the floor is below them. */
+const FLYING = new Set(['drone', 'warden']);
+
 /** Pooled effects: tracers, sparks, decals, flashes, fireballs, pickups, light pool. */
 export class Fx {
   readonly group = new THREE.Group();
   readonly lights: THREE.PointLight[] = [];
   readonly sparks: ParticleSystem;
-  readonly smoke: ParticleSystem;
+  /** Drawn over the finished world with a depth fade (post.ts); empty without `fxDetail`. */
+  readonly softScene = new THREE.Scene();
+  private readonly puffs: ParticleSystem;
+  private softSmoke: SoftParticles | null = null;
+  private softGlow: SoftParticles | null = null;
+  private marks: Decals | null = null;
+  private detail = false;
+  /** Heat left behind by blasts. */
+  private embers = Array.from({ length: 6 }, () => ({ pos: new THREE.Vector3(), radius: 1, left: 0 }));
+  private emberNext = 0;
+  /** Where each enemy was last frame, and for how long it has kept its height. */
+  private footing = new Map<number, { y: number; level: number; seen: boolean }>();
   readonly beams = new BeamPool(56);
   /** Rebuilt every frame: the splicer's live tethers. */
   private readonly tethers = new BeamPool(16);
@@ -211,8 +228,8 @@ export class Fx {
     this.geoCone = new THREE.ConeGeometry(0.45, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2);
     const soft = makeGlowTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0.5)');
     this.sparks = new ParticleSystem(520, soft, { additive: true, drag: 0.15 });
-    this.smoke = new ParticleSystem(180, makeGlowTexture('rgba(255,255,255,0.7)', 'rgba(255,255,255,0.4)'), { additive: false, drag: 0.6 });
-    this.group.add(this.sparks.points, this.smoke.points, this.beams.mesh, this.tethers.mesh, this.cable.mesh);
+    this.puffs = new ParticleSystem(180, makeGlowTexture('rgba(255,255,255,0.7)', 'rgba(255,255,255,0.4)'), { additive: false, drag: 0.6 });
+    this.group.add(this.sparks.points, this.puffs.points, this.beams.mesh, this.tethers.mesh, this.cable.mesh);
     for (let i = 0; i < 3; i++) {
       const l = new THREE.PointLight(0xff8a30, 0, 14, 1.6);
       this.lights.push(l);
@@ -235,6 +252,56 @@ export class Fx {
     }
   }
 
+  get smoke(): ParticleSystem {
+    return this.detail ? this.softSmoke! : this.puffs;
+  }
+
+  /** Lit soft smoke and instanced decals on or off, and the size of the decal pool. */
+  setDetail(on: boolean, decals: number): void {
+    if (on && !this.softSmoke) {
+      const atlas = new THREE.DataTexture(makeSmokeAtlas(), 512, 512);
+      atlas.magFilter = THREE.LinearFilter;
+      atlas.minFilter = THREE.LinearMipmapLinearFilter;
+      atlas.generateMipmaps = true;
+      atlas.needsUpdate = true;
+      this.softSmoke = new SoftParticles(180, atlas, { additive: false, drag: 0.6, cols: 4 });
+      this.softGlow = new SoftParticles(24, this.glowTex, { additive: true, drag: 0.4 });
+      this.softGlow.mesh.renderOrder = 1;
+      this.softScene.add(this.softSmoke.mesh, this.softGlow.mesh);
+      this.marks = new Decals();
+      this.group.add(this.marks.mesh);
+    }
+    if (on !== this.detail) {
+      this.smoke.clear();
+      this.softGlow?.clear();
+      this.marks?.clear();
+      for (const d of this.decals) {
+        d.life = 0;
+        d.mesh.visible = false;
+      }
+      this.detail = on;
+    }
+    this.puffs.points.visible = !on;
+    if (this.marks) {
+      this.marks.mesh.visible = on;
+      this.marks.setSize(decals);
+    }
+  }
+
+  /** Marks a spot that keeps the air shimmering for a second or two. */
+  private hotSpot(p: Vec3, radius: number, seconds: number): void {
+    const e = this.embers[this.emberNext];
+    this.emberNext = (this.emberNext + 1) % this.embers.length;
+    e.pos.set(p.x, p.y, p.z);
+    e.radius = radius;
+    e.left = seconds;
+  }
+
+  /** Hot air over `pos` for this frame; call every frame the source burns. */
+  addHeat(pos: Vec3, radius: number, strength: number, floor?: number): void {
+    if (this.detail) addHeat(pos, radius, strength, floor);
+  }
+
   setMuzzleProvider(fn: (w: WeaponId) => THREE.Vector3): void {
     this.muzzle = fn;
   }
@@ -242,6 +309,10 @@ export class Fx {
   reset(): void {
     this.sparks.clear();
     this.smoke.clear();
+    this.softGlow?.clear();
+    this.marks?.clear();
+    for (const e of this.embers) e.left = 0;
+    this.footing.clear();
     this.beams.clear();
     this.tethers.clear();
     this.cable.clear();
@@ -321,7 +392,13 @@ export class Fx {
           this.sparks.emit(p.x, p.y, p.z, Math.cos(a) * v, rnd(1, 7), Math.sin(a) * v, rnd(0.3, 0.9), 1, rnd(0.3, 0.6), 0.08, 1, 0.1, 0.02, 9);
         }
         for (let i = 0; i < 9; i++) this.smoke.emit(p.x + rnd(-1.2, 1.2), p.y + rnd(0, 0.8), p.z + rnd(-1.2, 1.2), rnd(-0.8, 0.8), rnd(0.5, 1.8), rnd(-0.8, 0.8), rnd(0.9, 1.6), 0.1, 0.08, 0.07, 0.65, 0.4, 1.5);
-        this.addDecal({ x: p.x, y: p.y - 0.24, z: p.z }, { x: 0, y: 1, z: 0 }, 0.9);
+        const floor = { x: p.x, y: p.y - 0.24, z: p.z };
+        this.addDecal(floor, { x: 0, y: 1, z: 0 }, 0.9, { kind: DECAL_SCORCH, size: 1, glow: 0 });
+        if (this.detail) {
+          if (ev.weapon === 'furnace_lobber') this.marks!.add({ x: floor.x, y: floor.y + 0.004, z: floor.z }, { x: 0, y: 1, z: 0 }, { ...decalFor(ev.weapon), size: 0.6 }, this.nowT);
+          this.softGlow!.emit(p.x, p.y, p.z, 0, 0.6, 0, 0.45, 1, 0.42, 0.1, 0.55, ev.radius * 0.7, ev.radius * 1.5);
+          this.hotSpot(floor, Math.min(2.2, ev.radius * 0.5), 1.6);
+        }
         break;
       }
       case 'enemy_hit': {
@@ -340,6 +417,10 @@ export class Fx {
           break;
         }
         const big = ev.kind === 'loader' ? 3 : 1;
+        // Spatter only under an enemy that stood on something: a lunger shot mid-leap has no floor to stain.
+        if (this.detail && !FLYING.has(ev.kind) && (this.footing.get(ev.id)?.level ?? 0) > 3) {
+          this.marks!.add({ x: p.x, y: p.y + 0.004, z: p.z }, { x: 0, y: 1, z: 0 }, { kind: DECAL_SPATTER, size: big > 1 ? 1.1 : 0.55, glow: 0 }, this.nowT);
+        }
         for (let i = 0; i < 12 * big; i++) {
           this.sparks.emit(p.x, p.y + 0.9 * big, p.z, rnd(-4, 4), rnd(1, 6), rnd(-4, 4), rnd(0.3, 0.9), 1, rnd(0.25, 0.5), 0.08, 1, 0.07, 0.015, 9);
         }
@@ -424,6 +505,10 @@ export class Fx {
       const v = rnd(1, 9);
       this.sparks.emit(p.x + rnd(-0.8, 0.8), p.y + rnd(0.5, 3.6), p.z + rnd(-0.8, 0.8), Math.cos(a) * v, rnd(1, 10), Math.sin(a) * v, rnd(0.5, 1.6),
         fire ? 1 : 0.55, fire ? rnd(0.25, 0.65) : 1, fire ? 0.06 : 0.2, 1, rnd(0.08, 0.2), 0.02, fire ? 8 : 3);
+    }
+    if (this.detail && fire) {
+      this.softGlow!.emit(p.x, p.y + 1.5, p.z, 0, 0.5, 0, 1.1, 1, 0.4, 0.08, 0.5, 5, 9);
+      this.hotSpot(p, 2.6, 3);
     }
     for (let i = 0; i < 18; i++) {
       this.smoke.emit(p.x + rnd(-1.5, 1.5), p.y + rnd(0.3, 3), p.z + rnd(-1.5, 1.5), rnd(-1.2, 1.2), rnd(0.6, 2.2), rnd(-1.2, 1.2), rnd(1.6, 2.8),
@@ -585,11 +670,16 @@ export class Fx {
     }
     this.smoke.emit(p.x, p.y, p.z, n.x * 0.5, n.y * 0.5 + 0.3, n.z * 0.5, 0.6, 0.25, 0.2, 0.17, 0.4, 0.1, 0.4);
     const sparse = scatter || weapon === 'induction_array';
-    if (!sparse || Math.random() < 0.35) this.addDecal(p, n, weapon === 'rivet_lance' ? 0.24 : sparse ? 0.18 : 0.12);
+    if (!sparse || Math.random() < 0.35) this.addDecal(p, n, weapon === 'rivet_lance' ? 0.24 : sparse ? 0.18 : 0.12, decalFor(weapon));
     if (!scatter) this.addLightFlash(new THREE.Vector3(p.x + n.x * 0.1, p.y + n.y * 0.1, p.z + n.z * 0.1), 0xffa050, 0.05, 0.9);
   }
 
-  private addDecal(p: Vec3, n: Vec3, size: number): void {
+  /** `size` is for the plain round mark drawn without `fxDetail`, `shape` for the detailed one. */
+  private addDecal(p: Vec3, n: Vec3, size: number, shape: DecalShape): void {
+    if (this.detail) {
+      this.marks!.add(p, n, shape, this.nowT);
+      return;
+    }
     const d = this.decals[this.decalNext];
     this.decalNext = (this.decalNext + 1) % this.decals.length;
     d.life = 25;
@@ -635,6 +725,17 @@ export class Fx {
     this.smoke.setScale(pixelScale);
     this.sparks.update(dt);
     this.smoke.update(dt);
+    if (this.detail) {
+      this.softGlow!.setScale(pixelScale);
+      this.softGlow!.update(dt);
+      this.marks!.update(this.nowT);
+      for (const e of this.embers) {
+        if (e.left <= 0) continue;
+        e.left -= dt;
+        addHeat(e.pos, e.radius, Math.min(1, e.left));
+      }
+      this.trackFooting(frame.enemies);
+    }
     this.beams.update(dt, cam.position);
     this.lightCands.length = 0;
     // Sim time, so the breath stops with the sim (pause, draft, results).
@@ -677,6 +778,38 @@ export class Fx {
     this.updateOrdnance(frame, dt, cam);
     this.updatePools(frame.pools ?? [], dt, cam);
     this.updatePickups(frame.pickups, frame.time);
+  }
+
+  private trackFooting(enemies: RenderFrame['enemies']): void {
+    for (const f of this.footing.values()) f.seen = false;
+    for (const e of enemies) {
+      const f = this.footing.get(e.id);
+      if (!f) this.footing.set(e.id, { y: e.pos.y, level: 0, seen: true });
+      else {
+        f.level = Math.abs(e.pos.y - f.y) < 0.02 ? f.level + 1 : 0;
+        f.y = e.pos.y;
+        f.seen = true;
+      }
+    }
+    for (const [id, f] of this.footing) if (!f.seen) this.footing.delete(id);
+  }
+
+  /** Lets the four strongest combat lights warm the smoke. After assignLights, with this frame's camera. */
+  lightSmoke(view: THREE.Matrix4): void {
+    if (!this.detail) return;
+    const fire = smokeLight.uFire.value, color = smokeLight.uFireColor.value;
+    let k = 0;
+    for (const s of this.slots) {
+      if (k >= 4) break;
+      if (!s.combat || s.key === null || s.fade * s.i <= 0.05) continue;
+      this.tmp.set(s.x, s.y, s.z).applyMatrix4(view);
+      fire[k].set(this.tmp.x, this.tmp.y, this.tmp.z, s.fade * s.i * this.flashScale);
+      color[k++].setHex(s.c);
+    }
+    for (; k < 4; k++) {
+      fire[k].w = 0;
+      color[k].setRGB(0, 0, 0);
+    }
   }
 
   /** Call after every system had a chance to requestLight(): assigns the pooled lights (see assignPool). */
@@ -907,6 +1040,7 @@ export class Fx {
         const r = Math.sqrt(Math.random()) * p.radius;
         this.sparks.emit(p.pos.x + Math.cos(a) * r, p.pos.y - 0.2, p.pos.z + Math.sin(a) * r, rnd(-0.2, 0.2), rnd(0.8, 2.4), rnd(-0.2, 0.2), rnd(0.3, 0.7), 1, rnd(0.3, 0.55), 0.08, 0.9, 0.16, 0.02, -0.5);
       }
+      this.addHeat(p.pos, p.radius * 0.5, 0.6);
       this.lightCands.push({ p: this.tmp.set(p.pos.x, p.pos.y + 0.4, p.pos.z).clone(), c: 0xff6010, i: 0.8, d: cam.position.distanceToSquared(this.tmp), key: -6e9 - p.id, combat: true });
     }
   }

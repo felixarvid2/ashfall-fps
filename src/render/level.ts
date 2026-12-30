@@ -172,6 +172,8 @@ export class LevelView {
   groundMats: THREE.Material[] = [];
   private dropBeacon: THREE.Sprite | null = null;
   private blastGates: { obj: THREE.Object3D; pos: { x: number; y: number; z: number }; backed?: boolean }[] = [];
+  /** Standing hot spots whose air shimmers: open slag and the furnaces. */
+  private hotSpots: { pos: THREE.Vector3; radius: number; strength: number; reach: number }[] = [];
   private lamps: { pos: THREE.Vector3; color: number; intensity: number; strobe: boolean; sprite: THREE.Sprite }[] = [];
 
   private growLamps: THREE.Vector3[] = [];
@@ -265,6 +267,7 @@ export class LevelView {
     this.shaderMats = [];
     this.landmarkMats.clear();
     this.lamps = [];
+    this.hotSpots = [];
     this.growLamps = [];
     this.dropBeacon = null;
     this.blastGates = [];
@@ -517,6 +520,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       if (b.mat !== 'cooling_slag' || b.size.y > 0.5) continue;
       for (const side of [-0.22, 0.24]) {
         const x = b.pos.x + side * b.size.x, z = b.pos.z - side * 0.7 * b.size.z;
+        this.hotSpots.push({ pos: v(x, b.pos.y, z), radius: 2, strength: 0.5, reach: 40 });
         defs.push({ set: 'outdoor', from: v(x, b.pos.y, z), to: v(x, b.pos.y + 4.5, z), r0: [b.size.x * 0.14, b.size.z * 0.14], r1: [b.size.x * 0.2, b.size.z * 0.2], color: 0xff5a14, intensity: 0.045 });
       }
     }
@@ -628,6 +632,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       obj.position.set(p.pos.x, p.pos.y, p.pos.z);
       obj.rotation.y = p.yaw ?? 0;
       this.darkenLandmark(obj);
+      if (/smelter_furnace/.test(p.asset)) this.hotSpots.push({ pos: new THREE.Vector3(p.pos.x, p.pos.y + (p.height ?? 20) * 0.3, p.pos.z), radius: 6, strength: 0.7, reach: 150 });
       this.group.add(obj);
       this.scenery.push(obj);
       if (p.asset === 'prop.refinery_silhouette') this.drawnSkyOnly.add(obj);
@@ -829,6 +834,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     const rate = phase === 'active' ? 55 : phase === 'warn' ? 26 : 3;
     v.emberAcc = (v.emberAcc ?? 0) + rate * dt;
     const near = camPos.distanceToSquared(v.pos) < 70 * 70;
+    if (near) this.fx.addHeat(v.pos, v.radius * 0.6, phase === 'active' ? 0.9 : phase === 'warn' ? 0.4 : 0.25, v.pos.y - 0.2);
     while (v.emberAcc >= 1) {
       v.emberAcc -= 1;
       if (!near) continue;
@@ -1129,6 +1135,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       v.flame.scale.y += (hgt - v.flame.scale.y) * Math.min(1, dt * 12);
       v.flame.visible = v.flame.scale.y > 0.08;
       if (phase === 'active') {
+        this.fx.addHeat(v.pos, v.radius * 0.6, 0.9, v.pos.y - 0.3);
         if (Math.random() < dt * 45)
           this.fx.sparks.emit(v.pos.x + (Math.random() - 0.5) * v.radius, v.pos.y, v.pos.z + (Math.random() - 0.5) * v.radius, (Math.random() - 0.5) * 1.2, 4 + Math.random() * 5, (Math.random() - 0.5) * 1.2, 1 + Math.random(), 1, 0.45, 0.1, 0.9, 0.07, 0.015, 1);
         this.fx.requestLight(this.tmp.set(v.pos.x, v.pos.y + 1.4, v.pos.z).clone(), 0xff7a28, 1.2, camPos, 0, true);
@@ -1187,6 +1194,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
       if (on) this.fx.requestLight(e.pos, 0x9dffb8, 0.9, camPos);
     }
 
+    for (const s of this.hotSpots) if (camPos.distanceToSquared(s.pos) < s.reach * s.reach) this.fx.addHeat(s.pos, s.radius, s.strength);
     // lamps / strobes: sprite pulse + pooled-light candidates for nearby ones
     for (const l of this.lamps) {
       const on = l.strobe ? (Math.floor(time * 1.4 + l.pos.x) % 2 === 0 ? 1 : 0.15) : 0.85 + 0.15 * Math.sin(time * 3 + l.pos.z);
