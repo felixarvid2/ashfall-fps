@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { BoxDef, SurfaceMat } from '../content/levelTypes';
 import { isSolid } from './boxForm';
+import { isContainer } from './edgeKit';
 import { facePoint, freeSpans, hasFloor, inZones, isFree, rng, type Face, type Site } from './wallPlan';
 
 /** Deepest anything may stand out from a wall where the player can bump into it (m). */
@@ -34,6 +35,8 @@ export interface Piece {
   y1: number;
   /** Fixed to the side of a box (not on top of one): its front must be in open air. */
   hung?: boolean;
+  /** A rock cut down to a split block of twelve faces: rubble laid by the hundred. */
+  coarse?: boolean;
 }
 
 /** A flat mark for levelDecals: on a wall, `yaw` faces out of it. */
@@ -116,7 +119,7 @@ function mark(plan: KitPlan, f: Face, cell: WallMark['cell'], a: number, y: numb
 }
 
 /** Rib positions shared by both sides of a wall and by neighbouring segments: a world-aligned grid. */
-function grid(f: Face, from: number, to: number, pitch: number): number[] {
+export function grid(f: Face, from: number, to: number, pitch: number): number[] {
   const origin = f.cx * f.tx + f.cz * f.tz;
   const out: number[] = [];
   const lo = origin + from, hi = origin + to;
@@ -451,7 +454,7 @@ export function planKit(site: Site): KitPlan {
     } else if (b.mat === 'concrete') {
       if (H >= 4) refineryWall(site, plan, f, 'rust');
       else if (Math.min(b.size.x, b.size.z) < 1.5 || H < 2.5) lowWall(site, plan, f);
-    } else if ((b.mat === 'metal' || b.mat === 'rust') && H >= 2.4) {
+    } else if ((b.mat === 'metal' || b.mat === 'rust') && H >= 2.4 && !isContainer(b, site.level.boxes)) {
       if (H >= 5.5) refineryWall(site, plan, f, 'rust');
       // platform and block trim in the one steel material: a second would cost a draw call per chunk
       // trim in the other steel, so the frame reads against its panel

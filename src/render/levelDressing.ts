@@ -1,11 +1,12 @@
 /**
- * Builds the kit pieces, ground banks, roots and decals into a few merged meshes per material and map chunk,
+ * Builds the kit and edge pieces, ground banks, roots and decals into a few merged meshes per material and map chunk,
  * and drops the small stuff at long range.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LevelDef } from '../content/levelTypes';
 import { chamferData } from './boxForm';
+import { planEdges } from './edgeKit';
 import { decalGeometry, planDecals, type Quad } from './levelDecals';
 import { pileGeometry, planGround, planRoots } from './groundDecor';
 import { makeDecalAtlas } from './textures';
@@ -34,61 +35,124 @@ function bevel(r: number): Float32Array {
   return w;
 }
 
+/** A shape once, at unit size: every sharp box, pipe and rock of a level is a scaled copy. */
+interface Template {
+  pos: ArrayLike<number>;
+  nor: ArrayLike<number>;
+  /** Shared by every copy: merging only reads it. */
+  index: THREE.BufferAttribute;
+  /** Rocks: which corner each vertex is, so the facets stay joined when it is jittered. */
+  corner?: number[];
+}
+
+const TEMPLATES = new Map<string, Template>();
+function template(key: string, make: () => Template): Template {
+  let t = TEMPLATES.get(key);
+  if (!t) TEMPLATES.set(key, (t = make()));
+  return t;
+}
+
+const solidShape = (g: THREE.BufferGeometry): Template => {
+  const pos = g.getAttribute('position').array, nor = g.getAttribute('normal').array;
+  const index = g.index ? Array.from(g.index.array) : Array.from({ length: pos.length / 3 }, (_, i) => i);
+  g.dispose();
+  return { pos, nor, index: new THREE.Uint16BufferAttribute(index, 1) };
+};
+
+/** Detail -1 is a block: eight corners, twelve faces. */
+const rockShape = (detail: number): Template => {
+  const t = solidShape(detail < 0 ? new THREE.BoxGeometry(1, 1, 1).toNonIndexed() : new THREE.IcosahedronGeometry(0.5, detail));
+  const seen = new Map<string, number>();
+  t.corner = [];
+  for (let i = 0; i < t.pos.length; i += 3) {
+    const key = `${t.pos[i]!.toFixed(3)},${t.pos[i + 1]!.toFixed(3)},${t.pos[i + 2]!.toFixed(3)}`;
+    let k = seen.get(key);
+    if (k === undefined) seen.set(key, (k = seen.size));
+    t.corner.push(k);
+  }
+  return t;
+};
+
+/** A rock's own corners (squared-off a little: strata and blocks rather than balls; never past the piece's extents). */
+function lump(p: Piece): Template {
+  // rubble laid by the hundred is split blocks; scrap-sized lumps need no more than twenty faces
+  const detail = p.coarse ? -1 : Math.max(p.w, p.h, p.d) < 0.45 ? 0 : 1;
+  const t = template(`rock${detail}`, () => rockShape(detail));
+  const rand = rng(p.seed * 1000);
+  const jit: number[] = [];
+  const pos = new Float32Array(t.pos.length), nor = new Float32Array(t.pos.length);
+  for (let i = 0; i < pos.length; i++) {
+    const c = t.corner![(i / 3) | 0]!;
+    // a block's corners are only ever pulled in, each axis on its own
+    const k = detail < 0 ? (jit[c * 3 + (i % 3)] ??= (0.6 + rand() * 0.4) / 1.35) : (jit[c] ??= 0.45 + rand() * 0.95);
+    pos[i] = THREE.MathUtils.clamp(t.pos[i]! * k * 1.35, -0.5, 0.5) * (i % 3 === 0 ? p.w : i % 3 === 1 ? p.h : p.d);
+  }
+  // flat facets
+  for (let f = 0; f < pos.length; f += 9) {
+    const ux = pos[f + 3]! - pos[f]!, uy = pos[f + 4]! - pos[f + 1]!, uz = pos[f + 5]! - pos[f + 2]!;
+    const vx = pos[f + 6]! - pos[f]!, vy = pos[f + 7]! - pos[f + 1]!, vz = pos[f + 8]! - pos[f + 2]!;
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    const l = Math.hypot(x, y, z) || 1;
+    for (let v = 0; v < 9; v += 3) nor.set([x / l, y / l, z / l], f + v);
+  }
+  return { pos, nor, index: t.index };
+}
+
+const EULER = new THREE.Euler();
+const TURN = new THREE.Matrix4();
+
 /** A piece as world-space triangles with metre UVs and the host wall's `aEdge`. */
 export function pieceGeometry(p: Piece, tile: number, chamfer = true): THREE.BufferGeometry {
-  let pos: Float32Array | number[], nor: Float32Array | number[], index: number[];
-  if (p.shape === 'box') {
+  let t: Template;
+  // the template's size: rocks and chamfered boxes are already built to measure
+  let sx = 1, sy = 1, sz = 1;
+  if (p.shape === 'rock') t = lump(p);
+  else if (p.shape === 'pipe') {
+    t = template('pipe', () => solidShape(new THREE.CylinderGeometry(0.5, 0.5, 1, 8).rotateZ(Math.PI / 2)));
+    [sx, sy, sz] = [p.w, p.h, p.h];
+  } else {
     const thin = Math.min(p.w, p.h, p.d);
     // slivers stay sharp: their chamfer would be subpixel
-    const d = chamferData({ x: p.w, y: p.h, z: p.d }, bevel(!chamfer || thin < 0.12 ? 0 : Math.round(Math.min(0.035, thin * 0.2) * 1000) / 1000));
-    ({ position: pos, normal: nor, index } = d);
-  } else {
-    let g: THREE.BufferGeometry;
-    if (p.shape === 'pipe') g = new THREE.CylinderGeometry(p.h / 2, p.h / 2, p.w, 8).rotateZ(Math.PI / 2);
+    const r = !chamfer || thin < 0.12 ? 0 : Math.round(Math.min(0.035, thin * 0.2) * 1000) / 1000;
+    const make = (size: THREE.Vector3Like): Template => {
+      const d = chamferData(size, bevel(r));
+      return { pos: d.position, nor: d.normal, index: new THREE.Uint16BufferAttribute(d.index, 1) };
+    };
+    if (r) t = make({ x: p.w, y: p.h, z: p.d });
     else {
-      const rand = rng(p.seed * 1000);
-      // scrap-sized lumps need no more than twenty faces
-      const src = new THREE.IcosahedronGeometry(0.5, Math.max(p.w, p.h, p.d) < 0.45 ? 0 : 1);
-      const a = src.getAttribute('position');
-      // one offset per corner, so the facets stay joined
-      const jit = new Map<string, number>();
-      for (let i = 0; i < a.count; i++) {
-        const key = `${a.getX(i).toFixed(3)},${a.getY(i).toFixed(3)},${a.getZ(i).toFixed(3)}`;
-        let k = jit.get(key);
-        if (k === undefined) jit.set(key, (k = 0.45 + rand() * 0.95));
-        // squared-off a little: strata and blocks rather than balls; never past the piece's extents
-        const boxy = (v: number) => THREE.MathUtils.clamp(v * k! * 1.35, -0.5, 0.5);
-        a.setXYZ(i, boxy(a.getX(i)) * p.w, boxy(a.getY(i)) * p.h, boxy(a.getZ(i)) * p.d);
-      }
-      src.computeVertexNormals();
-      g = src;
+      t = template('box', () => make({ x: 1, y: 1, z: 1 }));
+      [sx, sy, sz] = [p.w, p.h, p.d];
     }
-    pos = g.getAttribute('position').array as Float32Array;
-    nor = g.getAttribute('normal').array as Float32Array;
-    index = g.index ? Array.from(g.index.array) : Array.from({ length: pos.length / 3 }, (_, i) => i);
-    g.dispose();
+  }
+  const e = TURN.makeRotationFromEuler(EULER.set(p.tilt, p.yaw, p.roll, 'YXZ')).elements;
+  const n = t.pos.length;
+  const pos = new Float32Array(n), nor = new Float32Array(n);
+  for (let i = 0; i < n; i += 3) {
+    const x = t.pos[i]! * sx, y = t.pos[i + 1]! * sy, z = t.pos[i + 2]! * sz;
+    const nx = t.nor[i]!, ny = t.nor[i + 1]!, nz = t.nor[i + 2]!;
+    pos[i] = e[0]! * x + e[4]! * y + e[8]! * z + p.x;
+    pos[i + 1] = e[1]! * x + e[5]! * y + e[9]! * z + p.y;
+    pos[i + 2] = e[2]! * x + e[6]! * y + e[10]! * z + p.z;
+    nor[i] = e[0]! * nx + e[4]! * ny + e[8]! * nz;
+    nor[i + 1] = e[1]! * nx + e[5]! * ny + e[9]! * nz;
+    nor[i + 2] = e[2]! * nx + e[6]! * ny + e[10]! * nz;
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setIndex(index);
-  const m = new THREE.Matrix4().compose(
-    new THREE.Vector3(p.x, p.y, p.z),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(p.tilt, p.yaw, p.roll, 'YXZ')),
-    new THREE.Vector3(1, 1, 1),
-  );
-  g.applyMatrix4(m);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setIndex(t.index);
   worldAttributes(g, tile, p.y0, p.y1);
   return g;
 }
 
 /** Planar UVs by the facing of each vertex, matching the level boxes, and `aEdge` against [y0, y1]. */
 function worldAttributes(g: THREE.BufferGeometry, tile: number, y0: number, y1: number): void {
-  const pos = g.getAttribute('position'), nor = g.getAttribute('normal');
-  const uv = new Float32Array(pos.count * 2), edge = new Float32Array(pos.count * 2);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
+  const pos = g.getAttribute('position').array, nor = g.getAttribute('normal').array;
+  const count = pos.length / 3;
+  const uv = new Float32Array(count * 2), edge = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    const x = pos[i * 3]!, y = pos[i * 3 + 1]!, z = pos[i * 3 + 2]!;
+    const ax = Math.abs(nor[i * 3]!), ay = Math.abs(nor[i * 3 + 1]!), az = Math.abs(nor[i * 3 + 2]!);
     uv[i * 2] = (ay >= ax && ay >= az ? x : ax >= az ? z : x) / tile;
     uv[i * 2 + 1] = (ay >= ax && ay >= az ? z : y) / tile;
     edge[i * 2] = y - y0;
@@ -140,6 +204,7 @@ export class LevelDressing {
     const site = makeSite(level);
     const kit = planKit(site);
     const ground = planGround(site);
+    const edges = planEdges(site);
     const bins = new Map<string, Bin>();
     const add = (mat: KitMat, x: number, z: number, geo: THREE.BufferGeometry): void => {
       const key = `${mat}|${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
@@ -148,7 +213,7 @@ export class LevelDressing {
       bin.geos.push(geo);
     };
     // only the masonry and rock are big enough on screen for a chamfer to be worth 44 triangles a box
-    for (const p of [...kit.pieces, ...ground.scrap]) add(p.mat, p.x, p.z, pieceGeometry(p, mats.tile(p.mat), CASTERS.has(p.mat)));
+    for (const p of [...kit.pieces, ...edges.pieces, ...ground.scrap]) add(p.mat, p.x, p.z, pieceGeometry(p, mats.tile(p.mat), CASTERS.has(p.mat)));
     for (const p of ground.piles) add(p.mat, p.rows[0]![0]!, p.rows[0]![2]!, pileGeometry(p, mats.tile(p.mat)));
     for (const curve of planRoots(site)) {
       const at = curve.getPoint(0);

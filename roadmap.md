@@ -154,7 +154,7 @@ Görs sist. Bättre ljus och material lyfter alla befintliga modeller och visar 
 - [x] **Räddningskapseln** har förlorat den fastgjutna rökslingan och fyller bättre ut sin kollisionslåda.
 - [x] **Egen gång och eget språng** för Slag Hound och Root Hound (`houndGait.ts`). De räknas fram ur de vargklipp som redan finns, så inga nya klipp behövdes. Tassarna följer marken.
 - [x] **LOD:er som avvisades** är ombyggda, och testet `lodUv.test.ts` stoppar nya fel. Kontrollterminalen har för få trianglar för en egen LOD.
-- [ ] **Kanter, ramper och taklinje.** KANT
+- [x] **Kanter, ramper och taklinje** (`edgeKit.ts`, Medel och uppåt): balkar och förband under plattformarna, tvärlister och sidobalkar på stålramperna, stenkanter på askdynerna, takbalkar, rör och rötter i Vaults, och containrar med korrugering och dörrar. Delas in i samma hopslagna objekt som väggpåbyggnaderna.
 
 **Kvarvarande svaga modeller**
 
@@ -171,7 +171,9 @@ Görs sist. Bättre ljus och material lyfter alla befintliga modeller och visar 
 
 **Kostnadsförslag: högst 160 krediter.** De fyra Meshy-modellerna kostar 114 krediter: 6 för konceptbilden och 15 eller 30 för modellen. Resten är marginal för omtag. Texturerna hålls på 1024 px och LOD:erna byggs här utan kostnad. Bara nya månadskrediter används, tidigast den 2 januari, och de 542 permanenta rörs inte.
 
-- [ ] Godkännande från dig innan något genereras.
+- [x] Godkänt 2026-12-30.
+- [x] Konceptbilder för kranen och fraktskeppet (6 krediter).
+- [ ] De fyra 3D-modellerna, efter att månadskrediterna har förnyats den 2 januari.
 
 ## Inte nu
 
