@@ -351,6 +351,8 @@ export class Atmosphere {
       const out = 1 - inside;
       c.sunI *= 1 + (SUN_GAIN * (1 + 0.25 * outside) - 1) * out;
       c.ambI *= 1 - (1 - FILL_GAIN) * out;
+      // the Vaults' shadowed lamps need a darker hall around them
+      c.ambI *= 1 - 0.3 * inside;
       c.amb.lerp(FILL_COLD, 0.6 * out);
       c.sun.lerp(SUN_PALE, 0.8 * out * (1 - outside));
     }

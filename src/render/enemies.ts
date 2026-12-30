@@ -219,6 +219,11 @@ export class EnemiesView {
   private coneGeo = columnGeometry(0.12, 0.95, 18, 6).rotateX(-Math.PI / 2);
   private fx = new EnemyFx();
 
+  setFlashIntensity(k: number): void {
+    this.fx.flashScale = 0.4 + 0.6 * k;
+  }
+
+
   constructor(private assets: AssetLibrary) {
     this.group.add(this.fx.group);
   }

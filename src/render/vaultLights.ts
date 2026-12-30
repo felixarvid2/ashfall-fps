@@ -102,7 +102,7 @@ export function chooseAnchors(anchors: readonly Anchor[], x: number, z: number, 
 const ANGLE = 0.72;
 const RANGE = 26;
 /** Irradiance wanted on the floor under the anchor; the intensity follows from the distance. */
-const FLOOR_LIGHT = 9;
+const FLOOR_LIGHT = 6.5;
 const DECAY = 1.2;
 /** Seconds to fade out (and in again) when a light moves. */
 const FADE = 0.3;
@@ -161,7 +161,7 @@ export class VaultLights {
       s.light.dispose();
     }
     while (this.slots.length < n) {
-      const light = new THREE.SpotLight(0xf0ffe6, 0, RANGE, ANGLE, 0.7, DECAY);
+      const light = new THREE.SpotLight(0xdcffd8, 0, RANGE, ANGLE, 0.7, DECAY);
       light.castShadow = true;
       light.shadow.mapSize.set(1024, 1024);
       light.shadow.camera.near = 1.5;

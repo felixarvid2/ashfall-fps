@@ -144,7 +144,7 @@ export function makeSectorEnvs(renderer: THREE.WebGLRenderer, level: LevelDef): 
   const envs: SectorEnvs = {
     refinery: bake(refineryScene(), 1.35),
     cinder: bake(cinderScene(level), 0.85),
-    vaults: bake(vaultsScene(level), 1.2),
+    vaults: bake(vaultsScene(level), 0.75),
   };
   pm.dispose();
   return envs;

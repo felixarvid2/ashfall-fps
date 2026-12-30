@@ -183,6 +183,7 @@ export class GameRenderer {
     this.level.setSurfaceDetail(q.surfaceDetail);
     this.level.setLighting(q);
     this.fx.setLightCount(q.lights);
+    this.enemies.setFlashIntensity(s.flashIntensity);
     this.applyPixelRatio();
   }
 
@@ -285,7 +286,7 @@ export class GameRenderer {
     if (vm) {
       vm.update(frame.viewmodel, dt, this.settings);
       const sector = QUALITY[this.settings.quality].sectorEnv;
-      const envI = sector ? this.scene.environmentIntensity * (1.4 - 0.05 * this.atmosphere.interiorMix) : 0.32;
+      const envI = sector ? this.scene.environmentIntensity * (1.4 + 0.4 * this.atmosphere.interiorMix) : 0.32;
       vm.eye.copy(this.camera.position);
       vm.setSectorLight(this.scene.environment, envI, sector ? this.atmosphere.outdoorMix : 0, sector ? this.atmosphere.interiorMix : 0);
     }

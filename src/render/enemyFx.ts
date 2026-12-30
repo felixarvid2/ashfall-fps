@@ -23,6 +23,8 @@ const additive = (color: number) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 
 export class EnemyFx {
+  /** From the flash intensity setting. */
+  flashScale = 1;
   readonly group = new THREE.Group();
   private live: Effect[] = [];
   /** Where each mini-boss stood when it began its attack: slag and shells are lobbed from there. */
@@ -156,7 +158,7 @@ export class EnemyFx {
         this.add(g, pos, now, 0.8, (age) => {
           const up = Math.min(1, age / 0.1) * (age > 0.55 ? Math.max(0, 1 - (age - 0.55) / 0.25) : 1);
           for (let i = 0; i < 9; i++) g.children[i]!.position.y = (up - 1) * 1.8;
-          flash.material.opacity = Math.max(0, 0.7 - age * 2);
+          flash.material.opacity = Math.max(0, 0.7 - age * 2) * this.flashScale;
         });
         break;
       }

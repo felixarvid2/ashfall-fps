@@ -102,17 +102,19 @@ Ordning: värld → ambient occlusion → vapen → bloom → tonmappning och gr
 
 **Klart när:** ingen av de fasta kameravyerna visar ett tydligt rutnät, och startminnet ligger under 0,4 GB.
 
-## Etapp 3: Ljus (stor)
+## Etapp 3: Ljus (stor) – klar
 
-- [ ] **Miljöbelysning per sektor.** Rendera varje sektors egen himmel och landmärken till en PMREM-karta och tona mellan dem med zonerna. Ersätter `RoomEnvironment` för både världen och vapnet.
-- [ ] **Ljussonder** med `LightProbeGridWebGL`, som följer med three.js 0.186. Ger studsat ljus: orange från ugnarna, grönt från odlingslamporna, mörker under plattformarna. Prova i en Vaults-hall först, eftersom addonen är oprövad ihop med våra shaderändringar.
-- [ ] **Kaskadskuggor** (addonen `CSM`) med tre nivåer. Skarpare nära spelaren och räckvidd till hela arenan. Addonen ändrar också i materialens shaders och måste samsas med ytshadern i etapp 2.
-- [ ] **Skuggor inomhus.** Ett till två spotljus med skugga per hall i Vaults, placerade så att pelare och rötter ger tydliga silhuetter. Fasta skuggor ritas en gång och återanvänds.
-- [ ] **Större ljuspool:** 8 på Hög, 12 på Ultra, 3 på Låg. Mynningsflammor och explosioner får förtur. Varje extra ljus kostar i alla material, så antalet sätts efter mätning.
-- [ ] **Höjddimma** som ligger tätare vid marken, med ljusare dimma mot solen.
-- [ ] **Ljusstrålar** där de betyder något: ugnsöppningar, takhål i Vaults och reläfyren. Mjuka koner som tonas mot djupet räcker.
+- [x] **Miljöbelysning per sektor.** Tre kartor (raffinaderi, Cinder, Vaults) ritas en gång vid start av små procedurscener i `sectorEnv.ts` och byts i zongränsen. Gäller både världen och vapnet. Låg behåller `RoomEnvironment`.
+- [x] **Studsat ljus**, men som en bakad ljusvolym i stället för `LightProbeGridWebGL`. Addonen väljer volym efter objektets mittpunkt, och våra väggar och golv är hopslagna till ett objekt per material, så den hade bara klarat en enda volym för hela banan. `scripts/assets/light-volume.mjs` räknar ut öppenhet och studsljus (sol, odlingslampor, slagg) för hela banan på cirka 10 sekunder till en fil på 0,5 MB. Kör om skriptet när lådorna i banan ändras; ett test säger till.
+- [x] **Kaskadskuggor** med `SunLight` i three.js: två nivåer i stället för tre, räckvidd 110 m på Hög. `CSM` valdes bort eftersom den tar över materialens shaderkrokar. Solen står lägre och är starkare, så att ytor får en ljus och en skuggad sida.
+- [x] **Skuggor inomhus.** Ett (Hög) eller två (Ultra) spotljus med skugga som följer spelaren mellan fasta platser i Vaults. Skuggan ritas om varje bild bara när fiender är nära, annars två gånger i sekunden.
+- [x] **Större ljuspool:** 8 på Hög, 12 på Ultra, 3 på Låg. Explosioner och eld har förtur, vanliga lampor tonas. Antalet kan behöva sänkas när benchmarken har körts på RTX 5060.
+- [x] **Höjddimma** som ligger tätare vid marken, med ljusare dimma mot solen.
+- [x] **Ljusstrålar** under utvalda odlingslampor, vid strålkastarna, över slaggen och runt reläfyren.
 
-**Klart när:** varje sektor går att känna igen på ljuset i en suddad, avfärgad skärmbild.
+**Klart när:** varje sektor går att känna igen på ljuset i en suddad, avfärgad skärmbild. Kontrollerat med `scripts/bench/blurcheck.mjs`: raffinaderiet, Cinder Flats och Vaults skiljer sig tydligt. Gården och slaggfälten liknar varandra, eftersom de delar himmel.
+
+**Inte mätt:** bildtid på RTX 5060. Benchmarkrapporten skriver ut vilka ljusfunktioner som var på.
 
 ## Etapp 4: Form, himmel och effekter (stor)
 

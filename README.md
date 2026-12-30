@@ -63,7 +63,9 @@ This writes `dist-artifact/`, where every `*.glb` becomes `*.glb.json`. The rend
 
 The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/music volume, camera bob, screen shake, flash intensity, graphics quality (Low to Ultra), ambient occlusion, bloom, shadows, render scale, automatic resolution and the debug overlay. Settings and unlocks are saved in `localStorage` (`slagwire.profile.v1`), separately from run state.
 
-**Graphics benchmark.** Main menu → Settings → *Run graphics benchmark* flies through nine fixed views, reports frame times and the GPU the browser actually uses, and gives a text to copy. `?bench=1` runs it directly. `scripts/bench/capture.mjs` takes screenshots of the eight static views, for before/after comparisons.
+**Graphics benchmark.** Main menu → Settings → *Run graphics benchmark* flies through nine fixed views, reports frame times and the GPU the browser actually uses, and gives a text to copy. `?bench=1` runs it directly. `scripts/bench/capture.mjs` takes screenshots of the eight static views, for before/after comparisons, and `scripts/bench/blurcheck.mjs` blurs and desaturates screenshots to check that each sector is recognisable by its light alone.
+
+**Lighting.** `src/render/sceneLight.ts` adds height fog and a baked light volume to every material. The volume (`public/assets/textures/light_volume.json`) holds how open each place is and the light bounced off its walls. After changing boxes in `src/content/level.ts`, run `node scripts/assets/light-volume.mjs` (about ten seconds); `tests/lightVolume.test.ts` fails while it is out of date.
 
 ## The run
 
