@@ -208,15 +208,19 @@ void main(){
  */
 export function installAdditiveCurve(): void {
   const P = THREE.Material.prototype;
+  // Plain untextured additive shapes are ground markers (warning rings, lanes, cones): never dimmed, slightly boosted.
+  const marker = (m: THREE.Material) => (m as THREE.MeshBasicMaterial).isMeshBasicMaterial === true && !(m as THREE.MeshBasicMaterial).map && !m.vertexColors;
   P.onBeforeCompile = function (this: THREE.Material, sh) {
     if (this.blending !== THREE.AdditiveBlending) return;
+    const code = marker(this) ? 'gl_FragColor.rgb *= 1.7;' : 'gl_FragColor.a = pow(clamp(gl_FragColor.a, 0.0, 1.0), 1.5);';
     sh.fragmentShader = sh.fragmentShader.replace(
       '#include <colorspace_fragment>',
-      '#ifndef TONE_MAPPING\n  gl_FragColor.a = pow(clamp(gl_FragColor.a, 0.0, 1.0), 1.5);\n#endif\n#include <colorspace_fragment>',
+      `#ifndef TONE_MAPPING\n  ${code}\n#endif\n#include <colorspace_fragment>`,
     );
   };
   P.customProgramCacheKey = function (this: THREE.Material) {
-    return this.blending === THREE.AdditiveBlending ? 'additive' : this.onBeforeCompile === P.onBeforeCompile ? '' : this.onBeforeCompile.toString();
+    if (this.blending === THREE.AdditiveBlending) return marker(this) ? 'additive-marker' : 'additive';
+    return this.onBeforeCompile === P.onBeforeCompile ? '' : this.onBeforeCompile.toString();
   };
 }
 

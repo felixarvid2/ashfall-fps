@@ -61,7 +61,9 @@ This writes `dist-artifact/`, where every `*.glb` becomes `*.glb.json`. The rend
 | Debug overlay | F3 |
 | Draft | 1/2/3 or ←/→ + Enter, R reroll, S skip |
 
-The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/music volume, camera bob, screen shake, flash intensity, render scale and the debug overlay. Settings and unlocks are saved in `localStorage` (`slagwire.profile.v1`), separately from run state.
+The Settings menu has mouse sensitivity, invert Y, FOV, master/SFX/ambience/music volume, camera bob, screen shake, flash intensity, graphics quality (Low to Ultra), ambient occlusion, bloom, shadows, render scale, automatic resolution and the debug overlay. Settings and unlocks are saved in `localStorage` (`slagwire.profile.v1`), separately from run state.
+
+**Graphics benchmark.** Main menu → Settings → *Run graphics benchmark* flies through nine fixed views, reports frame times and the GPU the browser actually uses, and gives a text to copy. `?bench=1` runs it directly. `scripts/bench/capture.mjs` takes screenshots of the eight static views, for before/after comparisons.
 
 ## The run
 

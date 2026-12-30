@@ -2,7 +2,7 @@
 
 Skriven 2026-12-30, utifrån renderkoden i `src/render/` och skärmbilder från gården, Cinder Flats, Hydroponic Vaults och reläet.
 
-Inget i planen är byggt ännu. Effekterna nedan är bedömningar tills de har mätts.
+**Status 2026-12-30:** etapp 0 och 1 är byggda, och etapp 2 är påbörjad på gården, Slag Fields och reläet. Bildfrekvensen är ännu inte mätt på ett riktigt grafikkort. Avsnittet "Hur det ser ut i dag" beskriver läget före arbetet.
 
 ## Kort version
 
@@ -45,16 +45,17 @@ De tre första kräver inga nya 3D-modeller och inga Meshy-krediter.
 - **Texturer hålls på 1024 px.** Skärpan ska komma från detaljkartor och bättre material.
 - **Spelbarheten går först.** Fiender, varningsringar och attacker måste synas minst lika bra som i dag. `flashIntensity` ska även styra bloom från blixtar.
 - **Simuleringen ändras inte.** Allt utom kollisionsneutral dekor hör hemma i `src/render/`, så seeds och bottester ger samma resultat.
-- **Artefakten ska fungera.** Högst 512 filer per version (267 används i dag), och allt måste laddas från artefaktens egna filer.
+- **Artefakten ska fungera.** Högst 512 filer per version (277 används i dag), och allt måste laddas från artefaktens egna filer.
 
 ## Etapp 0: Mätning och kvalitetsnivåer (liten)
 
 Prestanda på ett riktigt grafikkort är aldrig uppmätt. Alla körningar hittills har gjorts med mjukvarurendering, som inte säger något om bildfrekvensen.
 
-- [ ] Fasta kameralägen: gården, Slag, Cinder, tre Vaults-hallar, reläet och en stor strid. Ett skript tar samma bilder före och efter varje ändring.
-- [ ] Bildtidsmätare i debugvyn: p50, p95, p99, draw calls, trianglar.
-- [ ] Grafikinställning med Låg, Medel, Hög och Ultra, plus egna reglage för skuggor, AO och bloom. Låg ska motsvara dagens utseende.
-- [ ] Automatisk sänkning av render scale när bildtiden ligger över målet.
+- [x] Fasta kameralägen: gården, Slag, Cinder, tre Vaults-hallar, reläet och en stor strid. Ett skript tar samma bilder före och efter varje ändring.
+- [x] Bildtidsmätare i debugvyn (F3): p50, p95, p99, GPU-tid, draw calls, trianglar.
+- [x] Grafiktest i inställningsmenyn som mäter alla kameralägen, visar grafikkortets namn och ger en text att kopiera.
+- [x] Grafikinställning med Låg, Medel, Hög och Ultra, plus egna reglage för skuggor, AO och bloom. Låg ska motsvara dagens utseende.
+- [x] Automatisk sänkning av 3D-upplösningen när bildtiden ligger över målet. Bara testad med enhetstester.
 - [ ] Utgångsmätning på din dator.
 
 **Klart när:** det finns uppmätta tider på ett riktigt grafikkort för alla kameralägen.
@@ -69,12 +70,12 @@ Bygg ny fil `src/render/post.ts` och flytta de tre `render`-anropen i `index.ts`
 
 Ordning: värld → ambient occlusion → vapen → bloom → tonmappning och gradering → kantutjämning → skadeblixt.
 
-- [ ] **HalfFloat-mål med 4× MSAA.** Egna shaders använder redan `tonemapping_fragment`, som three.js stänger av vid rendering till mål, så tonmappningen hamnar bara i `OutputPass`.
-- [ ] **Ambient occlusion** med `GTAOPass` i halv upplösning. Ge passet scenens djup via `setGBuffer`, annars ritar det om hela scenen för normaler. Kör det före vapnet så att vapnet inte skuggar världen.
-- [ ] **Bloom** med hög tröskel: eld, slaggsprickor, lumen, spolar, lampor och mynningsflammor. Emissiva värden behöver kalibreras över 1,0.
-- [ ] **Gradering per sektor** med en LUT som tonas i samma zoner som `Atmosphere`: varm rost i raffinaderiet, kall aska i Cinder, grönvitt i Vaults.
-- [ ] Jämför AgX med ACES. ACES drar starkt orange mot gult och bränner ut eld.
-- [ ] Svag vinjett och filmkorn mot bandning i himlen. Båda går att stänga av.
+- [x] **HalfFloat-mål med 4× MSAA.** Egna shaders använder redan `tonemapping_fragment`, som three.js stänger av vid rendering till mål, så tonmappningen hamnar bara i slutpasset.
+- [x] **Ambient occlusion** i halv upplösning, före vapnet. Eget pass i stället för `GTAOPass`, som inte gav någon skugga på golv sedda från låg vinkel.
+- [x] **Bloom** med hög tröskel: eld, slaggsprickor, lumen, spolar, lampor och mynningsflammor. Emissiva värden behöver kalibreras över 1,0.
+- [x] **Gradering per sektor** i slutpassets shader (ingen LUT behövdes), som tonas i samma zoner som `Atmosphere`: varm rost i raffinaderiet, kall aska i Cinder, grönvitt i Vaults.
+- [x] AgX valt framför ACES, med lite högre exponering och kontrast.
+- [x] Svag vinjett och brus mot bandning i himlen.
 
 **Risk:** additiva effekter blandas i linjär HDR i stället för sRGB och byter ljusstyrka. Alla effekter i `fx.ts` och `enemyFx.ts` måste ses över.
 
@@ -82,8 +83,8 @@ Ordning: värld → ambient occlusion → vapen → bloom → tonmappning och gr
 
 ## Etapp 2: Material på mark och väggar (medel, störst effekt totalt)
 
-- [ ] **Normal- och ORM-kartor** (occlusion, roughness, metalness) för alla 18 marktexturer. Börja med att räkna fram dem ur färgtexturerna med ett skript i `scripts/assets/`. Byt ut de som inte håller mot CC0-material, och dokumentera källan i `docs/ASSETS.md`.
-- [ ] **Gemensam ytshader** som ersätter `dunify` och `growLit` som separata specialfall:
+- [ ] **Normal- och ORM-kartor** (occlusion, roughness, metalness) för alla 18 marktexturer. *5 klara: grus, plåt, betong, galler och slagg.* Börja med att räkna fram dem ur färgtexturerna med ett skript i `scripts/assets/`. Byt ut de som inte håller mot CC0-material, och dokumentera källan i `docs/ASSETS.md`.
+- [ ] **Gemensam ytshader** (`surface.ts`, i bruk på grus, slagg, betong, metall, rost och transportband; aska och Vaults återstår) som ersätter `dunify` och `growLit` som separata specialfall:
   - bryter upprepningen genom att blanda två skalor med världsbrus,
   - triplanar projektion på lutande ytor,
   - detaljnormal på nära håll,
@@ -129,7 +130,7 @@ Ordning: värld → ambient occlusion → vapen → bloom → tonmappning och gr
 - [ ] Kroppar som löses upp med glöd i kanten efter dödsanimationen.
 
 **Fiender och vapen**
-- [ ] Kantljus på fiender, så att de skiljer sig från bakgrunden även med mer kontrast i bilden.
+- [x] Kantljus på fiender, så att de skiljer sig från bakgrunden även med mer kontrast i bilden.
 - [ ] Egna gångcykler för Smelter Priest, Smelter Zealot och Scorched Miner, och varianter för hundarna.
 - [ ] Vapnen får sektorns miljöljus, glödande delar som svarar på värme och laddning, och sot som byggs upp. Vapnen svävar fortfarande fritt.
 
