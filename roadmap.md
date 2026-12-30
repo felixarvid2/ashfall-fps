@@ -135,7 +135,7 @@ Ordning: värld → ambient occlusion → vapen → bloom → tonmappning och gr
 
 **Fiender och vapen**
 - [x] Kantljus på fiender, så att de skiljer sig från bakgrunden även med mer kontrast i bilden.
-- [x] **Egna gångstilar** för Smelter Priest, Smelter Zealot och Scorched Miner. Hundarna varierar i steg, storlek och hållning, men har samma gångcykel: båda raserna har bara fem klipp, och nya kräver Meshy-krediter (se etapp 5).
+- [x] **Egna gångstilar** för Smelter Priest, Smelter Zealot och Scorched Miner. Hundarna varierar i steg, storlek och hållning, och fick egen gång i etapp 5.
 - [x] **Vapnen** får sektorns ljus, glöder där de är varma och sotas ner under en runda. De svävar fortfarande fritt.
 
 **Klart när:** en förstagångstittare inte kan peka ut var banan består av lådor. Bedömt på stillbilder från alla sektorer. Det som fortfarande ser lådlikt ut är Vaults hallar sedda utifrån, över gårdsmuren, och rostcontainrarna på gården.
@@ -148,11 +148,30 @@ Ordning: värld → ambient occlusion → vapen → bloom → tonmappning och gr
 
 Görs sist. Bättre ljus och material lyfter alla befintliga modeller och visar vilka som faktiskt behöver bytas.
 
-- [ ] Lista de modeller som ser sämst ut i de fasta kameravyerna efter etapp 4.
-- [ ] Egna gång- och språngklipp för Slag Hound och Root Hound.
-- [ ] Modulära väggar, plattformskanter och ramper för varje sektor.
-- [ ] Bygg om LOD:er som renderaren avvisar: `lumen_growth`, `cable_bundle`, `damaged_radio` och flera Ashfall-föremål. Kräver inga krediter.
-- [ ] Kostnadsförslag innan något genereras.
+**Klart utan krediter**
+- [x] **Alla 167 modeller är granskade** i samma ljus. Fienderna, vapnen och nästan alla egna Meshy-föremål håller. De svagaste är äldre föremål från Ashfall, listade nedan.
+- [x] **Fyra av de sämsta är ersatta** av modeller som ett skript bygger (`scripts/assets/build-props.mjs`): rörställningen, kylventilen, sporboet och bränsletunnan. Sporboet är nu själva sporventilen, i stället för att gömmas inne i släta kapslar.
+- [x] **Räddningskapseln** har förlorat den fastgjutna rökslingan och fyller bättre ut sin kollisionslåda.
+- [x] **Egen gång och eget språng** för Slag Hound och Root Hound (`houndGait.ts`). De räknas fram ur de vargklipp som redan finns, så inga nya klipp behövdes. Tassarna följer marken.
+- [x] **LOD:er som avvisades** är ombyggda, och testet `lodUv.test.ts` stoppar nya fel. Kontrollterminalen har för få trianglar för en egen LOD.
+- [ ] **Kanter, ramper och taklinje.** KANT
+
+**Kvarvarande svaga modeller**
+
+| Modell | Platser | Fel | Förslag | Krediter |
+|---|---|---|---|---|
+| `giant_crane` | 1, landmärke i slaggfälten | få trianglar, suddig textur | Meshy, stor | 36 |
+| `meridian_freighter` | 1, stort vrak i Cinder | kantig, suddig nära | Meshy, stor | 36 |
+| `crashed_lander` | 5 | svårt att se vad det är | Meshy | 21 |
+| `escape_pod` | 2 | knölig plåt | Meshy | 21 |
+| `water_tanker` | 3 | kantiga hjul och tank | skript | 0 |
+| `generator` | 2 | hoptryckt form | skript | 0 |
+| `cargo_crate`, `barricade` | 11 + 11 | godtagbara, syns ofta | skript | 0 |
+| `debris_rock`, `spore_feeder` | 8 + 4 | godtagbara | låt vara | 0 |
+
+**Kostnadsförslag: högst 160 krediter.** De fyra Meshy-modellerna kostar 114 krediter: 6 för konceptbilden och 15 eller 30 för modellen. Resten är marginal för omtag. Texturerna hålls på 1024 px och LOD:erna byggs här utan kostnad. Bara nya månadskrediter används, tidigast den 2 januari, och de 542 permanenta rörs inte.
+
+- [ ] Godkännande från dig innan något genereras.
 
 ## Inte nu
 

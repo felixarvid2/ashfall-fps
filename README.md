@@ -239,4 +239,4 @@ The following has not been verified here:
 10. **Smaller open items.**
     - The Undertow Driver's Covenant can only appear in the last draft, so its two upgrades are reachable only through the `undertow-deep` loadout.
     - At 800x450 the Rivet Lance's recoil grazes the backup label; the viewmodel safe fit assumes 16:9.
-    - Smelter Priest, Smelter Zealot and Scorched Miner borrow the walker's gaits, so their feet may slide; hounds have no clip variants yet.
+    - Smelter Priest, Smelter Zealot and Scorched Miner borrow the walker's gaits, so their feet may slide.
