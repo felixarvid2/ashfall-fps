@@ -8,6 +8,7 @@ import { columnGeometry, makeFlameMaterial } from './shaders';
 import { EnemyFx } from './enemyFx';
 import { dissolveProgress, makeDissolve, patchDissolve, type Dissolve } from './dissolve';
 import { BORROWS, CLIP_VARIANTS, pickVariant, retargetClip, variantIndex, type Variants } from './enemyClips';
+import { HOUND_GAITS, houndGait, type HoundGait } from './houndGait';
 import { HOUND_POSTURES, SKIN_POSTURE, postureClip, stridePhase, type PostureStyle } from './posture';
 import { ASH_BOMBARD, ASH_LANCER, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, SLAG_FOREMAN, WARDEN } from '../content/enemies';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -142,6 +143,10 @@ export function enemyCfg(kind: EnemyKind, id: number, pos?: Vec3): KindCfg {
 }
 
 const dormant = (st: EnemyRenderState) => st.kind === 'vine_stalker' && st.state === 'flank';
+/** Hound gait switch (m/s), with room between the two so a hound does not flip back and forth. */
+const WALK_BELOW = 2.8;
+const RUN_ABOVE = 3.8;
+const WALK_AFTER = 0.4;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 /** One pooled enemy instance. */
@@ -150,6 +155,9 @@ class EnemyInst {
   readonly model = new THREE.Group();
   mixer: THREE.AnimationMixer | null = null;
   actions = new Map<Logical, THREE.AnimationAction>();
+  /** Ground speed (m/s) the hound breeds' own walk and run match at time scale 1. */
+  pace: { walk: number; run: number } | null = null;
+  slowFor = 0;
   current: Logical | null = null;
   mats: THREE.Material[] = [];
   flash = { value: new THREE.Vector3() };
@@ -299,6 +307,7 @@ export class EnemiesView {
           }
           e.extra.set(key, a);
         }
+        this.buildGaits(e, cfg.asset, root);
         this.buildVariants(e, cfg.asset, root, byName);
         this.buildCarriage(e, cfg.asset, root);
       }
@@ -383,6 +392,26 @@ export class EnemiesView {
     };
     e.variants.walk = (table.walk ?? []).map((v) => loop(v.clip));
     e.variants.run = (table.run ?? []).map((v) => loop(v.clip));
+  }
+
+  private gaitClips = new Map<string, { walk: HoundGait; run: HoundGait }>();
+
+  /** The hound breeds' own walk and run, over the shipped pair. Needs the rig in its rest pose. */
+  private buildGaits(e: EnemyInst, asset: string, root: THREE.Object3D): void {
+    const styles = HOUND_GAITS[asset];
+    const walk = e.actions.get('walk'), run = e.actions.get('run');
+    if (!styles || !walk || !run) return;
+    let made = this.gaitClips.get(asset);
+    if (!made) {
+      made = {
+        walk: houndGait('hound_walk', root, walk.getClip(), styles.walk),
+        run: houndGait('hound_run', root, run.getClip(), styles.run),
+      };
+      this.gaitClips.set(asset, made);
+    }
+    e.pace = { walk: made.walk.speed, run: made.run.speed };
+    e.actions.set('walk', e.mixer!.clipAction(made.walk.clip));
+    e.actions.set('run', e.mixer!.clipAction(made.run.clip));
   }
 
   private postureClips = new Map<string, { style: PostureStyle; carry: THREE.AnimationClip; step: THREE.AnimationClip | null }[]>();
@@ -557,6 +586,7 @@ export class EnemiesView {
         e.dissolve.uDissolve.value = 0;
         e.lastPos.set(st.pos.x, st.pos.y, st.pos.z);
         e.speed = 0;
+        e.slowFor = 0;
         e.current = null;
         e.deathStarted = false;
         e.lastState = '';
@@ -707,16 +737,30 @@ export class EnemiesView {
         if (moving) {
           const heavy = st.kind === 'bloater' || st.kind === 'slagborn' || st.kind === 'slag_brute' || st.kind === 'spore_carrier' || st.kind === 'slag_foreman' || st.kind === 'ash_broodback' || st.kind === 'loader' || isBigBoss(st.kind);
           const quad = st.kind === 'hound' || st.kind === 'crawler' || st.kind === 'root_hound';
-          const run = quad || stalker || (st.kind === 'walker' && e.speed > 3.2);
-          const ts = heavy
+          let run = quad || stalker || (st.kind === 'walker' && e.speed > 3.2);
+          if (e.pace) {
+            // Hounds drop to the walk only once they have been slow for a moment, so starts do not flash it.
+            e.slowFor = e.speed < WALK_BELOW ? e.slowFor + dt : 0;
+            if (e.current === 'walk') run = e.speed > RUN_ABOVE;
+            else run = e.slowFor < WALK_AFTER;
+          }
+          const ts = e.pace
+            ? THREE.MathUtils.clamp(e.speed / e.pace[run ? 'run' : 'walk'], run ? 0.6 : 0.5, run ? 1.4 : 2.2)
+            : heavy
             ? THREE.MathUtils.clamp(e.speed / 0.8, 0.8, 2.4)
             : quad
               ? THREE.MathUtils.clamp(e.speed / (st.kind === 'crawler' ? 5 : 6), 0.7, 1.7)
               : run
                 ? THREE.MathUtils.clamp(e.speed / 5.5, 0.8, 1.6)
                 : THREE.MathUtils.clamp(e.speed / 1.4, 0.7, 2);
-          this.play(e, run ? 'run' : 'walk', 0.2, ts);
-        } else this.play(e, 'idle', 0.2, 1);
+          const from = e.pace && (e.current === 'walk' || e.current === 'run') && e.current !== (run ? 'run' : 'walk') ? e.curAction : null;
+          const to = this.play(e, run ? 'run' : 'walk', 0.2, ts);
+          // both hound gaits start on the left hind's touchdown: carry the stride across the fade
+          if (from && to) to.time = (from.time / from.getClip().duration) * to.getClip().duration;
+        } else {
+          e.slowFor = 0;
+          this.play(e, 'idle', 0.2, 1);
+        }
       } else if (st.state === 'windup' && !hasTell && !e.picked.attack && !e.extra.has(st.boss?.attack ?? st.loader?.attack ?? (st.kind === 'sapper' ? 'plant' : ''))) {
         // slow creep through the first part of the attack clip so the tell is readable
         const a = e.actions.get('attack');
