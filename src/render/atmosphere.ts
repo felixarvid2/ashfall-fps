@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AtmosphereZone } from '../content/levelTypes';
 import { ParticleSystem } from './particles';
 import { makeGlowTexture } from './textures';
+import { SHADOWS, type ShadowQuality } from './quality';
 import { makeSkyMaterial } from './shaders';
 
 /** Everything an atmosphere zone can change. Colours are linear THREE.Colors; intensities are absolute for this renderer. */
@@ -102,6 +103,29 @@ export class Atmosphere {
   private spore = new THREE.Color();
   /** Smoothed zone influence 0..1 (max over zones), exposed for other systems. */
   zoneMix = 0;
+  /** Smoothed influence 0..1 of open-air zones (Cinder Flats). */
+  outdoorMix = 0;
+  /** Half-extent (m) of the sun's shadow box. */
+  shadowHalf = 26;
+
+  get fogDensity(): number {
+    return this.fog.density;
+  }
+
+  /** Shadow map size and reach. */
+  setShadowQuality(q: ShadowQuality): void {
+    const { size, half } = SHADOWS[q];
+    const s = this.sun.shadow;
+    if (s.mapSize.x === size && this.shadowHalf === half) return;
+    this.shadowHalf = half;
+    s.mapSize.set(size, size);
+    s.camera.left = s.camera.bottom = -half;
+    s.camera.right = s.camera.top = half;
+    s.camera.updateProjectionMatrix();
+    s.map?.dispose();
+    s.map = null;
+    s.needsUpdate = true;
+  }
 
   constructor(private scene: THREE.Scene) {
     this.envBase = scene.environmentIntensity;
@@ -179,6 +203,7 @@ export class Atmosphere {
     c.pCol.copy(this.base.pCol); c.pDen = this.base.pDen;
     let zoneMix = 0;
     let inside = 0;
+    let outside = 0;
     if (this.zones.length) {
       const snap = this.snapNext || focus.distanceToSquared(this.lastFocus) > 30 * 30;
       this.snapNext = false;
@@ -199,7 +224,7 @@ export class Atmosphere {
         if (z.interior) {
           inside = Math.max(inside, w);
           this.spore.setHex(z.particleColor);
-        }
+        } else outside = Math.max(outside, w);
       }
       if (sumW > 0) {
         this.skyMat.uniforms.uZTop.value.copy(this.tmpTop).multiplyScalar(1 / sumW);
@@ -209,6 +234,7 @@ export class Atmosphere {
     this.lastFocus.copy(focus);
     this.zoneMix = zoneMix;
     this.interiorMix = inside;
+    this.outdoorMix = outside;
     this.scene.environmentIntensity = this.envBase * (1 - 0.3 * inside);
     // indoors the sun is at zero: skip its shadow pass (one last render keeps the map valid; toggling castShadow would recompile)
     const shadowOn = inside < 0.99;
@@ -241,7 +267,7 @@ export class Atmosphere {
     this.sky.position.copy(focus);
 
     // sun follows the player, snapped to shadow texels to avoid shimmer
-    const size = 52 / this.sun.shadow.mapSize.x;
+    const size = (2 * this.shadowHalf) / this.sun.shadow.mapSize.x;
     this.snap.lookAt(this.sunDir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
     this.snapInv.copy(this.snap).invert();
     this.tmp.copy(focus).applyMatrix4(this.snapInv);

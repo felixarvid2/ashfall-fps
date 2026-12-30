@@ -178,7 +178,7 @@ export function buildHud(run: Run, settings: Settings, viewYaw: number, viewport
 export function buildDebug(
   run: Run,
   frame: { ms: number; p50: number; p95: number; p99: number },
-  render: { drawCalls: number; triangles: number },
+  render: Pick<DebugModel, 'drawCalls' | 'triangles' | 'gpuP50' | 'gpuP95' | 'width' | 'height' | 'dynamicScale'>,
 ): DebugModel {
   const st = run.director.status;
   return {
@@ -193,7 +193,6 @@ export function buildDebug(
     wave: st.arena ? `${st.arena} ${st.wave}/${st.waves}` : 'none',
     weapon: WEAPONS[run.weapons.current].name,
     cards: run.ownedCards().map((c) => `${c.name} x${c.rank}${c.inactive ? ' (off)' : ''}`),
-    drawCalls: render.drawCalls,
-    triangles: render.triangles,
+    ...render,
   };
 }

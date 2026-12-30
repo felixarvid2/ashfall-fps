@@ -113,7 +113,7 @@ switch (screen) {
   case 'hud':
     ui.setHudVisible(true);
     ui.updateHud(hud);
-    ui.updateDebug({ frameMs: 6.9, p50: 6.2, p95: 8.1, p99: 11.4, liveEnemies: 24, queuedEnemies: 12, projectiles: 3, seed: 'ASH-4471', wave: '2/4', weapon: 'arc_scattergun', cards: ['hot_cycle', 'ion_primer'], drawCalls: 148, triangles: 212000 });
+    ui.updateDebug({ frameMs: 6.9, p50: 6.2, p95: 8.1, p99: 11.4, liveEnemies: 24, queuedEnemies: 12, projectiles: 3, seed: 'ASH-4471', wave: '2/4', weapon: 'arc_scattergun', cards: ['hot_cycle', 'ion_primer'], drawCalls: 148, triangles: 212000, gpuP50: 4.8, gpuP95: 6.1, width: 1920, height: 1080, dynamicScale: 1 });
     if (new URLSearchParams(location.search).get('obj')) ui.banner(hud.objective, 'objective');
     else ui.banner('WAVE 2', 'wave');
     // ?boss=1: the crowded case (boss bar + phase banner, locked slot, gauge) for overlap checks.

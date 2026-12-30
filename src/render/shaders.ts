@@ -29,6 +29,10 @@ void main() {
   a *= smoothstep(0.0, 0.04, vUv.y);
   vec3 col = mix(uCoreColor, uEdgeColor, clamp(vUv.y * 1.2 + (1.0 - n) * 0.3, 0.0, 1.0));
   gl_FragColor = vec4(col * 1.6, clamp(a, 0.0, 1.0));
+#ifndef TONE_MAPPING
+  // HDR frame: let the core burn past white so bloom picks it up; deeper orange, since AgX fades hot colours
+  gl_FragColor.rgb *= vec3(3.4, 2.3, 1.5);
+#endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;

@@ -5,8 +5,10 @@ import {
   defaultSettings,
   loadProfile,
   recordRunEnd,
+  sanitizeSettings,
   saveProfile,
 } from '../src/profile/profile';
+import { applyPreset } from '../src/render/quality';
 
 function stubStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -99,5 +101,60 @@ describe('profile', () => {
     expect(p.unlocks.arcScattergun).toBe(true);
     expect(recordRunEnd(p, 'extracted', 500)).toEqual([]);
     expect(p.stats).toMatchObject({ runs: 3, extractions: 2, deaths: 1, bestTimeSec: 500 });
+  });
+
+  it('defaults the graphics settings to high quality', () => {
+    const d = defaultSettings();
+    expect({ quality: d.quality, ao: d.ao, bloom: d.bloom, shadows: d.shadows, autoScale: d.autoScale }).toEqual({
+      quality: 'high',
+      ao: true,
+      bloom: 0.6,
+      shadows: 'high',
+      autoScale: true,
+    });
+  });
+
+  it('falls back to defaults for bad graphics values', () => {
+    const d = defaultSettings();
+    const s = sanitizeSettings({ quality: 'ultra2', ao: 'yes', bloom: 'x', shadows: 'extreme', autoScale: 0 });
+    expect(s.quality).toBe(d.quality);
+    expect(s.ao).toBe(d.ao);
+    expect(s.bloom).toBe(d.bloom);
+    expect(s.shadows).toBe(d.shadows);
+    expect(s.autoScale).toBe(d.autoScale);
+    // Numbers are clamped to 0..1 rather than replaced.
+    expect(sanitizeSettings({ bloom: 7 }).bloom).toBe(1);
+    expect(sanitizeSettings({ bloom: -1 }).bloom).toBe(0);
+    // Valid values are kept.
+    expect(sanitizeSettings({ quality: 'low', ao: false, bloom: 0.25, shadows: 'medium', autoScale: false })).toMatchObject({
+      quality: 'low',
+      ao: false,
+      bloom: 0.25,
+      shadows: 'medium',
+      autoScale: false,
+    });
+  });
+
+  it('loads an old saved profile without the graphics fields using the defaults', () => {
+    const old = defaultProfile();
+    const { quality, ao, bloom, shadows, autoScale, ...rest } = old.settings;
+    void [quality, ao, bloom, shadows, autoScale];
+    stubStorage({ [PROFILE_KEY]: JSON.stringify({ version: 1, settings: { ...rest, fov: 100 } }) });
+    const p = loadProfile();
+    expect(p.settings).toEqual({ ...defaultSettings(), fov: 100 });
+    expect(p.settings.quality).toBe('high');
+    expect(p.settings.autoScale).toBe(true);
+  });
+
+  it('applyPreset writes ao, bloom and shadows and leaves everything else alone', () => {
+    const base = { ...defaultSettings(), fov: 100, renderScale: 0.8, autoScale: false, invertY: true, showDebug: true };
+    const low = applyPreset(base, 'low');
+    expect(low).toEqual({ ...base, quality: 'low', ao: false, bloom: 0, shadows: 'low' });
+    const medium = applyPreset(base, 'medium');
+    expect(medium).toEqual({ ...base, quality: 'medium', ao: true, bloom: 0.6, shadows: 'medium' });
+    const ultra = applyPreset({ ...base, ao: false, bloom: 0.1, shadows: 'low' }, 'ultra');
+    expect(ultra).toEqual({ ...base, quality: 'ultra', ao: true, bloom: 0.6, shadows: 'high' });
+    // Does not mutate its input.
+    expect(base.quality).toBe('high');
   });
 });

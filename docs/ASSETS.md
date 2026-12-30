@@ -366,3 +366,15 @@ Tags `enemies2` (623 credits) and `art2d_c` (12). Meshy terms, plan-dependent (v
 | `ui/codex_signal_warden.webp`, `ui/codex_ash_sapper.webp` | Field notes art | - | 12 |
 
 Clip variants (animation tasks, 3 credits per clip, 531 credits) are merged into the existing enemy GLBs with `node scripts/meshy/merge-clips.mjs <src.glb> <dst.glb> [--in-place <clips>] [--drop <clips>]`. Which enemy uses which clip is in `src/render/enemyClips.ts`; older skins retarget the walker's clips at load. A few paid clips were dropped as unusable (too slow to fall, or a poor fit).
+
+## Surface maps (2026-12-30)
+
+`textures/surface/*.webp` are computed from the ground albedos by `node scripts/assets/surface-maps.mjs` (sharp only; no generation service, no downloads, no credits). Each pair is 1024 x 1024: `_normal` is a tangent-space normal map (+G towards the top of the image), `_orm` holds R = occlusion, G = roughness, B = metalness. Rebuild them after changing a source albedo; the seam positions for concrete, plating and grating are measured from the art and listed in the script and in `src/render/surface.ts`. Together: 1.7 MB on disk, about 53 MB decoded with mips.
+
+| Files | Derived from | Used by (level surfaces) |
+|---|---|---|
+| `industrial_grit_normal/orm` | `textures/ground/industrial_grit.webp` | grit; its normal map is also the close-range detail grain of every surface below |
+| `steel_plating_normal/orm` | `textures/ground/steel_plating.webp` | metal, rust |
+| `military_concrete_normal/orm` | `textures/ground/military_concrete.webp` | concrete |
+| `steel_grating_normal/orm` | `textures/ground/steel_grating.webp` | conveyor |
+| `slag_ground_normal/orm` | `textures/ground/slag_ground.webp` | slag |

@@ -78,6 +78,14 @@ export interface DebugModel {
   cards: string[];
   drawCalls: number;
   triangles: number;
+  /** GPU time of recent frames; null without EXT_disjoint_timer_query_webgl2. */
+  gpuP50: number | null;
+  gpuP95: number | null;
+  /** Effective size of the 3D frame in pixels. */
+  width: number;
+  height: number;
+  /** Auto scale factor on top of the render scale setting. */
+  dynamicScale: number;
 }
 
 export interface CardView {

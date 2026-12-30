@@ -12,6 +12,20 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeGlowTexture, makeRingTexture } from './textures';
 import { ECHO_AT } from '../sim/enemies/warden';
 
+/**
+ * Sky light catching the silhouette, HDR frame only (the direct path is brighter overall). Keeps enemies readable
+ * against dark, dirty ground: strongest on edges and on surfaces that face up.
+ */
+const RIM_GLSL = /* glsl */ `
+#ifndef TONE_MAPPING
+  {
+    vec3 rv = normalize(vViewPosition);
+    float edge = pow(1.0 - clamp(dot(normal, rv), 0.0, 1.0), 2.2);
+    float up = 0.45 + 0.55 * clamp((vec4(normal, 0.0) * viewMatrix).y * 0.5 + 0.5, 0.0, 1.0);
+    totalEmissiveRadiance += (vec3(0.115, 0.092, 0.07) + diffuseColor.rgb * 0.8) * edge * up + diffuseColor.rgb * 0.16;
+  }
+#endif`;
+
 type Logical = 'idle' | 'walk' | 'run' | 'attack' | 'hit' | 'death' | 'tell';
 
 /** Clips the AssetEntry clip map can't express (contract has no 'tell' key). */
@@ -290,7 +304,7 @@ export class EnemiesView {
           const u = e.flash;
           mat.onBeforeCompile = (sh) => {
             sh.uniforms.uFlash = u;
-            sh.fragmentShader = 'uniform vec3 uFlash;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += uFlash;');
+            sh.fragmentShader = 'uniform vec3 uFlash;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += uFlash;\n${RIM_GLSL}`);
           };
           mat.customProgramCacheKey = () => 'enemyflash';
           e.mats.push(mat);

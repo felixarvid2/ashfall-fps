@@ -62,6 +62,9 @@ export class PropBatcher {
   private viewProj = new THREE.Matrix4();
   private cull = new THREE.Sphere();
 
+  /** Casters closer than this (m) are drawn into the sun's shadow map. */
+  shadowReach = SHADOW_REACH;
+
   constructor(private assets: AssetLibrary) {
     this.group.name = 'props:instanced';
   }
@@ -163,7 +166,7 @@ export class PropBatcher {
             if (want >= 0) level = Math.min(want, meshes.length - 1);
           }
         }
-        const near = b.castShadow && Math.hypot(it.x - c.x, it.z - c.z) - it.sphere.radius < SHADOW_REACH;
+        const near = b.castShadow && Math.hypot(it.x - c.x, it.z - c.z) - it.sphere.radius < this.shadowReach;
         if (level !== it.level || near !== it.near) {
           it.level = level;
           it.near = near;

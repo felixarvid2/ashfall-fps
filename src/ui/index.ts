@@ -15,6 +15,8 @@ import {
 } from './screens';
 import { defaultSettings, loadProfile, saveProfile } from '../profile/profile';
 import { artBackground } from './art';
+import { buildBenchProgress, buildBenchResult } from './bench';
+import type { BenchResult } from '../game/benchReport';
 
 const MENU_SCRIM =
   'linear-gradient(90deg, rgba(7,6,5,0.94) 0%, rgba(7,6,5,0.8) 36%, rgba(7,6,5,0.25) 68%, rgba(7,6,5,0.5) 100%)';
@@ -23,11 +25,15 @@ const RESULTS_SCRIM = 'linear-gradient(180deg, rgba(6,4,3,0.45), rgba(6,4,3,0.7)
 
 export { loadProfile, saveProfile, defaultSettings };
 
-type Screen = 'none' | 'loading' | 'menu' | 'pause' | 'resume' | 'results';
+type Screen = 'none' | 'loading' | 'menu' | 'pause' | 'resume' | 'results' | 'bench';
 
 const RESULT_GUARD_MS = 250;
 
 export class Ui {
+  /** Starts the graphics benchmark; offered in the settings of the main menu only. */
+  benchmark: (() => void) | null = null;
+  private benchLabel: HTMLElement | null = null;
+  private benchClose: (() => void) | null = null;
   private actions: UiActions;
   private guard = new InputGuard();
   private hud: Hud;
@@ -96,13 +102,35 @@ export class Ui {
   }
 
   private openSettings(): void {
+    const bench = this.screen === 'menu' ? this.benchmark : null;
     this.openModal(
       'Settings',
-      buildSettings(this.settings, (s) => {
-        this.settings = s;
-        this.actions.settingsChanged({ ...s });
-      }),
+      buildSettings(
+        this.settings,
+        (s) => {
+          this.settings = s;
+          this.actions.settingsChanged({ ...s });
+        },
+        bench ? { benchmark: () => { this.closeModal(); bench(); } } : {},
+      ),
     );
+  }
+
+  /** `cancel` also answers Esc. */
+  showBenchProgress(text: string, cancel: () => void): void {
+    this.benchClose = cancel;
+    if (this.screen !== 'bench' || !this.benchLabel?.isConnected) {
+      const view = buildBenchProgress(cancel);
+      this.benchLabel = view.label;
+      this.setScreen('bench', view.root);
+    }
+    this.benchLabel.textContent = text;
+  }
+
+  showBenchResult(result: BenchResult, report: string, close: () => void): void {
+    this.benchClose = close;
+    this.benchLabel = null;
+    this.setScreen('bench', buildBenchResult(result, report, close));
   }
 
   showLoading(frac: number, label: string): void {
@@ -273,6 +301,12 @@ export class Ui {
         e.stopImmediatePropagation();
         this.closeModal();
       }
+      return;
+    }
+    if (this.screen === 'bench' && e.code === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.benchClose?.();
       return;
     }
     if (this.screen === 'results' && this.resultsHandlers && performance.now() - this.resultsAt > RESULT_GUARD_MS && !e.repeat) {

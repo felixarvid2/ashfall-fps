@@ -558,7 +558,7 @@ export class Fx {
     this.updatePickups(frame.pickups, frame.time);
   }
 
-  /** Call after every system had a chance to requestLight(): assigns the 3 pooled lights to the nearest candidates. */
+  /** Call after every system had a chance to requestLight(): assigns the pooled lights to the nearest candidates. */
   assignLights(): void {
     this.lightCands.sort((a, b) => a.d - b.d);
     for (let i = 0; i < this.lights.length; i++) {
@@ -570,6 +570,16 @@ export class Fx {
         l.intensity = c.i * 14 * this.flashScale;
         l.distance = 12;
       } else l.intensity = 0;
+    }
+  }
+
+  /** Size of the light pool (changing it recompiles every lit material once). */
+  setLightCount(n: number): void {
+    while (this.lights.length > n) this.group.remove(this.lights.pop()!);
+    while (this.lights.length < n) {
+      const l = new THREE.PointLight(0xff8a30, 0, 14, 1.6);
+      this.lights.push(l);
+      this.group.add(l);
     }
   }
 

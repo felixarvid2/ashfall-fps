@@ -17,7 +17,12 @@ import type { GameEvent, MainWeaponId } from '../sim/types';
 import { Run } from './run';
 import { Bot, type PactPolicy } from './bot';
 import { DEFAULT_FACTORIES } from './factories';
-import { FixedStepper, FrameStats } from './loop';
+import { FixedStepper } from './loop';
+import { SampleRing } from './frameStats';
+import { GpuTimer } from './gpuTimer';
+import { AutoScaler } from './autoScale';
+import { Benchmark, BENCH_TIMING, BENCH_TIMING_QUICK } from './bench';
+import { formatBenchReport, type BenchResult } from './benchReport';
 import { buildDebug, buildHud, buildRenderFrame } from './frames';
 import { forwardOf } from './math';
 import type { EnemyKind } from '../sim/types';
@@ -44,6 +49,9 @@ export interface DevParams {
   /** Dev: simulation steps per rendered frame (slow software GL automation). 0 = normal. */
   turbo: number;
   assist: boolean;
+  /** Dev: run the graphics benchmark right after boot (`?bench=1`, `&benchQuick=1` for very short sampling). */
+  bench?: boolean;
+  benchQuick?: boolean;
 }
 
 /** `?seed=XXXX&loadout=coil-cascade|arc-backwash&skipTo=yard|slag|cinder|vaults|approach|relay[&branch=slag|cinder|vaults][&autostart=1]` */
@@ -65,13 +73,19 @@ export function parseDevParams(search: string): DevParams {
   const boss = RELAY_BOSSES.find((b) => b === bs) ?? null;
   const gv = q.get('give');
   const give = gv && (MAIN_WEAPONS as string[]).includes(gv) ? (gv as MainWeaponId) : null;
-  return { give, boss, active: !!(give || boss || seed || loadout || skipTo || autostart || nolock || stress || bot), seed, loadout, skipTo, branch, autostart, nolock, stress, bot, turbo: Math.max(0, Math.min(240, Number(q.get('turbo') ?? 0) || 0)), assist: q.get('assist') === '1' };
+  const bench = q.get('bench') === '1';
+  return { bench, benchQuick: q.get('benchQuick') === '1', give, boss, active: !!(give || boss || seed || loadout || skipTo || autostart || nolock || stress || bot || bench), seed, loadout, skipTo, branch, autostart, nolock, stress, bot, turbo: Math.max(0, Math.min(240, Number(q.get('turbo') ?? 0) || 0)), assist: q.get('assist') === '1' };
 }
 
 /** The menu keeps the refinery track as a quiet bed. */
 const MENU_MUSIC_LEVEL = 0.4;
 
-type Mode = 'loading' | 'menu' | 'playing' | 'draft' | 'paused' | 'resume' | 'resuming' | 'results';
+type Mode = 'loading' | 'menu' | 'playing' | 'draft' | 'paused' | 'resume' | 'resuming' | 'results' | 'bench';
+
+/** GPU timer tag of a frame of normal play (the benchmark tags with its view index). */
+const PLAY_FRAME = -1;
+/** The debug overlay's percentiles cover this much recent time. */
+const DEBUG_SPAN_MS = 5000;
 
 const ENEMY_AUDIO_TELL: Record<string, SfxId> = {
   walker: 'walker_tell',
@@ -143,7 +157,14 @@ export class Game {
   private levelBuilt = false;
 
   private stepper = new FixedStepper();
-  private frames = new FrameStats(300);
+  private frames = new SampleRing(1200);
+  private gpuFrames = new SampleRing(300);
+  private gpu: GpuTimer<number>;
+  /** Newest GPU time not yet given to the auto scaler. */
+  private newGpuMs: number | null = null;
+  private scaler = new AutoScaler();
+  private bench: Benchmark | null = null;
+  private graphicsKey = '';
   private lastNow = 0;
   private alpha = 1;
   private raf = 0;
@@ -177,6 +198,8 @@ export class Game {
     this.renderer = new GameRenderer(canvas);
     this.audio = createAudioSystem();
     this.ui = new Ui(uiRoot, this.actions);
+    this.ui.benchmark = () => this.runBenchmark();
+    this.gpu = new GpuTimer<number>(this.renderer.debug.renderer.getContext());
     this.input = new Input(canvas, {
       onLockLost: () => this.pause(),
       onEscape: () => this.pause(),
@@ -188,6 +211,7 @@ export class Game {
     if (dev.nolock) this.input.fakeLock = true;
     window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onGlobalKey);
+    document.addEventListener('visibilitychange', this.onVisibility);
   }
 
   // -- boot ----------------------------------------------------------------
@@ -207,7 +231,8 @@ export class Game {
     this.ui.showMenu(this.profile);
     this.lastNow = performance.now();
     this.raf = requestAnimationFrame(this.tick);
-    if (this.dev.autostart) {
+    if (this.dev.bench) this.runBenchmark();
+    else if (this.dev.autostart) {
       const starter: MainWeaponId = this.dev.loadout === 'arc-backwash' ? 'arc_scattergun' : 'coil_carbine';
       this.startRun({ seed: this.dev.seed, starter });
     }
@@ -218,6 +243,10 @@ export class Game {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onGlobalKey);
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.bench?.dispose();
+    this.bench = null;
+    this.gpu.clear();
     this.run?.dispose();
     this.run = null;
     this.input.dispose();
@@ -228,9 +257,27 @@ export class Game {
   // -- settings / window ---------------------------------------------------
 
   private applySettings(s: Settings): void {
+    // New graphics settings, new cost: start again from full resolution (not on a volume drag).
+    const graphics = [s.quality, s.renderScale, s.ao, s.bloom, s.shadows, s.autoScale, s.fov].join();
+    if (graphics !== this.graphicsKey) {
+      this.graphicsKey = graphics;
+      this.restoreScale();
+    }
     this.input.configure(s);
     this.audio.setVolumes(s.masterVolume, s.sfxVolume, s.ambienceVolume, s.musicVolume);
     this.renderer.applySettings(s);
+  }
+
+  private restoreScale(): void {
+    this.scaler.restore();
+    this.renderer.setDynamicScale(1);
+  }
+
+  private onVisibility = (): void => this.scaler.reset();
+
+  /** Resolution scaling only for people playing: never for bots, turbo automation or the benchmark. */
+  private get autoScaling(): boolean {
+    return this.profile.settings.autoScale && !this.devBot && this.dev.turbo === 0;
   }
 
   private settingsChanged(s: Settings): void {
@@ -292,6 +339,7 @@ export class Game {
 
   private beginRun(seed: string, requestedStarter: MainWeaponId): void {
     this.endRun();
+    this.restoreScale();
     const devActive = !!(this.dev.loadout || this.dev.skipTo || this.dev.stress || this.dev.give);
     let starter = requestedStarter;
     if (starter === 'arc_scattergun' && !this.profile.unlocks.arcScattergun && !devActive) starter = 'coil_carbine';
@@ -318,6 +366,7 @@ export class Game {
     this.input.setEnabled(false);
     this.stepper.reset();
     this.frames.clear();
+    this.gpuFrames.clear();
     this.inspectOpen = false;
     this.intensity = 0;
     this.alpha = 1;
@@ -349,11 +398,70 @@ export class Game {
 
   private quitToMenu(): void {
     this.endRun();
+    this.restoreScale();
     this.renderer.resetRun();
     this.audio.stopAll();
     this.audio.setMusic('refinery', MENU_MUSIC_LEVEL);
     this.mode = 'menu';
     this.ui.setHudVisible(false);
+    this.ui.showMenu(this.profile);
+  }
+
+  // -- graphics benchmark --------------------------------------------------
+
+  /** Only from the main menu (no run active). */
+  runBenchmark(): void {
+    if (this.mode !== 'menu' || this.run || this.bench) return;
+    this.mode = 'bench';
+    this.input.setEnabled(false);
+    this.input.exitLock();
+    this.ui.setHudVisible(false);
+    this.ui.updateDebug(null);
+    this.restoreScale();
+    this.gpu.clear();
+    const bench = new Benchmark({
+      renderer: this.renderer,
+      level: this.level,
+      settings: this.profile.settings,
+      gpu: this.gpu,
+      timing: this.dev.benchQuick ? BENCH_TIMING_QUICK : BENCH_TIMING,
+      progress: (text) => this.ui.showBenchProgress(text, () => this.closeBenchmark()),
+      done: (result) => this.finishBenchmark(result),
+    });
+    this.bench = bench;
+    this.ui.showBenchProgress('Preparing…', () => this.closeBenchmark());
+    // The loading screen paints first; building the level blocks for a moment.
+    requestAnimationFrame(() => {
+      if (this.bench !== bench) return;
+      try {
+        if (!this.levelBuilt) {
+          this.renderer.buildLevel(this.level);
+          this.levelBuilt = true;
+        }
+      } catch (err) {
+        this.failBenchmark(err);
+        return;
+      }
+      bench.prepare().catch((err) => this.failBenchmark(err));
+    });
+  }
+
+  private finishBenchmark(result: BenchResult): void {
+    if (this.dev.bench) (window as unknown as { __benchResult?: BenchResult }).__benchResult = result;
+    this.bench?.dispose();
+    this.ui.showBenchResult(result, formatBenchReport(result), () => this.closeBenchmark());
+  }
+
+  private failBenchmark(err: unknown): void {
+    console.error('[ashfall] benchmark failed', err);
+    this.closeBenchmark();
+  }
+
+  private closeBenchmark(): void {
+    if (this.mode !== 'bench') return;
+    this.bench?.dispose();
+    this.bench = null;
+    this.mode = 'menu';
     this.ui.showMenu(this.profile);
   }
 
@@ -378,6 +486,7 @@ export class Game {
     this.ui.setHudVisible(true);
     this.input.setEnabled(true); // clears held keys/buttons: the confirming click cannot fire a shot
     this.stepper.reset();
+    this.scaler.reset();
   }
 
   private pause(): void {
@@ -476,9 +585,27 @@ export class Game {
     const dtMs = Math.max(0, now - this.lastNow);
     this.lastNow = now;
     const dt = Math.min(dtMs / 1000, 0.25);
-    this.frames.push(dtMs);
+    this.gpu.poll((ms, tag) => {
+      if (tag !== PLAY_FRAME) this.bench?.gpuResult(ms, tag);
+      else {
+        this.gpuFrames.push(ms);
+        this.newGpuMs = ms;
+      }
+    });
+    if (this.mode === 'bench') {
+      try {
+        this.bench?.frame(dtMs);
+      } catch (err) {
+        this.failBenchmark(err);
+      }
+      return;
+    }
     const run = this.run;
     if (!run) return;
+    this.frames.push(dtMs);
+    const gpuMs = this.newGpuMs;
+    this.newGpuMs = null;
+    if (this.mode === 'playing' && this.autoScaling && !document.hidden) this.renderer.setDynamicScale(this.scaler.push(dtMs, gpuMs));
 
     if (this.mode === 'playing' && !run.frozen) {
       const stepOnce = (): void => {
@@ -521,7 +648,10 @@ export class Game {
       settings,
       enemies,
     );
+    const timed = this.mode === 'playing' && (this.debugOn || this.autoScaling);
+    if (timed) this.gpu.begin(PLAY_FRAME);
     this.renderer.render(frame, dt);
+    if (timed) this.gpu.end();
 
     const fwd = forwardOf(frame.camera.yaw, frame.camera.pitch);
     this.audio.setListener(frame.camera.pos, fwd);
@@ -532,11 +662,14 @@ export class Game {
 
     this.ui.updateHud(buildHud(run, settings, this.input.yaw, window.innerWidth, enemies));
     if (this.debugOn) {
+      const f = this.frames.summary(DEBUG_SPAN_MS);
+      const g = this.gpuFrames.count ? this.gpuFrames.summary() : null;
+      const size = this.renderer.frameSize();
       this.ui.updateDebug(
         buildDebug(
           run,
-          { ms: this.frames.last, p50: this.frames.percentile(50), p95: this.frames.percentile(95), p99: this.frames.percentile(99) },
-          this.renderer.stats(),
+          { ms: this.frames.last, p50: f.p50, p95: f.p95, p99: f.p99 },
+          { ...this.renderer.stats(), gpuP50: g?.p50 ?? null, gpuP95: g?.p95 ?? null, width: Math.round(size.width), height: Math.round(size.height), dynamicScale: this.scaler.scale },
         ),
       );
     }

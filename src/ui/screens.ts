@@ -1,4 +1,6 @@
 import type { MainWeaponId } from '../sim/types';
+import { QUALITIES, QUALITY, applyPreset } from '../render/quality';
+import type { Quality, ShadowQuality } from '../render/quality';
 import type { OwnedCardView, Profile, ResultsView, RunSetup, Settings } from './types';
 import { el, fmtTime } from './dom';
 import { buildOwnedCard } from './cardDom';
@@ -130,8 +132,28 @@ const SLIDERS: SliderDef[] = [
   { key: 'renderScale', label: 'Render scale', min: 0.5, max: 1, step: 0.05, fmt: pct },
 ];
 
+export interface SettingsOptions {
+  /** When given, a "Run graphics benchmark" button is added at the end of the form. */
+  benchmark?: () => void;
+}
+
+const SHADOW_CHOICES: [ShadowQuality, string][] = [
+  ['low', 'Low'],
+  ['medium', 'Medium'],
+  ['high', 'High'],
+];
+
+/** Label cell for a row whose control only matters on some presets. The note under the label explains when it is off. */
+function nameCell(row: HTMLElement, label: string, id: string): HTMLElement {
+  const cell = el('div', 'sw-set-name', undefined, row);
+  el('label', undefined, label, cell).htmlFor = id;
+  const note = el('span', 'sw-set-note', undefined, cell);
+  note.id = `${id}-note`;
+  return note;
+}
+
 /** Settings form; mutates a private copy and reports it live on every change. */
-export function buildSettings(initial: Settings, onChange: (s: Settings) => void): HTMLElement {
+export function buildSettings(initial: Settings, onChange: (s: Settings) => void, opts: SettingsOptions = {}): HTMLElement {
   const s: Settings = { ...initial };
   const grid = el('div', 'sw-settings');
   const emit = () => onChange({ ...s });
@@ -155,6 +177,90 @@ export function buildSettings(initial: Settings, onChange: (s: Settings) => void
       emit();
     });
   }
+  // Graphics block, right after the render scale slider.
+  const qRow = el('div', 'sw-set choice', undefined, grid);
+  el('label', undefined, 'Graphics quality', qRow).htmlFor = 'sw-set-quality';
+  const qSel = el('select', 'sw-select', undefined, qRow);
+  qSel.id = 'sw-set-quality';
+  for (const q of QUALITIES) qSel.add(new Option(QUALITY[q].label, q));
+
+  const aoRow = el('div', 'sw-set toggle is-fx', undefined, grid);
+  const aoNote = nameCell(aoRow, 'Ambient occlusion', 'sw-set-ao');
+  const aoInp = el('input', undefined, undefined, aoRow);
+  aoInp.type = 'checkbox';
+  aoInp.id = 'sw-set-ao';
+  aoInp.setAttribute('aria-describedby', aoNote.id);
+
+  const bloomRow = el('div', 'sw-set is-fx', undefined, grid);
+  const bloomNote = nameCell(bloomRow, 'Bloom', 'sw-set-bloom');
+  const bloomInp = el('input', undefined, undefined, bloomRow);
+  bloomInp.type = 'range';
+  bloomInp.id = 'sw-set-bloom';
+  bloomInp.min = '0';
+  bloomInp.max = '1';
+  bloomInp.step = '0.01';
+  bloomInp.setAttribute('aria-describedby', bloomNote.id);
+  const bloomVal = el('span', 'val', undefined, bloomRow);
+
+  const shRow = el('div', 'sw-set choice', undefined, grid);
+  el('label', undefined, 'Shadow quality', shRow).htmlFor = 'sw-set-shadows';
+  const shSel = el('select', 'sw-select', undefined, shRow);
+  shSel.id = 'sw-set-shadows';
+  for (const [v, label] of SHADOW_CHOICES) shSel.add(new Option(label, v));
+
+  const arRow = el('div', 'sw-set toggle', undefined, grid);
+  el('label', undefined, 'Automatic render scale', arRow).htmlFor = 'sw-set-autoScale';
+  const arInp = el('input', undefined, undefined, arRow);
+  arInp.type = 'checkbox';
+  arInp.id = 'sw-set-autoScale';
+
+  /** Rows that do nothing on the current preset (no post-processing on Low). */
+  const fx = [
+    { row: aoRow, inp: aoInp, note: aoNote },
+    { row: bloomRow, inp: bloomInp, note: bloomNote },
+  ];
+
+  /** Writes `s` into every graphics control. */
+  const sync = () => {
+    qSel.value = s.quality;
+    aoInp.checked = s.ao;
+    bloomInp.value = String(s.bloom);
+    bloomVal.textContent = pct(s.bloom);
+    shSel.value = s.shadows;
+    arInp.checked = s.autoScale;
+    const off = !QUALITY[s.quality].post;
+    for (const f of fx) {
+      f.inp.disabled = off;
+      f.row.classList.toggle('is-off', off);
+      f.note.textContent = off ? 'No effect on Low quality' : '';
+    }
+  };
+
+  qSel.addEventListener('change', () => {
+    // A preset also writes ao, bloom and shadows; the rest of the settings stay as they are.
+    Object.assign(s, applyPreset(s, qSel.value as Quality));
+    sync();
+    emit();
+  });
+  aoInp.addEventListener('change', () => {
+    s.ao = aoInp.checked;
+    emit();
+  });
+  bloomInp.addEventListener('input', () => {
+    s.bloom = Number(bloomInp.value);
+    bloomVal.textContent = pct(s.bloom);
+    emit();
+  });
+  shSel.addEventListener('change', () => {
+    s.shadows = shSel.value as ShadowQuality;
+    emit();
+  });
+  arInp.addEventListener('change', () => {
+    s.autoScale = arInp.checked;
+    emit();
+  });
+  sync();
+
   const toggles: [keyof Settings, string][] = [
     ['invertY', 'Invert Y axis'],
     ['showDebug', 'Debug overlay'],
@@ -171,6 +277,12 @@ export function buildSettings(initial: Settings, onChange: (s: Settings) => void
       (s[key] as boolean) = inp.checked;
       emit();
     });
+  }
+  if (opts.benchmark) {
+    const run = opts.benchmark;
+    const b = el('button', 'sw-btn small sw-bench', 'Run graphics benchmark', grid);
+    b.type = 'button';
+    b.onclick = () => run();
   }
   return grid;
 }

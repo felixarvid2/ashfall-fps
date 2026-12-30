@@ -11,6 +11,8 @@ import { EmergeView } from './emerge';
 import { EnemiesView } from './enemies';
 import { Fx } from './fx';
 import { LevelView } from './level';
+import { installAdditiveCurve, PostPipeline } from './post';
+import { QUALITY } from './quality';
 import { Viewmodel } from './viewmodel';
 
 const DEFAULT_SETTINGS: Settings = {
@@ -66,8 +68,12 @@ export class GameRenderer {
   private tmpV2 = new THREE.Vector2();
   private lastFov = 90;
   private env: THREE.Texture;
+  private post: PostPipeline | null = null;
+  /** Extra resolution factor from the frame-time controller (game/autoScale.ts). */
+  private dynamicScale = 1;
 
   constructor(private canvas: HTMLCanvasElement) {
+    installAdditiveCurve();
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
     this.renderer.autoClear = false;
     this.renderer.info.autoReset = false;
@@ -147,13 +153,45 @@ export class GameRenderer {
 
   applySettings(s: Settings): void {
     this.settings = { ...s };
+    const q = QUALITY[s.quality];
+    this.atmosphere.setShadowQuality(s.shadows);
+    this.level.setShadowReach(this.atmosphere.shadowHalf);
+    this.level.setSurfaceDetail(q.surfaceDetail);
+    this.fx.setLightCount(q.lights);
     this.applyPixelRatio();
   }
 
   private applyPixelRatio(): void {
-    const base = Math.min(window.devicePixelRatio || 1, 2);
-    this.renderer.setPixelRatio(base * Math.max(0.35, Math.min(1, this.settings.renderScale)));
+    const q = QUALITY[this.settings.quality];
+    const base = Math.min(window.devicePixelRatio || 1, q.maxPixelRatio);
+    const scale = Math.max(0.35, Math.min(1, this.settings.renderScale * this.dynamicScale));
+    if (!q.post) {
+      this.post?.dispose();
+      this.post = null;
+      this.renderer.setPixelRatio(base * scale);
+      this.renderer.setSize(this.width, this.height, true);
+      return;
+    }
+    // the canvas keeps full resolution; only the HDR frame is scaled, and the last pass stretches it
+    this.renderer.setPixelRatio(base);
     this.renderer.setSize(this.width, this.height, true);
+    this.post ??= new PostPipeline(this.renderer);
+    this.post.configure({ msaa: q.msaa, ao: this.settings.ao, aoScale: q.aoScale, aoSamples: q.aoSamples, bloom: this.settings.bloom }, this.width * base * scale, this.height * base * scale);
+  }
+
+  /** Resolution factor 0.6..1 on top of `renderScale`, driven by measured frame times. */
+  setDynamicScale(f: number): void {
+    const v = Math.max(0.6, Math.min(1, f));
+    if (Math.abs(v - this.dynamicScale) < 0.001) return;
+    this.dynamicScale = v;
+    this.applyPixelRatio();
+  }
+
+  /** Size of the 3D frame in pixels, before it is stretched to the canvas. */
+  frameSize(): { width: number; height: number } {
+    if (this.post) return { width: this.post.width, height: this.post.height };
+    const s = this.renderer.getDrawingBufferSize(this.tmpV2);
+    return { width: s.x, height: s.y };
   }
 
   resize(w: number, h: number): void {
@@ -207,7 +245,7 @@ export class GameRenderer {
     }
     cam.updateMatrixWorld(true);
 
-    const pixelScale = r.getDrawingBufferSize(this.tmpV2).y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
+    const pixelScale = this.frameSize().height / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
 
     // --- world systems
     this.atmosphere.update(dt, t, cam.position, pixelScale, frame.storm ?? 0);
@@ -221,12 +259,17 @@ export class GameRenderer {
     const vm = this.viewmodel;
     if (vm) vm.update(frame.viewmodel, dt, this.settings);
 
-    // --- two-pass render
-    r.clear(true, true, true);
-    r.render(this.scene, cam);
-    if (vm) {
-      r.clearDepth();
-      r.render(vm.scene, vm.camera);
+    // --- world, then weapon on top
+    if (this.post) {
+      this.post.setLook(this.atmosphere.outdoorMix, this.atmosphere.interiorMix);
+      this.post.render(this.scene, cam, vm, t, this.atmosphere.fogDensity);
+    } else {
+      r.clear(true, true, true);
+      r.render(this.scene, cam);
+      if (vm) {
+        r.clearDepth();
+        r.render(vm.scene, vm.camera);
+      }
     }
     const amt = frame.flash.amount * this.settings.flashIntensity;
     if (amt > 0.004) {
@@ -243,11 +286,12 @@ export class GameRenderer {
 
   /** Dev helpers. */
   get debug() {
-    return { renderer: this.renderer, scene: this.scene, camera: this.camera, assets: this.assets, loaded: this.loaded, viewmodel: this.viewmodel };
+    return { renderer: this.renderer, scene: this.scene, camera: this.camera, assets: this.assets, loaded: this.loaded, viewmodel: this.viewmodel, post: this.post };
   }
 
   dispose(): void {
     this.fx.dispose();
+    this.post?.dispose();
     this.renderer.dispose();
   }
 

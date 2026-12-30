@@ -30,25 +30,3 @@ export class FixedStepper {
     this.acc = 0;
   }
 }
-
-/** Rolling frame-time window with percentiles. */
-export class FrameStats {
-  private buf: number[] = [];
-  constructor(private size = 300) {}
-  push(ms: number): void {
-    this.buf.push(ms);
-    if (this.buf.length > this.size) this.buf.shift();
-  }
-  clear(): void {
-    this.buf.length = 0;
-  }
-  get last(): number {
-    return this.buf.length ? this.buf[this.buf.length - 1]! : 0;
-  }
-  percentile(p: number): number {
-    if (!this.buf.length) return 0;
-    const s = [...this.buf].sort((a, b) => a - b);
-    const i = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
-    return s[i]!;
-  }
-}

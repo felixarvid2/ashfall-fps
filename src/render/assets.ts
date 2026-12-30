@@ -152,7 +152,8 @@ export class AssetLibrary {
     if (!e) return;
     try {
       const t = await this.texLoader.loadAsync(assetUrl(e.file));
-      t.colorSpace = THREE.SRGBColorSpace;
+      // normal and ORM maps are data, not colour
+      t.colorSpace = e.file.startsWith('textures/surface/') ? THREE.NoColorSpace : THREE.SRGBColorSpace;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
       this.texs.set(id, t);

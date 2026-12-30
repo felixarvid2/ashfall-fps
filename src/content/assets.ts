@@ -22,6 +22,13 @@ const ashfallEnv = (m: Record<string, number>): Record<string, AssetEntry> =>
   Object.fromEntries(Object.entries(m).map(([n, h]) => [`ashfall.env.${n}`, model(`ashfall.env.${n}`, `environment/${n}.glb`, h)]));
 const ashfallTex = (names: string[]): Record<string, AssetEntry> =>
   Object.fromEntries(names.map((n) => [`ashfall.tex.${n}`, { id: `ashfall.tex.${n}`, file: `textures/ground/${n}.webp`, kind: 'texture' } as AssetEntry]));
+/** Normal and ORM maps derived from a ground albedo (scripts/assets/surface-maps.mjs), for src/render/surface.ts. */
+const surfaceMaps = (albedo: Record<string, string>): Record<string, AssetEntry> =>
+  Object.fromEntries(
+    Object.entries(albedo).flatMap(([id, name]) =>
+      ['normal', 'orm'].map((k) => [`${id}.${k}`, { id: `${id}.${k}`, file: `textures/surface/${name}_${k}.webp`, kind: 'texture' } as AssetEntry]),
+    ),
+  );
 const meshyProps = (m: Record<string, number>): Record<string, AssetEntry> =>
   Object.fromEntries(
     Object.entries(m).map(([n, h]) => [`meshy.props.${n}`, { id: `meshy.props.${n}`, file: `meshy/props/${n}.glb`, lods: lods(`meshy/props/${n}.glb`), kind: 'model', heightMeters: h, forward: '+z', meshopt: true } as AssetEntry]),
@@ -136,6 +143,7 @@ export const ASSETS: Record<string, AssetEntry> = {
   'tex.steel_plating': { id: 'tex.steel_plating', file: 'textures/ground/steel_plating.webp', kind: 'texture' },
   'tex.concrete': { id: 'tex.concrete', file: 'textures/ground/military_concrete.webp', kind: 'texture' },
   'tex.lumen': { id: 'tex.lumen', file: 'textures/ground/lumen_infested.webp', kind: 'texture' },
+  ...surfaceMaps({ 'tex.slag': 'slag_ground', 'tex.grit': 'industrial_grit', 'tex.steel_grating': 'steel_grating', 'tex.steel_plating': 'steel_plating', 'tex.concrete': 'military_concrete' }),
   'tex.scorched': { id: 'tex.scorched', file: 'textures/ground/scorched_ground.webp', kind: 'texture' },
 
   'audio.amb.industrial': { id: 'audio.amb.industrial', file: 'audio/amb/industrial.ogg', kind: 'audio' },

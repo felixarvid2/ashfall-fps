@@ -377,7 +377,9 @@ export class Hud {
     const t =
       `frame ${m.frameMs.toFixed(1)}ms  p50 ${m.p50.toFixed(1)}  p95 ${m.p95.toFixed(1)}  p99 ${m.p99.toFixed(1)}\n` +
       `enemies ${m.liveEnemies} live / ${m.queuedEnemies} queued   proj ${m.projectiles}\n` +
+      `gpu ${m.gpuP50 === null ? 'n/a' : `p50 ${m.gpuP50.toFixed(1)}  p95 ${(m.gpuP95 ?? 0).toFixed(1)}ms`}\n` +
       `draw ${m.drawCalls}  tris ${m.triangles}\n` +
+      `render ${m.width}x${m.height}  auto scale ${m.dynamicScale.toFixed(1)}\n` +
       `seed ${m.seed}  wave ${m.wave}\nweapon ${m.weapon}\ncards ${m.cards.join(', ') || '-'}`;
     this.dbg.hidden = false;
     if (t !== this.dbgLast) {

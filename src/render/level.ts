@@ -7,6 +7,7 @@ import { ASSETS } from '../content/assets';
 import type { Fx } from './fx';
 import { PropBatcher } from './propBatch';
 import { columnGeometry, makeBeamMaterial, makeEmberPitMaterial, makeFlameMaterial } from './shaders';
+import { applySurface, removeSurface, SURFACE_LOOKS } from './surface';
 import { makeGlowTexture, makeHazardTexture, makeSignTexture } from './textures';
 
 interface SurfDef {
@@ -74,12 +75,16 @@ function boxMatrix(b: BoxDef): THREE.Matrix4 {
   return new THREE.Matrix4().compose(new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z), q, new THREE.Vector3(1, 1, 1));
 }
 
-/** Box geometry with meter-scaled UVs (world-ish tiling) already transformed to world space. */
+/**
+ * Box geometry with meter-scaled UVs (world-ish tiling) already transformed to world space. `aEdge` is each
+ * vertex's height above the box bottom and depth below its top (the surface shader's grime follows them).
+ */
 function boxGeometry(b: BoxDef, tile: number): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(b.size.x, b.size.y, b.size.z);
   const pos = g.getAttribute('position');
   const nor = g.getAttribute('normal');
   const uv = g.getAttribute('uv');
+  const edge = new Float32Array(pos.count * 2);
   const ox = b.pos.x, oy = b.pos.y, oz = b.pos.z;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -96,7 +101,10 @@ function boxGeometry(b: BoxDef, tile: number): THREE.BufferGeometry {
       v = y + oy;
     }
     uv.setXY(i, u / tile, v / tile);
+    edge[i * 2] = y + b.size.y / 2;
+    edge[i * 2 + 1] = b.size.y / 2 - y;
   }
+  g.setAttribute('aEdge', new THREE.BufferAttribute(edge, 2));
   g.applyMatrix4(boxMatrix(b));
   return g;
 }
@@ -165,10 +173,36 @@ export class LevelView {
   private uTime = { value: 0 };
 
   private batcher: PropBatcher;
+  private surfaceDetail = true;
   private scenery: THREE.Object3D[] = [];
 
   constructor(private assets: AssetLibrary, private fx: Fx) {
     this.batcher = new PropBatcher(assets);
+  }
+
+  /** Normal/ORM maps and the grime shader on box surfaces; off = plain albedo (quality 'low'). */
+  setSurfaceDetail(on: boolean): void {
+    if (on === this.surfaceDetail) return;
+    this.surfaceDetail = on;
+    // built materials are reconfigured in place, so merged meshes and gates follow
+    for (const [m, mat] of this.mats) this.surface(m, mat as THREE.MeshStandardMaterial);
+  }
+
+  /** Put the surface shader on (or take it off) one level material, if it has a look and its maps loaded. */
+  private surface(m: string, mat: THREE.MeshStandardMaterial): void {
+    const look = SURFACE_LOOKS[m];
+    if (!look) return;
+    const d = SURF[m as Exclude<SurfaceMat, 'invisible'>];
+    const normal = this.assets.tex(`${d.tex}.normal`);
+    const orm = this.assets.tex(`${d.tex}.orm`);
+    const detail = this.assets.tex('tex.grit.normal');
+    if (this.surfaceDetail && mat.map && normal && orm && detail) applySurface(mat, look, { normal, orm, detail }, d.tile);
+    else removeSurface(mat);
+  }
+
+  /** How far from the player props can cast into the sun's shadow map (half-extent of the map, m). */
+  setShadowReach(half: number): void {
+    this.batcher.shadowReach = half * 1.42 + 8;
   }
 
   clear(): void {
@@ -222,6 +256,7 @@ export class LevelView {
       std.emissiveMap = std.map;
       std.emissiveIntensity = 0.12;
     }
+    this.surface(m, std);
     this.mats.set(key, std);
     return std;
   }
