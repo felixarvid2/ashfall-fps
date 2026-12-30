@@ -25,6 +25,11 @@ const DEFAULT_SETTINGS: Settings = {
   screenShake: 1,
   flashIntensity: 1,
   renderScale: 1,
+  quality: 'high',
+  ao: true,
+  bloom: 0.6,
+  shadows: 'high',
+  autoScale: true,
   showDebug: false,
 };
 

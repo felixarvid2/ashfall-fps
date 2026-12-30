@@ -1,3 +1,4 @@
+import { QUALITIES, SHADOW_QUALITIES } from '../render/quality';
 import type { Profile, Settings } from '../ui/types';
 
 export const PROFILE_KEY = 'slagwire.profile.v1';
@@ -5,7 +6,7 @@ export const PROFILE_KEY = 'slagwire.profile.v1';
 export const KNOWN_FEATS = ['first_extraction', 'first_death'] as const;
 
 export const SETTING_LIMITS: Record<
-  Exclude<keyof Settings, 'invertY' | 'showDebug'>,
+  Exclude<keyof Settings, 'invertY' | 'showDebug' | 'quality' | 'ao' | 'shadows' | 'autoScale'>,
   { min: number; max: number }
 > = {
   mouseSensitivity: { min: 0.1, max: 5 },
@@ -18,6 +19,7 @@ export const SETTING_LIMITS: Record<
   screenShake: { min: 0, max: 1 },
   flashIntensity: { min: 0, max: 1 },
   renderScale: { min: 0.5, max: 1 },
+  bloom: { min: 0, max: 1 },
 };
 
 export function defaultSettings(): Settings {
@@ -33,6 +35,11 @@ export function defaultSettings(): Settings {
     screenShake: 0.6,
     flashIntensity: 0.8,
     renderScale: 1,
+    quality: 'high',
+    ao: true,
+    bloom: 0.6,
+    shadows: 'high',
+    autoScale: true,
     showDebug: false,
   };
 }
@@ -57,6 +64,9 @@ function count(v: unknown): number {
 function bool(v: unknown, def: boolean): boolean {
   return typeof v === 'boolean' ? v : def;
 }
+function oneOf<T extends string>(v: unknown, all: readonly T[], def: T): T {
+  return all.includes(v as T) ? (v as T) : def;
+}
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -78,6 +88,11 @@ export function sanitizeSettings(raw: unknown): Settings {
     screenShake: num(raw.screenShake, d.screenShake, 0, 1),
     flashIntensity: num(raw.flashIntensity, d.flashIntensity, 0, 1),
     renderScale: num(raw.renderScale, d.renderScale, L.renderScale.min, L.renderScale.max),
+    quality: oneOf(raw.quality, QUALITIES, d.quality),
+    ao: bool(raw.ao, d.ao),
+    bloom: num(raw.bloom, d.bloom, 0, 1),
+    shadows: oneOf(raw.shadows, SHADOW_QUALITIES, d.shadows),
+    autoScale: bool(raw.autoScale, d.autoScale),
     showDebug: bool(raw.showDebug, d.showDebug),
   };
 }

@@ -1,3 +1,4 @@
+import type { Quality, ShadowQuality } from '../render/quality';
 import type { DraftOffer, MainWeaponId, Rarity, WeaponId } from '../sim/types';
 
 export interface Settings {
@@ -12,6 +13,13 @@ export interface Settings {
   screenShake: number; // 0..1
   flashIntensity: number; // 0..1
   renderScale: number; // 0.5 .. 1
+  /** Graphics preset; see src/render/quality.ts. */
+  quality: Quality;
+  ao: boolean;
+  bloom: number; // 0..1, 0 = off
+  shadows: ShadowQuality;
+  /** Lower the render scale automatically while frames miss the display's target. */
+  autoScale: boolean;
   showDebug: boolean;
 }
 

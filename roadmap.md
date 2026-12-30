@@ -33,6 +33,11 @@ De tre första kräver inga nya 3D-modeller och inga Meshy-krediter.
 | Inställningar | Bara render scale | Tyngre effekter går inte att stänga av på svagare datorer |
 | Texturminne | Cirka 0,90 GB vid start, plus 0,13–0,34 GB per gren | Inget utrymme för fler kartor utan komprimering |
 
+## Beslut (2026-12-30)
+
+- **Måldator:** bärbar med RTX 5060 och 8 GB videominne. Hög är förvald nivå och ska hålla 60 fps i skärmens fulla upplösning, helst 120 fps i 1080p.
+- **Stil:** smutsig, jordnära industri. Rost, sot, damm och oljefläckar, dämpade ytor och få men starka ljuskällor.
+
 ## Ramar
 
 - **Inga händer eller armar**, varken i modeller, konceptbilder eller kortbilder.
@@ -54,7 +59,9 @@ Prestanda på ett riktigt grafikkort är aldrig uppmätt. Alla körningar hittil
 
 **Klart när:** det finns uppmätta tider på ett riktigt grafikkort för alla kameralägen.
 
-**Föreslagna mål i 1080p:** 60 fps på Medel med integrerad grafik, 120 fps på Hög med ett grafikkort i mellanklassen.
+**Mål:** 60 fps på Hög i skärmens fulla upplösning och 120 fps i 1080p på RTX 5060 Laptop. Medel och Låg finns kvar för svagare datorer.
+
+**Att kontrollera:** bärbara datorer med två grafikkretsar kan låta webbläsaren köra på den integrerade. Mätningen måste därför visa vilket grafikkort som faktiskt används.
 
 ## Etapp 1: HDR-kedja (medel, störst effekt direkt)
 
@@ -159,6 +166,4 @@ Etapp 0 och 1, och sedan etapp 2 enbart på **gården**. Gården är det första
 
 ## Att bestämma
 
-1. **Vilken dator är målet?** Integrerad grafik eller eget grafikkort avgör vad Medel får kosta.
-2. **Vilken stil?** Förslaget är smutsig, jordnära industri med starka ljuskällor. Alternativet är mer stiliserat, med hårdare färger och silhuetter.
-3. **Får nästa månads Meshy-krediter användas till etapp 5?**
+- **Får nästa månads Meshy-krediter användas till etapp 5?**
