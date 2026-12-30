@@ -207,6 +207,20 @@ export class LevelView {
     else removeSurface(mat);
   }
 
+  /**
+   * The Vaults' own surfaces always mirror the Vaults, also while the camera still stands outside: otherwise the
+   * puddles in the stair show the refinery's sky until the zone changes. null = whatever the scene uses.
+   */
+  setInteriorEnvironment(tex: THREE.Texture | null, intensity: number): void {
+    for (const [m, mat] of this.mats) {
+      if (m !== 'water' && !INTERIOR_MATS.has(m as SurfaceMat)) continue;
+      const std = mat as THREE.MeshStandardMaterial;
+      if ((std.envMap === null) !== (tex === null)) std.needsUpdate = true;
+      std.envMap = tex;
+      std.envMapIntensity = tex ? intensity : 1;
+    }
+  }
+
   /** Light shafts and shadowed spot lights for the current quality level. */
   setLighting(q: QualityDef): void {
     this.shafts.enabled = q.shafts;

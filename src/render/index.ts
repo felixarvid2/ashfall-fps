@@ -159,6 +159,8 @@ export class GameRenderer {
     const on = QUALITY[this.settings.quality].sectorEnv;
     if (on && this.levelDef) this.sectorEnvs ??= makeSectorEnvs(this.renderer, this.levelDef);
     this.atmosphere.setEnvironments(on ? this.sectorEnvs : null);
+    const vaults = on ? this.sectorEnvs?.vaults : null;
+    this.level.setInteriorEnvironment(vaults?.texture ?? null, vaults?.intensity ?? 1);
   }
 
   resetRun(): void {
@@ -172,8 +174,8 @@ export class GameRenderer {
     const q = QUALITY[s.quality];
     this.atmosphere.setShadowQuality(s.shadows);
     this.atmosphere.setQuality(q);
-    // the cascades reach much further than the single box; `reach` here is what the level turns into metres
-    this.level.setShadowReach(q.cascades ? SHADOWS[s.shadows].cascadeFar : this.atmosphere.shadowHalf);
+    // the level takes the half-extent of a square box and adds its corners: divide those out for the cascades' radius
+    this.level.setShadowReach(q.cascades ? SHADOWS[s.shadows].cascadeFar / 1.42 : this.atmosphere.shadowHalf);
     const sweep = q.cascades ? this.atmosphere.shadowSweep : null;
     sunSweep.x = sweep?.x ?? 0;
     sunSweep.z = sweep?.y ?? 0;

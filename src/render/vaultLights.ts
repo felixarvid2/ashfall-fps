@@ -66,7 +66,7 @@ export function vaultAnchors(halls: readonly Hall[]): Anchor[] {
 }
 
 /** A light keeps its anchor until another one is this much closer (m). */
-const KEEP = 4;
+const KEEP = 7;
 
 /**
  * Which anchor each of the `current.length` lights should hang at: the nearest to the point of interest, staying put
@@ -102,10 +102,10 @@ export function chooseAnchors(anchors: readonly Anchor[], x: number, z: number, 
 const ANGLE = 0.72;
 const RANGE = 26;
 /** Irradiance wanted on the floor under the anchor; the intensity follows from the distance. */
-const FLOOR_LIGHT = 6.5;
+const FLOOR_LIGHT = 5.5;
 const DECAY = 1.2;
 /** Seconds to fade out (and in again) when a light moves. */
-const FADE = 0.3;
+const FADE = 1.1;
 /** Shadow refresh with nothing moving nearby (s): catches doors and late assets. */
 const IDLE_REFRESH = 0.5;
 /** Props further than this from the anchor (m) cast nothing worth drawing. */
@@ -336,8 +336,10 @@ export class VaultLights {
       const a = this.anchors[s.anchor]!;
       const dist = Math.hypot(a.lx - a.x, a.ly, a.lz - a.z);
       // a second light overlapping the first is weaker, so ultra is not twice as bright
-      s.light.intensity = FLOOR_LIGHT * Math.pow(dist, DECAY) * s.fade * (i === 0 ? 1 : 0.55);
-      f.set(a.x, a.z, s.fade, dist * Math.tan(ANGLE));
+      // eased, so neither end of the fade is seen
+      const k = s.fade * s.fade * (3 - 2 * s.fade);
+      s.light.intensity = FLOOR_LIGHT * Math.pow(dist, DECAY) * k * (i === 0 ? 1 : 0.55);
+      f.set(a.x, a.z, k, dist * Math.tan(ANGLE));
       s.wait += dt;
       let busy = false;
       for (const e of enemies) {
