@@ -89,16 +89,19 @@ attribute vec2 aEdge;
 varying vec2 vEdge;
 varying vec3 vSurfW;
 varying vec3 vSurfN;
+flat varying vec3 vSurfFace;
 `;
 const VERT = /* glsl */ `#include <project_vertex>
   vEdge = aEdge;
   vSurfW = (modelMatrix * vec4(transformed, 1.0)).xyz;
-  vSurfN = mat3(modelMatrix) * objectNormal;`;
+  vSurfN = mat3(modelMatrix) * objectNormal;
+  vSurfFace = vSurfN;`;
 
 const FRAG_PARS = /* glsl */ `
 varying vec2 vEdge;
 varying vec3 vSurfW;
 varying vec3 vSurfN;
+flat varying vec3 vSurfFace;
 uniform sampler2D uOrm;
 uniform sampler2D uDetail;
 uniform float uTile;
@@ -175,7 +178,8 @@ const SURFACE_GLSL = /* glsl */ `
   float sfRidge = smoothstep(0.16, 0.42, length(sfN.xy)) * (1.0 - sfGroove);
   float wallness = 1.0 - smoothstep(0.35, 0.75, abs(wN.y));
   // horizontal coordinate along a vertical face, and the plane used for noise on this face
-  float along = dot(vSurfW.xz, normalize(vec2(-wN.z, wN.x) + 1e-5));
+  // the face's own direction: the smooth normal swings across a chamfered corner and would sweep the noise
+  float along = dot(vSurfW.xz, normalize(vec2(-vSurfFace.z, vSurfFace.x) + 1e-5));
   vec2 facePos = wallness > 0.5 ? vec2(along, vSurfW.y) : vSurfW.xz;
 
   // macro variation: broad light/dark and warm/cool drift

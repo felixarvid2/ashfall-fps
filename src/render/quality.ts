@@ -21,6 +21,8 @@ export interface QualityDef {
   maxPixelRatio: number;
   /** Surface shader: false = albedo only, as before. */
   surfaceDetail: boolean;
+  /** Chamfered level boxes, wall add-ons, ground piles and painted decals. */
+  levelDetail: boolean;
   /** Two-cascade sun shadows (three's SunLight); false = the single shadow box that follows the player. */
   cascades: boolean;
   /** Reflections and fill light rendered from each sector's own sky; false = the neutral studio room. */
@@ -45,10 +47,10 @@ export interface QualityDef {
 
 /** `high` is the default and is aimed at an RTX 5060 Laptop (8 GB). */
 export const QUALITY: Record<Quality, QualityDef> = {
-  low: { label: 'Low', post: false, msaa: 0, aoScale: 0.5, aoSamples: 8, lights: 3, maxPixelRatio: 1, surfaceDetail: false, cascades: false, sectorEnv: false, hdrSky: false, heightFog: false, lightVolume: false, shafts: false, spotShadows: 0, fxDetail: false, decals: 28, preset: { ao: false, bloom: 0, shadows: 'low' } },
-  medium: { label: 'Medium', post: true, msaa: 2, aoScale: 0.5, aoSamples: 8, lights: 4, maxPixelRatio: 1.25, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 0, fxDetail: true, decals: 64, preset: { ao: true, bloom: 0.6, shadows: 'medium' } },
-  high: { label: 'High', post: true, msaa: 4, aoScale: 0.5, aoSamples: 16, lights: 8, maxPixelRatio: 2, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 1, fxDetail: true, decals: 128, preset: { ao: true, bloom: 0.6, shadows: 'high' } },
-  ultra: { label: 'Ultra', post: true, msaa: 4, aoScale: 1, aoSamples: 16, lights: 12, maxPixelRatio: 2, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 2, fxDetail: true, decals: 192, preset: { ao: true, bloom: 0.6, shadows: 'high' } },
+  low: { label: 'Low', post: false, msaa: 0, aoScale: 0.5, aoSamples: 8, lights: 3, maxPixelRatio: 1, surfaceDetail: false, cascades: false, sectorEnv: false, hdrSky: false, heightFog: false, lightVolume: false, shafts: false, spotShadows: 0, levelDetail: false, fxDetail: false, decals: 28, preset: { ao: false, bloom: 0, shadows: 'low' } },
+  medium: { label: 'Medium', post: true, msaa: 2, aoScale: 0.5, aoSamples: 8, lights: 4, maxPixelRatio: 1.25, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 0, levelDetail: true, fxDetail: true, decals: 64, preset: { ao: true, bloom: 0.6, shadows: 'medium' } },
+  high: { label: 'High', post: true, msaa: 4, aoScale: 0.5, aoSamples: 16, lights: 8, maxPixelRatio: 2, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 1, levelDetail: true, fxDetail: true, decals: 128, preset: { ao: true, bloom: 0.6, shadows: 'high' } },
+  ultra: { label: 'Ultra', post: true, msaa: 4, aoScale: 1, aoSamples: 16, lights: 12, maxPixelRatio: 2, surfaceDetail: true, cascades: true, sectorEnv: true, hdrSky: true, heightFog: true, lightVolume: true, shafts: true, spotShadows: 2, levelDetail: true, fxDetail: true, decals: 192, preset: { ao: true, bloom: 0.6, shadows: 'high' } },
 };
 
 /** Sun shadows per level: map size and half-extent (m) of the single box; size per cascade and reach (m) of the cascades. */

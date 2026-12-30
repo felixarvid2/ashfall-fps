@@ -1328,7 +1328,7 @@ const signs: SignDef[] = [
   { pos: V(-62, 3.2, 47.6), yaw: 0, width: 4, height: 1.3, style: 'scrawl', lines: ['ROUTE 7', 'THE GROUND MOVES OUT THERE.', 'DO NOT STAND STILL.'] },
   { pos: V(-94, 4.4, 46.6), yaw: 0, width: 4.5, height: 1.4, style: 'warning', lines: ['CINDER FLATS', 'NO WALLS. NO COVER. NO RESCUE.'] },
   { pos: V(-60, 3.2, -150.4), yaw: 0, width: 4, height: 1.3, style: 'stencil', lines: ['ROUTE 7 - REFINERY GATE 9', 'RELAY APPROACH AHEAD'] },
-  { pos: V(-6.5, 1.5, 6), yaw: Math.PI / 2, width: 3, height: 1.2, style: 'scrawl', lines: ['LINE 5 RUNNING BACKWARDS', 'SINCE TUESDAY. NOBODY KNOWS WHY.'] },
+  { pos: V(-3.47, 1.8, 6), yaw: Math.PI / 2, width: 3, height: 1.2, style: 'scrawl', lines: ['LINE 5 RUNNING BACKWARDS', 'SINCE TUESDAY. NOBODY KNOWS WHY.'] },
   { pos: V(0, 3.6, -0.7), yaw: 0, width: 5, height: 1.6, style: 'warning', lines: ['SLAG FIELDS', 'VENTS CYCLE - WATCH THE GLOW'] },
   { pos: V(-9, 2.6, -64), yaw: Math.PI / 2, width: 3, height: 1.2, style: 'warning', lines: ['VENT 3', 'STAND CLEAR WHEN GLOWING'] },
   { pos: V(37.5, 2.6, -64), yaw: -Math.PI / 2, width: 3, height: 1.2, style: 'warning', lines: ['VENT 4', 'STEAM - 1.5 S WARNING'] },

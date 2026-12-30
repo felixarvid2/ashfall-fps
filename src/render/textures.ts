@@ -226,3 +226,185 @@ export function makeHueEmissive(
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
+
+/** Cells of the level decal atlas, 4 x 4 from the top left. */
+export const DECAL_CELLS = {
+  line: 0, hazard: 1, number: 2, arrow: 3,
+  stencil: 4, soot: 5, sootUp: 6, rustLeak: 7,
+  darkLeak: 8, tyre: 9, oil: 10, cracks: 11,
+  keepClear: 12, sector: 13, drips: 14, wash: 15,
+} as const;
+export type DecalCell = keyof typeof DECAL_CELLS;
+
+/** Paint, soot, leaks and tracks for the static level decals, on transparency (1024 px). Seeded: same every load. */
+export function makeDecalAtlas(): THREE.CanvasTexture {
+  const S = 256;
+  const [c, g] = canvas(S * 4, S * 4);
+  let seed = 7411;
+  const rnd = (): number => (seed = (Math.imul(seed, 48271) >>> 0) % 2147483647) / 2147483647;
+  const between = (a: number, b: number) => a + rnd() * (b - a);
+  const blob = (x: number, y: number, rx: number, ry: number, rgb: string, a: number): void => {
+    g.save();
+    g.translate(x, y);
+    g.scale(rx, ry);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gr.addColorStop(0, `rgba(${rgb},${a})`);
+    gr.addColorStop(0.55, `rgba(${rgb},${a * 0.6})`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  };
+  /** Flakes paint away. */
+  const wear = (n: number, size: number): void => {
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < n; i++) blob(rnd() * S, rnd() * S, between(1, size), between(1, size * 0.6), '0,0,0', between(0.5, 1));
+    g.globalCompositeOperation = 'source-over';
+  };
+  const cell = (name: DecalCell, draw: () => void): void => {
+    const i = DECAL_CELLS[name];
+    g.save();
+    g.translate((i % 4) * S, Math.floor(i / 4) * S);
+    g.beginPath();
+    g.rect(4, 4, S - 8, S - 8);
+    g.clip();
+    draw();
+    g.restore();
+  };
+  const text = (lines: string[], size: number, colour: string): void => {
+    g.fillStyle = colour;
+    g.font = `700 ${size}px "Rajdhani", "Arial Narrow", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    lines.forEach((l, i) => g.fillText(l, S / 2, S / 2 + (i - (lines.length - 1) / 2) * size, S - 24));
+    // stencil bridges
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#000';
+    for (let x = 40; x < S; x += 58) g.fillRect(x, 0, 4, S);
+    g.globalCompositeOperation = 'source-over';
+  };
+  cell('line', () => {
+    g.fillStyle = 'rgba(176,128,30,0.85)';
+    g.fillRect(0, 98, S, 60);
+    wear(260, 14);
+  });
+  cell('hazard', () => {
+    g.fillStyle = 'rgba(20,16,12,0.85)';
+    g.fillRect(0, 70, S, 116);
+    g.fillStyle = 'rgba(178,130,26,0.9)';
+    for (let x = -130; x < S; x += 64) {
+      g.beginPath();
+      g.moveTo(x, 186);
+      g.lineTo(x + 32, 186);
+      g.lineTo(x + 148, 70);
+      g.lineTo(x + 116, 70);
+      g.fill();
+    }
+    wear(320, 16);
+  });
+  const paint = 'rgba(182,172,152,0.55)';
+  cell('number', () => {
+    text(['07'], 190, paint);
+    wear(420, 16);
+  });
+  cell('arrow', () => {
+    g.fillStyle = paint;
+    g.beginPath();
+    for (const [x, y] of [[128, 20], [218, 128], [162, 128], [162, 236], [94, 236], [94, 128], [38, 128]] as const) g.lineTo(x, y);
+    g.fill();
+    wear(240, 14);
+  });
+  cell('stencil', () => {
+    text(['BAY 3', 'SLAGWIRE'], 58, paint);
+    wear(420, 12);
+  });
+  cell('soot', () => {
+    for (let i = 0; i < 26; i++) blob(128 + between(-60, 60), 128 + between(-60, 60), between(16, 62), between(16, 56), '14,10,8', between(0.12, 0.34));
+  });
+  cell('sootUp', () => {
+    for (let i = 0; i < 44; i++) {
+      const t = rnd();
+      blob(128 + between(-1, 1) * (20 + 70 * t), 236 - t * 200, between(14, 40), between(20, 54), '12,9,7', 0.34 * (1 - t * 0.75));
+    }
+  });
+  const streaks = (rgb: string, n: number): void => {
+    for (let i = 0; i < n; i++) {
+      const x = 128 + between(-1, 1) * between(0, 84), len = between(40, 230), w = between(2, 12);
+      const gr = g.createLinearGradient(0, 8, 0, 8 + len);
+      gr.addColorStop(0, `rgba(${rgb},${between(0.25, 0.6)})`);
+      gr.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = gr;
+      g.fillRect(x, 8, w, len);
+    }
+    blob(128, 14, 90, 16, rgb, 0.5);
+  };
+  cell('rustLeak', () => streaks('86,38,12', 34));
+  cell('darkLeak', () => streaks('10,14,10', 30));
+  cell('tyre', () => {
+    // two treads running down the cell; tiles end to end
+    for (const x of [46, 176]) {
+      g.fillStyle = 'rgba(22,15,10,0.28)';
+      g.fillRect(x, 0, 34, S);
+      g.fillStyle = 'rgba(14,10,7,0.5)';
+      for (let y = 0; y < S; y += 16) {
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x + 17, y + 8);
+        g.lineTo(x + 34, y);
+        g.lineTo(x + 34, y + 6);
+        g.lineTo(x + 17, y + 14);
+        g.lineTo(x, y + 6);
+        g.fill();
+      }
+    }
+    wear(70, 18);
+  });
+  cell('oil', () => {
+    blob(128, 128, 62, 48, '8,6,4', 0.85);
+    for (let i = 0; i < 40; i++) {
+      const a = rnd() * 6.283, r = between(30, 108);
+      blob(128 + Math.cos(a) * r, 128 + Math.sin(a) * r * 0.8, between(3, 16), between(3, 13), '10,7,5', between(0.4, 0.8));
+    }
+  });
+  cell('cracks', () => {
+    g.strokeStyle = 'rgba(12,8,6,0.8)';
+    for (let k = 0; k < 6; k++) {
+      let x = 128, y = 128, a = (k / 6) * 6.283 + rnd();
+      for (let i = 0; i < 9; i++) {
+        g.lineWidth = Math.max(1, 4.5 - i * 0.45);
+        g.beginPath();
+        g.moveTo(x, y);
+        a += between(-0.7, 0.7);
+        x += Math.cos(a) * 13;
+        y += Math.sin(a) * 13;
+        g.lineTo(x, y);
+        g.stroke();
+      }
+    }
+  });
+  cell('keepClear', () => {
+    text(['KEEP', 'CLEAR'], 92, 'rgba(182,134,34,0.85)');
+    wear(220, 11);
+  });
+  cell('sector', () => {
+    g.strokeStyle = paint;
+    g.lineWidth = 9;
+    g.strokeRect(22, 58, 212, 140);
+    text(['SECTOR C', 'LINE 2'], 50, paint);
+    wear(220, 10);
+  });
+  cell('drips', () => {
+    for (let i = 0; i < 90; i++) blob(between(20, 236), between(20, 236), between(2, 13), between(2, 11), '12,9,7', between(0.3, 0.75));
+  });
+  cell('wash', () => {
+    // grime rising from the foot of a wall; runs edge to edge
+    const gr = g.createLinearGradient(0, S, 0, 0);
+    gr.addColorStop(0, 'rgba(36,23,13,0.62)');
+    gr.addColorStop(0.4, 'rgba(36,23,13,0.24)');
+    gr.addColorStop(0.9, 'rgba(36,23,13,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+    wear(110, 26);
+  });
+  return finish(c);
+}

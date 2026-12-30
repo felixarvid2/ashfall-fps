@@ -6,6 +6,8 @@ import type { AssetLibrary } from './assets';
 import { ASSETS } from '../content/assets';
 import type { Fx } from './fx';
 import { PropBatcher } from './propBatch';
+import { boxMatrix, chamferedBoxGeometry, edgeWidths } from './boxForm';
+import { LevelDressing } from './levelDressing';
 import { VaultLights } from './vaultLights';
 import { Shafts, selectShaftLamps, type ShaftDef } from './shafts';
 import { columnGeometry, makeBeamMaterial, makeEmberPitMaterial, makeFlameMaterial } from './shaders';
@@ -75,11 +77,6 @@ const RACK_GUN_LEN = 0.9;
 const RACK_GUN_Y = 0.78;
 const RACK_GUN_Z = 0.12;
 
-function boxMatrix(b: BoxDef): THREE.Matrix4 {
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(b.pitch ?? 0, b.yaw ?? 0, 0, 'YXZ'));
-  return new THREE.Matrix4().compose(new THREE.Vector3(b.pos.x, b.pos.y, b.pos.z), q, new THREE.Vector3(1, 1, 1));
-}
-
 /**
  * Box geometry with meter-scaled UVs (world-ish tiling) already transformed to world space. `aEdge` is each
  * vertex's height above the box bottom and depth below its top (the surface shader's grime follows them).
@@ -136,6 +133,8 @@ interface VentObj {
 
 interface GateObj {
   mesh: THREE.Mesh;
+  /** Slab geometry without and with chamfers. */
+  geos: [THREE.BufferGeometry, THREE.BufferGeometry];
   pos: { x: number; y: number; z: number };
   /** Meshy door models sitting on this gate (one per face that is dressed); they replace the plain slab visually. */
   props?: THREE.Object3D[];
@@ -180,10 +179,14 @@ export class LevelView {
   private uTime = { value: 0 };
   private spots = new VaultLights();
   private shafts = new Shafts();
+  private dressing = new LevelDressing();
   private shaftDefs: ShaftDef[] = [];
 
   private batcher: PropBatcher;
   private surfaceDetail = true;
+  private detail = true;
+  /** Meshes with a plain and a chamfered geometry; `low` draws the plain one. */
+  private shaped: { mesh: THREE.Mesh; geos: [THREE.BufferGeometry, THREE.BufferGeometry] }[] = [];
   private scenery: THREE.Object3D[] = [];
   /** Far-off pipework the photographed sky's own skyline replaces, and the ridges that come with that sky. */
   private drawnSkyOnly = new Set<THREE.Object3D>();
@@ -192,7 +195,7 @@ export class LevelView {
 
   constructor(private assets: AssetLibrary, private fx: Fx) {
     this.batcher = new PropBatcher(assets);
-    this.group.add(this.spots.group, this.shafts.group);
+    this.group.add(this.spots.group, this.shafts.group, this.dressing.group);
   }
 
   /** Normal/ORM maps and the grime shader on box surfaces; off = plain albedo (quality 'low'). */
@@ -231,9 +234,16 @@ export class LevelView {
 
   /** Light shafts and shadowed spot lights for the current quality level. */
   setLighting(q: QualityDef): void {
+    this.setDetail(q.levelDetail);
     this.shafts.enabled = q.shafts;
     this.hdrSky = q.hdrSky;
     this.spots.setCount(q.spotShadows);
+  }
+
+  private setDetail(on: boolean): void {
+    this.detail = on;
+    for (const s of this.shaped) s.mesh.geometry = s.geos[on ? 1 : 0];
+    this.dressing.group.visible = on;
   }
 
   /** How far from the player props can cast into the sun's shadow map (half-extent of the map, m). */
@@ -249,13 +259,17 @@ export class LevelView {
     this.scenery = [];
     this.drawnSkyOnly.clear();
     this.ridges = null;
+    this.dressing.clear();
     this.group.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && m.geometry && !m.userData.sharedGeo) m.geometry.dispose();
     });
     this.group.clear();
+    // the geometry not currently shown was not reached by the traversal
+    for (const s of this.shaped) for (const g of s.geos) g.dispose();
+    this.shaped = [];
     // the spot lights never leave the scene: their count is part of every lit shader
-    this.group.add(this.spots.group, this.shafts.group);
+    this.group.add(this.spots.group, this.shafts.group, this.dressing.group);
     this.gates = [];
     this.vents = [];
     this.caches.clear();
@@ -494,6 +508,8 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     this.buildExtraction(level);
     this.spots.setLevel(level, this.assets);
     this.buildShafts(level);
+    this.dressing.build(level, { material: (m) => this.material(m), tile: (m) => SURF[m].tile });
+    this.setDetail(this.detail);
   }
 
   /** Dusty air where a light means something. Grow lamps, floodlights, hot slag and the relay beacon. */
@@ -533,12 +549,14 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
 
   // ------------------------------------------------------------- boxes
   private buildBoxes(level: LevelDef): void {
-    const byMat = new Map<string, THREE.BufferGeometry[]>();
+    const byMat = new Map<string, [THREE.BufferGeometry[], THREE.BufferGeometry[]]>();
+    const widths = edgeWidths(level.boxes);
     for (let bi = 0; bi < level.boxes.length; bi++) {
       const b = level.boxes[bi];
       if (b.mat === 'invisible') continue;
       const def = SURF[b.mat];
       const geo = boxGeometry(b, def.tile);
+      const bevelled = chamferedBoxGeometry(b, def.tile, widths[bi]);
       const locks = !!b.gateLocksOn?.length;
       if (b.gateOpensAfter || b.gateClosesOn || locks) {
         const mesh = new THREE.Mesh(geo, this.material(b.mat));
@@ -547,27 +565,33 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         this.group.add(mesh);
         const key = b.id ?? `gate${bi}`;
         const keys = [key, b.gateOpensAfter, b.gateClosesOn].filter((k): k is string => !!k);
-        const gate: GateObj = { mesh, pos: b.pos, keys, key, opensAfter: !!b.gateOpensAfter, locks, everOpen: false, lamps: [], lockMat: null };
+        this.shaped.push({ mesh, geos: [geo, bevelled] });
+        const gate: GateObj = { mesh, geos: [geo, bevelled], pos: b.pos, keys, key, opensAfter: !!b.gateOpensAfter, locks, everOpen: false, lamps: [], lockMat: null };
         if (locks) this.buildGateLamps(gate, b);
         this.gates.push(gate);
         // hazard trim on gates so they read as barriers
         continue;
       }
       let arr = byMat.get(b.mat);
-      if (!arr) byMat.set(b.mat, (arr = []));
-      arr.push(geo);
+      if (!arr) byMat.set(b.mat, (arr = [[], []]));
+      arr[0].push(geo);
+      arr[1].push(bevelled);
     }
-    for (const [m, geos] of byMat) {
-      const merged = mergeGeometries(geos, false);
-      for (const g of geos) g.dispose();
-      if (!merged) continue;
-      merged.computeBoundingSphere();
+    for (const [m, sets] of byMat) {
+      const geos = sets.map((set) => {
+        const merged = mergeGeometries(set, false)!;
+        for (const g of set) g.dispose();
+        merged.computeBoundingSphere();
+        return merged;
+      }) as [THREE.BufferGeometry, THREE.BufferGeometry];
+      const merged = geos[0];
       const mesh = new THREE.Mesh(merged, this.material(m as Exclude<SurfaceMat, 'invisible'>));
       mesh.castShadow = m !== 'water';
       mesh.receiveShadow = true;
       if (m === 'water') mesh.renderOrder = 1;
       mesh.name = `level:${m}`;
       this.group.add(mesh);
+      this.shaped.push({ mesh, geos });
     }
   }
 
@@ -694,11 +718,12 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         (best.props ??= []).push(b.obj);
         if (b.backed && !best.backed) {
           best.backed = true;
-          const g = best.mesh.geometry;
-          g.computeBoundingBox();
-          const c = g.boundingBox!.getCenter(new THREE.Vector3());
-          const size = g.boundingBox!.getSize(new THREE.Vector3());
-          g.translate(-c.x, -c.y, -c.z).scale(size.x < size.z ? 0.2 : 1, 1, size.x < size.z ? 1 : 0.2).translate(c.x, c.y, c.z);
+          for (const g of best.geos) {
+            g.computeBoundingBox();
+            const c = g.boundingBox!.getCenter(new THREE.Vector3());
+            const size = g.boundingBox!.getSize(new THREE.Vector3());
+            g.translate(-c.x, -c.y, -c.z).scale(size.x < size.z ? 0.2 : 1, 1, size.x < size.z ? 1 : 0.2).translate(c.x, c.y, c.z);
+          }
         }
       }
     }
@@ -1077,6 +1102,7 @@ float an(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     const time = frame.time;
     const camPos = camera.position;
     this.batcher.update(camera);
+    this.dressing.update(camPos, this.batcher.sealed);
     // deep inside the Vaults none of the outdoor skyline can be seen
     for (const o of this.scenery) o.visible = !this.batcher.sealed && !(this.hdrSky && this.drawnSkyOnly.has(o));
     if (this.ridges) this.ridges.visible = this.hdrSky && !this.batcher.sealed;
