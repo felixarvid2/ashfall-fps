@@ -1,5 +1,5 @@
 /** Screens of the graphics benchmark: a small progress box while it runs, then the result panel. */
-import type { BenchResult } from '../game/benchReport';
+import { lightingSummary, type BenchResult } from '../game/benchReport';
 import { el } from './dom';
 
 export function buildBenchProgress(cancel: () => void): { root: HTMLElement; label: HTMLElement } {
@@ -28,6 +28,8 @@ export function buildBenchResult(r: BenchResult, report: string, close: () => vo
     `Canvas ${r.buffer.width}×${r.buffer.height}, 3D frame ${r.frame.width}×${r.frame.height} · quality ${r.quality}, render scale ${r.renderScale}, AO ${r.ao ? 'on' : 'off'}, bloom ${r.bloom}, shadows ${r.shadows}`,
     panel,
   );
+  const lighting = lightingSummary(r.quality, r.shadows);
+  if (lighting) el('div', 'sw-bench-note', `Lighting: ${lighting}`, panel);
 
   const table = el('table', 'sw-bench-table', undefined, panel);
   const head = el('tr', undefined, undefined, table);
