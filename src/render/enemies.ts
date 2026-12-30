@@ -6,7 +6,9 @@ import { ASSETS } from '../content/assets';
 import type { AssetLibrary } from './assets';
 import { columnGeometry, makeFlameMaterial } from './shaders';
 import { EnemyFx } from './enemyFx';
-import { BORROWS, CLIP_VARIANTS, pickVariant, retargetClip, type Variants } from './enemyClips';
+import { dissolveProgress, makeDissolve, patchDissolve, type Dissolve } from './dissolve';
+import { BORROWS, CLIP_VARIANTS, pickVariant, retargetClip, variantIndex, type Variants } from './enemyClips';
+import { HOUND_POSTURES, SKIN_POSTURE, postureClip, stridePhase, type PostureStyle } from './posture';
 import { ASH_BOMBARD, ASH_LANCER, COLOSSUS, CRUCIBLE_SOW, MATRIARCH, SLAG_FOREMAN, WARDEN } from '../content/enemies';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeGlowTexture, makeRingTexture } from './textures';
@@ -151,6 +153,7 @@ class EnemyInst {
   current: Logical | null = null;
   mats: THREE.Material[] = [];
   flash = { value: new THREE.Vector3() };
+  dissolve: Dissolve;
   lastPos = new THREE.Vector3();
   speed = 0;
   accDt = 0;
@@ -182,6 +185,13 @@ class EnemyInst {
   variants: { attack: (THREE.AnimationAction | null)[]; hit: (THREE.AnimationAction | null)[]; death: (THREE.AnimationAction | null)[]; walk: (THREE.AnimationAction | null)[]; run: (THREE.AnimationAction | null)[] } = { attack: [], hit: [], death: [], walk: [], run: [] };
   gait: { walk: { action: THREE.AnimationAction; rate: number } | null; run: { action: THREE.AnimationAction; rate: number } | null } = { walk: null, run: null };
   picked: { attack: { action: THREE.AnimationAction; at: number } | null; hit: THREE.AnimationAction | null; death: { action: THREE.AnimationAction; speed: number } | null } = { attack: null, hit: null, death: null };
+  /** Additive carriage (posture.ts): built per style, the one in use, and how strongly it shows. */
+  carriage: { style: PostureStyle; carry: THREE.AnimationAction; step: THREE.AnimationAction | null }[] = [];
+  posture: EnemyInst['carriage'][number] | null = null;
+  poseWeight = 0;
+  /** Where in its cycle this one's gait starts, and how much smaller and quicker (or the reverse) it is. */
+  phase = 0;
+  stride = 1;
   /** Boss core glow and ground telegraphs (lane / cone). */
   core: THREE.Sprite | null = null;
   coreBack: THREE.Sprite | null = null;
@@ -199,7 +209,9 @@ class EnemyInst {
   scythe: THREE.Mesh | null = null;
   sweepArc: THREE.Mesh | null = null;
   open = 0;
-  constructor(public kind: EnemyKind, public cfg: KindCfg) {}
+  constructor(public kind: EnemyKind, public cfg: KindCfg) {
+    this.dissolve = makeDissolve(kind, cfg.height);
+  }
 }
 
 const arcGeoCache = new Map<number, THREE.BufferGeometry>();
@@ -218,6 +230,11 @@ export class EnemiesView {
   private frameCount = 0;
   private coneGeo = columnGeometry(0.12, 0.95, 18, 6).rotateX(-Math.PI / 2);
   private fx = new EnemyFx();
+  /** The frame goes to an HDR target (Medium and up), where corpses dissolve. Read off the draw itself. */
+  private hdr = false;
+  private readonly noteTarget = (r: THREE.WebGLRenderer): void => {
+    this.hdr = r.getRenderTarget() !== null;
+  };
 
   setFlashIntensity(k: number): void {
     this.fx.flashScale = 0.4 + 0.6 * k;
@@ -283,6 +300,7 @@ export class EnemiesView {
           e.extra.set(key, a);
         }
         this.buildVariants(e, cfg.asset, root, byName);
+        this.buildCarriage(e, cfg.asset, root);
       }
     } else {
       root = this.assets.makeStatic(cfg.asset, cfg.height, { lod: true, cloneMaterials: true });
@@ -301,6 +319,7 @@ export class EnemiesView {
       e.meshes.push(m);
       m.castShadow = true;
       m.receiveShadow = false;
+      m.onBeforeRender = this.noteTarget;
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       for (const mat of mats) {
         if (seen.has(mat)) continue;
@@ -309,7 +328,8 @@ export class EnemiesView {
           const u = e.flash;
           mat.onBeforeCompile = (sh) => {
             sh.uniforms.uFlash = u;
-            sh.fragmentShader = 'uniform vec3 uFlash;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += uFlash;\n${RIM_GLSL}`);
+            patchDissolve(sh, e.dissolve, m.geometry, `  totalEmissiveRadiance += uFlash;\n${RIM_GLSL}`);
+            sh.fragmentShader = 'uniform vec3 uFlash;\n' + sh.fragmentShader;
           };
           mat.customProgramCacheKey = () => 'enemyflash';
           e.mats.push(mat);
@@ -365,9 +385,60 @@ export class EnemiesView {
     e.variants.run = (table.run ?? []).map((v) => loop(v.clip));
   }
 
+  private postureClips = new Map<string, { style: PostureStyle; carry: THREE.AnimationClip; step: THREE.AnimationClip | null }[]>();
+
+  /** Additive carriage clips for the skins and hounds that have them. Needs the rig in its rest pose. */
+  private buildCarriage(e: EnemyInst, asset: string, root: THREE.Object3D): void {
+    let clips = this.postureClips.get(asset);
+    if (!clips) {
+      const skin = SKIN_POSTURE[asset];
+      const styles = skin ? [skin] : e.kind === 'hound' || e.kind === 'root_hound' ? HOUND_POSTURES : [];
+      clips = styles.map((style, i) => ({
+        style,
+        carry: postureClip(`carry${i}`, root, style.carry.seconds, style.carry.bones),
+        step: style.step ? postureClip(`step${i}`, root, 1, style.step) : null,
+      }));
+      this.postureClips.set(asset, clips);
+    }
+    e.carriage = clips.map((c) => ({ style: c.style, carry: e.mixer!.clipAction(c.carry), step: c.step ? e.mixer!.clipAction(c.step) : null }));
+  }
+
+  /** Picks this id's carriage and, for skins and hounds with one, its place in the stride. */
+  private startCarriage(e: EnemyInst): void {
+    const hash = Math.imul(e.id + 1, 0x2c1b3c6d) >>> 0;
+    const hound = e.kind === 'hound' || e.kind === 'root_hound';
+    e.posture = e.carriage[pickVariant(e.id, Math.max(0, e.carriage.length - 1), 'walk')] ?? null;
+    e.phase = e.posture ? (hash >>> 24) / 256 : 0;
+    // A few percent smaller with a quicker step, or the reverse, so the paws still keep pace with the ground.
+    e.stride = hound ? 1 + (((hash >>> 8) & 255) / 255 - 0.5) * 0.1 : 1;
+    e.model.children[0]!.scale.setScalar(e.stride);
+    e.poseWeight = 1;
+    const p = e.posture;
+    if (!p) return;
+    p.carry.reset().play();
+    p.carry.time = e.phase * p.carry.getClip().duration;
+    if (p.step) {
+      p.step.reset().play();
+      p.step.timeScale = 0;
+    }
+  }
+
+  /** Shows the carriage while the enemy moves or waits; attacks, flinches and falls play as authored. */
+  private updateCarriage(e: EnemyInst, st: EnemyRenderState, dt: number): void {
+    const p = e.posture;
+    if (!p) return;
+    const free = st.state === 'advance' || st.state === 'flank' || st.state === 'recover' || st.state === 'spawning';
+    e.poseWeight += ((free ? 1 : 0) - e.poseWeight) * Math.min(1, dt * 8);
+    p.carry.setEffectiveWeight(e.poseWeight);
+    if (!p.step) return;
+    const gait = e.current === 'walk' || e.current === 'run' ? e.curAction : null;
+    p.step.setEffectiveWeight(gait ? e.poseWeight : 0);
+    if (gait) p.step.time = stridePhase(gait.getClip().name, gait.time / gait.getClip().duration);
+  }
+
   private pickVariants(e: EnemyInst): void {
     const table: Variants = CLIP_VARIANTS[e.cfg.asset] ?? {};
-    const a = pickVariant(e.id, e.variants.attack.length, 'attack') - 1;
+    const a = variantIndex(e.id, e.variants.attack.length, 'attack', table.signature);
     const h = pickVariant(e.id, e.variants.hit.length, 'hit') - 1;
     const d = pickVariant(e.id, e.variants.death.length, 'death') - 1;
     const attack = e.variants.attack[a];
@@ -378,7 +449,7 @@ export class EnemiesView {
       death: death ? { action: death, speed: table.death![d]!.speed } : null,
     };
     const gait = (kind: 'walk' | 'run') => {
-      const i = pickVariant(e.id, e.variants[kind].length, kind) - 1;
+      const i = variantIndex(e.id, e.variants[kind].length, kind, table.signature);
       const action = e.variants[kind][i];
       return action ? { action, rate: table[kind]![i]!.rate } : null;
     };
@@ -483,6 +554,7 @@ export class EnemiesView {
         e.shieldDrop = 0;
         e.open = 0;
         e.group.scale.setScalar(1);
+        e.dissolve.uDissolve.value = 0;
         e.lastPos.set(st.pos.x, st.pos.y, st.pos.z);
         e.speed = 0;
         e.current = null;
@@ -490,6 +562,7 @@ export class EnemiesView {
         e.lastState = '';
         e.mixer?.stopAllAction();
         e.actions.forEach((a) => a.reset());
+        if (e.mixer) this.startCarriage(e);
         this.live.set(st.id, e);
       }
       this.updateOne(e, st, dt, time, camera);
@@ -515,6 +588,8 @@ export class EnemiesView {
   private play(e: EnemyInst, logical: Logical, fade = 0.15, timeScale = 1, restart = false): THREE.AnimationAction | null {
     const gait = logical === 'walk' || logical === 'run' ? e.gait[logical] : null;
     if (gait) timeScale *= gait.rate;
+    if (logical === 'walk' || logical === 'run') timeScale /= e.stride;
+    else if (logical === 'idle') timeScale *= e.posture?.style.idleRate ?? 1;
     const a = gait?.action ?? e.actions.get(logical) ?? (logical === 'run' ? e.actions.get('walk') : undefined) ?? (logical === 'walk' ? e.actions.get('idle') : undefined);
     if (!a) return null;
     if (e.curAction === a && !restart) {
@@ -528,6 +603,7 @@ export class EnemiesView {
     if (restart || !a.isRunning()) {
       a.reset();
       a.play();
+      if (logical === 'walk' || logical === 'run') a.time = e.phase * a.getClip().duration;
     }
     if (prev && prev !== a) a.crossFadeFrom(prev, fade, false);
     else a.fadeIn(fade);
@@ -651,6 +727,7 @@ export class EnemiesView {
           a.timeScale = 0;
         }
       }
+      this.updateCarriage(e, st, dt);
       // mixer update throttle by distance
       e.accDt += dt;
       e.frameN++;
@@ -719,9 +796,11 @@ export class EnemiesView {
     }
     if (dead) {
       const f = st.fade;
-      sink = Math.max(sink, f * f * 1.1);
-      m.scale.setScalar(1 - f * 0.25);
+      // Where it dissolves the body barely sinks, so the burning edge is seen; otherwise it shrinks into the floor.
+      sink = Math.max(sink, f * f * (this.hdr ? 0.2 : 1.1));
+      if (!this.hdr) m.scale.setScalar(1 - f * 0.25);
     }
+    e.dissolve.uDissolve.value = dead ? dissolveProgress(st.fade) : 0;
     m.position.y -= sink;
 
     // shadows only for nearby enemies

@@ -18,6 +18,8 @@ export interface Variants {
   death?: readonly DeathVariant[];
   walk?: readonly GaitVariant[];
   run?: readonly GaitVariant[];
+  /** A signature set: attacks and gaits come from these lists only, never the rig's base clip. */
+  signature?: boolean;
 }
 
 const HOOK: AttackVariant = { clip: 'Left_Hook_from_Guard', at: 0.35 };
@@ -51,13 +53,36 @@ const ELITE: Variants = {
   death: [FALL_BACK, KNOCKED, BACKWARDS, FALL_FWD],
   walk: [{ clip: 'Limping_Walk_1_inplace', rate: 0.47 }, { clip: 'Walk_Fight_Forward_inplace', rate: 0.37 }, { clip: 'Limping_Walk_3_inplace', rate: 0.36 }],
 };
+// Three skins on one borrowed set, each with its own share of it (their carriage is in posture.ts). Gait rates are
+// the walker's foot-locked ones; the priest stands 2 m to the others' 1.75, so his longer stride steps less often.
+const TALL = 1.75 / 2;
+const PRIEST: Variants = {
+  ...WALKER, signature: true,
+  attack: [COMBO, SLASH_L, UPPER],
+  walk: [{ clip: 'Limping_Walk_2_inplace', rate: 1.6 * TALL }],
+  run: [{ clip: 'run_fast_2_inplace', rate: 0.75 * TALL }],
+};
+const ZEALOT: Variants = {
+  ...WALKER, signature: true,
+  attack: [FLURRY, HOOK, SLASH_R],
+  walk: [{ clip: 'Stumble_Walk_inplace', rate: 1 }],
+  run: [{ clip: 'Lean_Forward_Sprint_inplace', rate: 1.1 }, { clip: 'run_fast_7_inplace', rate: 1.5 }],
+};
+const MINER: Variants = {
+  ...WALKER, signature: true,
+  attack: [SLASH_R, UPPER, HOOK],
+  walk: [{ clip: 'Unsteady_Walk_inplace', rate: 1.55 }],
+  run: [{ clip: 'Run_02', rate: 1 }, { clip: 'Standard_Forward_Charge_inplace', rate: 1 }],
+};
 const BOSS: Variants = { death: [BACKWARDS] };
+
+export type VariantKey = Exclude<keyof Variants, 'signature'>;
 
 /**
  * Skins whose rigs are older than Meshy keeps them: they borrow the walker's clips, retargeted at load.
  * The heavies only borrow the falls (their arm swings would not suit the walker's).
  */
-export const BORROWS: Readonly<Record<string, { from: string; kinds: readonly (keyof Variants)[] }>> = {
+export const BORROWS: Readonly<Record<string, { from: string; kinds: readonly VariantKey[] }>> = {
   'meshy.enemies.smelter_priest': { from: 'enemy.walker', kinds: ['attack', 'hit', 'death', 'walk', 'run'] },
   'meshy.enemies.smelter_zealot': { from: 'enemy.walker', kinds: ['attack', 'hit', 'death', 'walk', 'run'] },
   'meshy.enemies.scorched_miner': { from: 'enemy.walker', kinds: ['attack', 'hit', 'death', 'walk', 'run'] },
@@ -69,9 +94,9 @@ export const CLIP_VARIANTS: Readonly<Record<string, Variants>> = {
   'enemy.walker': WALKER,
   'meshy.enemies.cinder_walker': WALKER,
   'meshy.enemies.slag_walker': WALKER,
-  'meshy.enemies.smelter_priest': WALKER,
-  'meshy.enemies.smelter_zealot': WALKER,
-  'meshy.enemies.scorched_miner': WALKER,
+  'meshy.enemies.smelter_priest': PRIEST,
+  'meshy.enemies.smelter_zealot': ZEALOT,
+  'meshy.enemies.scorched_miner': MINER,
   'meshy.enemies.fire_bloater': { death: WALKER.death },
   'meshy.enemies.slagborn': { death: WALKER.death },
   'meshy.enemies.vine_stalker': { attack: [SLASH_R, { clip: 'Charged_Upward_Slash', at: 0.4 }, UPPER, FLURRY], hit: FLINCH, death: [FALL_FWD, BACKWARDS, FALL_BACK], run: [{ clip: 'Lean_Forward_Sprint_inplace', rate: 0.72 }, { clip: 'run_fast_7_inplace', rate: 1 }] },
@@ -89,17 +114,22 @@ export const CLIP_VARIANTS: Readonly<Record<string, Variants>> = {
   'meshy.enemies.ash_bombard': BOSS,
 };
 
-const SALT: Record<keyof Variants, number> = { attack: 0x2545f491, hit: 0x6c8e9cf5, death: 0x1b873593, walk: 0x7f4a7c15, run: 0x0f1bbcdc };
+const SALT: Record<VariantKey, number> = { attack: 0x2545f491, hit: 0x6c8e9cf5, death: 0x1b873593, walk: 0x7f4a7c15, run: 0x0f1bbcdc };
 
 /**
  * Which alternate an instance uses in each category: 0 is the base clip, 1.. index the variant list. Hashed
  * apart from the walker skin pick, so every skin shows every clip.
  */
-export function pickVariant(id: number, options: number, category: keyof Variants): number {
+export function pickVariant(id: number, options: number, category: VariantKey): number {
   const salt = SALT[category];
   let h = Math.imul((id + 1) ^ salt, 0x9e3779b1) >>> 0;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
   return (h >>> 16) % (options + 1);
+}
+
+/** The list entry an instance uses, or -1 for the rig's base clip (never for a signature set). */
+export function variantIndex(id: number, length: number, category: VariantKey, signature = false): number {
+  return signature && length ? pickVariant(id, length - 1, category) : pickVariant(id, length, category) - 1;
 }
 
 /**

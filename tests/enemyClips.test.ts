@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ASSETS } from '../src/content/assets';
-import { BORROWS, CLIP_VARIANTS, pickVariant, retargetClip } from '../src/render/enemyClips';
+import { BORROWS, CLIP_VARIANTS, pickVariant, retargetClip, variantIndex } from '../src/render/enemyClips';
+import { postureClip, stridePhase } from '../src/render/posture';
 
 /** Animation names from the JSON chunk of a shipped GLB. */
 function clipNames(asset: string): Set<string> {
@@ -58,5 +59,41 @@ describe('enemy clip variants', () => {
     const q = new THREE.Quaternion().fromArray(rot!.values);
     expect(2 * Math.acos(q.w)).toBeCloseTo(0.7, 5); // 0.4 of motion on top of the 0.3 rest
     expect([...pos!.values].map((v) => +v.toFixed(3))).toEqual([0, 1, 0.4]);
+  });
+});
+
+describe('signature skins and posture', () => {
+  it('gives priest, zealot and miner gaits of their own, never the shared base', () => {
+    const skins = ['smelter_priest', 'smelter_zealot', 'scorched_miner'].map((s) => CLIP_VARIANTS[`meshy.enemies.${s}`]!);
+    const walks = skins.flatMap((v) => v.walk!.map((g) => g.clip));
+    const runs = skins.flatMap((v) => v.run!.map((g) => g.clip));
+    expect(new Set(walks).size).toBe(walks.length);
+    expect(new Set(runs).size).toBe(runs.length);
+    for (let id = 0; id < 100; id++) expect(variantIndex(id, 2, 'run', true)).toBeGreaterThanOrEqual(0);
+    expect(variantIndex(3, 1, 'walk', true)).toBe(0);
+    expect(variantIndex(3, 0, 'walk', true)).toBe(-1);
+  });
+
+  it('turns model-space offsets into each bone\'s own frame and skips missing bones', () => {
+    const root = new THREE.Group();
+    const bone = new THREE.Object3D();
+    bone.name = 'Spine';
+    bone.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    root.add(bone);
+    const clip = postureClip('p', root, 1, { Spine: () => [0.3, 0, 0], Missing: () => [1, 0, 0] });
+    expect(clip.tracks).toHaveLength(1);
+    expect(clip.blendMode).toBe(THREE.AdditiveAnimationBlendMode);
+    // applied after the bone's own rotation it must read as a bow about the model's X axis
+    const q = bone.quaternion.clone().multiply(new THREE.Quaternion().fromArray(clip.tracks[0]!.values));
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    expect(up.z).toBeCloseTo(Math.sin(0.3), 5);
+    expect(up.x).toBeCloseTo(0, 5);
+  });
+
+  it('counts the strides inside a gait clip, so a limp lands on every step', () => {
+    expect(stridePhase('Unsteady_Walk_inplace', 0.08)).toBeCloseTo(0);
+    expect(stridePhase('Unsteady_Walk_inplace', 0.08 + 1 / 3)).toBeCloseTo(0);
+    expect(stridePhase('other', 0.25)).toBe(0.25);
+    expect(stridePhase('Run_02', 0)).toBeCloseTo(0.32);
   });
 });

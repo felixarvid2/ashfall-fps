@@ -7,6 +7,7 @@ import { WEAPONS } from '../content/weapons';
 import type { AssetLibrary } from './assets';
 import { cloneMaterials } from './assets';
 import { makeFlashTexture, makeGlowTexture } from './textures';
+import { GUN_PROFILES, glowLevels, makeGunUniforms, patchGun, stepHeat, stepSoot, type GunUniforms } from './gunHeat';
 
 /** Per-weapon look: held length (m), asset, toe-in (rad, +left), accent colour, muzzle flash size and seconds. */
 interface Look {
@@ -60,6 +61,7 @@ interface Rig {
   cellBase: THREE.Vector3;
   glow?: THREE.Sprite;
   ring?: THREE.Mesh;
+  gun: GunUniforms;
   /** Built from the stand-in box because the model had not arrived. */
   placeholder: boolean;
 }
@@ -88,6 +90,10 @@ export class Viewmodel {
   private steam: { sprite: THREE.Sprite; life: number; max: number; vel: THREE.Vector3 }[] = [];
   private steamAcc = 0;
   private steamNext = 0;
+  /** Barrel heat and fouling per weapon, 0..1; fouling lasts the run. */
+  private heat = new Map<WeaponId, number>();
+  private soot = new Map<WeaponId, number>();
+  private levels: [number, number] = [0, 0];
 
   /** Drawn in its own scene: light it by the baked volume at the player's position. */
   readonly eye = new THREE.Vector3();
@@ -146,6 +152,23 @@ export class Viewmodel {
       this.scene.add(rig.root);
       this.rigs.set(id, rig);
     }
+  }
+
+  /** A new run starts with cold, clean weapons. */
+  reset(): void {
+    this.heat.clear();
+    this.soot.clear();
+  }
+
+  private updateHeat(vm: ViewmodelState, dt: number): void {
+    // Holstered weapons keep cooling.
+    for (const [id, h] of this.heat) if (id !== vm.weapon) this.heat.set(id, stepHeat(h, GUN_PROFILES[id], Infinity, dt));
+    const p = GUN_PROFILES[vm.weapon];
+    // Right after a swap the sim's sinceShot still belongs to the previous gun.
+    const since = vm.raise > 0.99 ? vm.sinceShot : Infinity;
+    const firing = vm.weapon === 'lumen_splicer' && vm.tethering ? 0 : since;
+    this.heat.set(vm.weapon, stepHeat(this.heat.get(vm.weapon) ?? 0, p, firing, dt));
+    this.soot.set(vm.weapon, stepSoot(this.soot.get(vm.weapon) ?? 0, p, firing, dt));
   }
 
   setAspect(a: number): void {
@@ -226,6 +249,7 @@ export class Viewmodel {
     const muzzle = new THREE.Object3D();
     muzzle.name = 'Muzzle';
     const mats: THREE.MeshStandardMaterial[] = [];
+    const gun = makeGunUniforms();
     const src = this.assets.rawClone(LOOK[id].asset);
     const L = LOOK[id].length;
     if (src) {
@@ -265,6 +289,7 @@ export class Viewmodel {
       });
       muzzle.position.set(box.min.x, n ? sy / n : 0, n ? sz / n : 0);
       src.add(muzzle);
+      this.patchSurface(id, src, box, gun);
       orient.add(src);
       orient.scale.setScalar(L / Math.max(0.1, box.max.x - box.min.x));
     } else {
@@ -299,7 +324,7 @@ export class Viewmodel {
       align();
     }
 
-    const rig: Rig = { id, root, pose, muzzle, pivot, mats, cellBase: new THREE.Vector3(), placeholder: !src };
+    const rig: Rig = { id, root, pose, muzzle, pivot, mats, cellBase: new THREE.Vector3(), placeholder: !src, gun };
     this.addCell(rig, id);
     // cold-chamber / charge glow at the muzzle tip
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeGlowTexture(), color: id === 'arc_scattergun' ? 0x90d0ff : id === 'coil_carbine' || id === 'service_emitter' ? 0xffb050 : LOOK[id].color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
@@ -308,6 +333,25 @@ export class Viewmodel {
     muzzle.add(glow);
     rig.glow = glow;
     return rig;
+  }
+
+  /** Heat glow and fouling in the model's own space; `src` must not have a parent yet. */
+  private patchSurface(id: WeaponId, src: THREE.Object3D, box: THREE.Box3, gun: GunUniforms): void {
+    const size = box.getSize(new THREE.Vector3());
+    const norm = new THREE.Matrix4().makeScale(1 / size.x, 1 / size.y, 1 / size.z).multiply(new THREE.Matrix4().makeTranslation(-box.min.x, -box.min.y, -box.min.z));
+    const done = new Set<THREE.Material>();
+    src.updateMatrixWorld(true);
+    src.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const toBox = new THREE.Matrix4().multiplyMatrices(norm, m.matrixWorld);
+      for (const x of Array.isArray(m.material) ? m.material : [m.material]) {
+        const sm = x as THREE.MeshStandardMaterial;
+        if (!sm.isMeshStandardMaterial || done.has(sm)) continue;
+        done.add(sm);
+        patchGun(sm, GUN_PROFILES[id], gun, toBox, size);
+      }
+    });
   }
 
   /** Branch weapons load with their branch: swap the stand-in for the model once it is there. */
@@ -468,6 +512,11 @@ export class Viewmodel {
       }
     }
     this.updateSteam(vm, dt, root, vent);
+
+    this.updateHeat(vm, dt);
+    const [a, b] = glowLevels(vm, this.heat.get(vm.weapon)!, this.levels);
+    rig.gun.uGlow.value.set(a, b);
+    rig.gun.uSoot.value = this.soot.get(vm.weapon)!;
 
     // muzzle flash
     if (vm.sinceShot < this.lastSinceShot - 0.0001) {

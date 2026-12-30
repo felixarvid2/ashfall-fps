@@ -183,6 +183,7 @@ export class GameRenderer {
   }
 
   resetRun(): void {
+    this.viewmodel?.reset();
     this.fx.reset();
     this.enemies.reset();
     this.emerge.reset();
