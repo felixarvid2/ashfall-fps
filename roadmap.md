@@ -41,7 +41,7 @@ De tre första kräver inga nya 3D-modeller och inga Meshy-krediter.
 ## Ramar
 
 - **Inga händer eller armar**, varken i modeller, konceptbilder eller kortbilder.
-- **De 542 permanenta Meshy-krediterna rörs inte.** Etapp 0–4 kräver ingen Meshy. Etapp 5 använder bara nya månadskrediter, efter ditt godkännande.
+- **De permanenta Meshy-krediterna (445 kvar) rörs inte utan ditt ja.** Etapp 0–4 kräver ingen Meshy. Till etapp 5 fick 97 permanenta krediter användas den 30 december.
 - **Texturer hålls på 1024 px.** Skärpan ska komma från detaljkartor och bättre material.
 - **Spelbarheten går först.** Fiender, varningsringar och attacker måste synas minst lika bra som i dag. `flashIntensity` ska även styra bloom från blixtar.
 - **Simuleringen ändras inte.** Allt utom kollisionsneutral dekor hör hemma i `src/render/`, så seeds och bottester ger samma resultat.
@@ -144,7 +144,7 @@ Ordning: värld → ambient occlusion → vapen → bloom → tonmappning och gr
 
 **Inte mätt:** bildtid på RTX 5060. Det behövs en körning av benchmarken innan antalet lampor, dekaler och påbyggnader kan låsas.
 
-## Etapp 5: Nya modeller (kräver godkännande)
+## Etapp 5: Nya modeller (klar)
 
 Görs sist. Bättre ljus och material lyfter alla befintliga modeller och visar vilka som faktiskt behöver bytas.
 
@@ -160,20 +160,20 @@ Görs sist. Bättre ljus och material lyfter alla befintliga modeller och visar 
 
 | Modell | Platser | Fel | Förslag | Krediter |
 |---|---|---|---|---|
-| `giant_crane` | 1, landmärke i slaggfälten | få trianglar, suddig textur | Meshy, stor | 36 |
-| `meridian_freighter` | 1, stort vrak i Cinder | kantig, suddig nära | Meshy, stor | 36 |
-| `crashed_lander` | 5 | svårt att se vad det är | Meshy | 21 |
-| `escape_pod` | 2 | knölig plåt | Meshy | 21 |
 | `water_tanker` | 3 | kantiga hjul och tank | skript | 0 |
 | `generator` | 2 | hoptryckt form | skript | 0 |
 | `cargo_crate`, `barricade` | 11 + 11 | godtagbara, syns ofta | skript | 0 |
 | `debris_rock`, `spore_feeder` | 8 + 4 | godtagbara | låt vara | 0 |
 
-**Kostnadsförslag: högst 160 krediter.** De fyra Meshy-modellerna kostar 114 krediter: 6 för konceptbilden och 15 eller 30 för modellen. Resten är marginal för omtag. Texturerna hålls på 1024 px och LOD:erna byggs här utan kostnad. Bara nya månadskrediter används, tidigast den 2 januari, och de 542 permanenta rörs inte.
+**Nya Meshy-modeller**
+- [x] **Kranen** i slaggfälten är hel, med ben, räcken och krok. Den gamla hade lösa bitar i luften.
+- [x] **Fraktskeppet** i Cinder har ett läsbart skrov med plåtar, öppen lucka och motor. Skrovet följer sin kollisionslåda och motorn sticker ut så högt att man kan gå under den.
+- [x] **Landaren** är ett utbränt vrak. Insidan är mörk, så att ingen siktar genom fönster där skotten ändå stoppas.
+- [x] **Räddningskapseln** ligger halvt begravd i aska och fyller sin kollisionslåda.
 
-- [x] Godkänt 2026-12-30.
-- [x] Konceptbilder för kranen och fraktskeppet (6 krediter).
-- [ ] De fyra 3D-modellerna, efter att månadskrediterna har förnyats den 2 januari.
+**Kostnad:** 108 krediter av högst 160. Efter ditt ja den 30 december togs 97 av dem från de permanenta krediterna, i stället för att vänta till den 2 januari. Texturerna är 1024 px.
+
+**Kvar att fundera på:** kranens ben har ingen kollision, så de ser ut som skydd men stoppar varken skott eller spelare. Så var det även med den gamla kranen.
 
 ## Inte nu
 
@@ -197,4 +197,4 @@ Etapp 0 och 1, och sedan etapp 2 enbart på **gården**. Gården är det första
 
 ## Att bestämma
 
-- **Får nästa månads Meshy-krediter användas till etapp 5?**
+- **Ska kranens ben få kollision?** De skulle bli skydd i slaggfälten, men det ändrar striden där.

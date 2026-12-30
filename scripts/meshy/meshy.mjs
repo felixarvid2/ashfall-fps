@@ -29,7 +29,7 @@ const LEDGER = path.join(DIR, 'ledger.jsonl');
 const BUDGETS = path.join(DIR, 'budgets.json');
 const STAGING = path.join(DIR, 'staging');
 const LOCK = path.join(DIR, '.submit.lock');
-const FLOOR = Number(process.env.MESHY_FLOOR ?? 545);
+const FLOOR = Number(process.env.MESHY_FLOOR ?? 448);
 const API = 'https://api.meshy.ai';
 const HEADERS = { Authorization: 'Bearer dummy', 'Content-Type': 'application/json' };
 

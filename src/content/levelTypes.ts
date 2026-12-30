@@ -65,6 +65,8 @@ export interface PropDef {
   /** Target height in meters (asset is uniformly scaled to it); default: manifest height. */
   height?: number;
   collider?: ColliderProxy | null;
+  /** Moves only the drawn model, in the prop's own axes (m), when its hull is not centred in its bounds. */
+  modelOffset?: { x: number; z: number };
 }
 
 export interface LaneDef {

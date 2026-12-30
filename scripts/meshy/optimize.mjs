@@ -31,6 +31,10 @@
  *   --height <m>        scale the model so its height (Y extent) is this many metres (static only)
  *   --scale <s>         uniform scale (static only; ignored when --height is given)
  *   --rotate-y <deg>    rotate about Y before scaling (static only), e.g. 90 or -90
+ *   --stretch x,y,z     per-axis factors on top of that scale (static only), to fit a model to its collision box
+ *   --tint r,g,b        multiply the base colour (linear), e.g. 0.4,0.38,0.35 to dirty a model that came out too clean
+ *   --fill x0,x1,y0,y1,z0,z1  add a soot-dark box (final metres) inside an open hull, so nobody sees through a model
+ *                       whose collision box stops shots
  *   --pivot <mode>      base (default for static: x/z centred, y min = 0) | center | none
  *   --tris <n>          simplify LOD0 to about n triangles first
  *   --lod-ratios a,b    LOD triangle ratios relative to LOD0, default 0.5,0.2
@@ -45,6 +49,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { compactPrimitive, dedup, getBounds, meshopt, prune, resample, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import * as THREE from 'three';
 
 function parseArgs(argv) {
   const o = { _: [] };
@@ -93,7 +98,7 @@ function nameMaterials(doc) {
 }
 
 /** Wrap scene roots in one node: rotate, scale, and place the pivot. */
-function placeStatic(doc, { height, scale, rotateYDeg, pivot }) {
+function placeStatic(doc, { height, scale, rotateYDeg, pivot, stretch = [1, 1, 1] }) {
   const scene = doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0];
   if (!scene) return;
   const rad = ((rotateYDeg ?? 0) * Math.PI) / 180;
@@ -112,7 +117,7 @@ function placeStatic(doc, { height, scale, rotateYDeg, pivot }) {
     const h = b.max[1] - b.min[1];
     if (h > 0) s = height / h;
   }
-  root.setScale([s, s, s]);
+  root.setScale(stretch.map((k) => k * s));
   b = getBounds(scene);
   if (pivot === 'none') return;
   const cx = (b.min[0] + b.max[0]) / 2;
@@ -120,6 +125,35 @@ function placeStatic(doc, { height, scale, rotateYDeg, pivot }) {
   const cy = pivot === 'center' ? (b.min[1] + b.max[1]) / 2 : b.min[1];
   const t = root.getTranslation();
   root.setTranslation([t[0] - cx, t[1] - cy, t[2] - cz]);
+}
+
+/** Append a box to the model's first primitive, every corner on the darkest texel its surface uses. */
+async function addFill(doc, [x0, x1, y0, y1, z0, z1]) {
+  const node = doc.getRoot().listNodes().find((n) => n.getMesh());
+  const prim = node.getMesh().listPrimitives()[0];
+  const uv = prim.getAttribute('TEXCOORD_0');
+  const { data, info } = await sharp(prim.getMaterial().getBaseColorTexture().getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let dark = [0, 0];
+  let least = Infinity;
+  for (let i = 0; i < uv.getCount(); i++) {
+    const [u, v] = uv.getElement(i, []);
+    const at = (Math.min(info.height - 1, Math.max(0, Math.floor(v * info.height))) * info.width + Math.min(info.width - 1, Math.max(0, Math.floor(u * info.width)))) * info.channels;
+    const sum = data[at] + data[at + 1] + data[at + 2];
+    if (sum < least) [least, dark] = [sum, [u, v]];
+  }
+  const inv = new THREE.Matrix4().fromArray(node.getWorldMatrix()).invert();
+  const box = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).applyMatrix4(inv);
+  const count = uv.getCount();
+  for (const name of prim.listSemantics()) {
+    const a = prim.getAttribute(name);
+    const src = { POSITION: box.attributes.position, NORMAL: box.attributes.normal }[name];
+    const n = a.getElementSize();
+    const out = new Float32Array((count + 24) * n);
+    for (let i = 0; i < count; i++) out.set(a.getElement(i, []), i * n);
+    for (let i = 0; i < 24; i++) out.set(src ? [src.getX(i), src.getY(i), src.getZ(i)] : name === 'TEXCOORD_0' ? dark : [1, 0, 0, 1].slice(0, n), (count + i) * n);
+    a.setNormalized(false).setArray(out);
+  }
+  prim.getIndices().setArray(Uint32Array.from([...prim.getIndices().getArray(), ...[...box.index.array].map((i) => i + count)]));
 }
 
 /**
@@ -358,10 +392,16 @@ export async function optimize(input, opts = {}) {
       scale: opts.scale ? Number(opts.scale) : undefined,
       rotateYDeg: opts['rotate-y'] ? Number(opts['rotate-y']) : 0,
       pivot: opts.pivot ?? 'base',
+      stretch: opts.stretch && String(opts.stretch).split(',').map(Number),
     });
   } else if (!skinned && (opts.height || opts.scale || opts['rotate-y'])) {
     placeStatic(doc, { height: opts.height && Number(opts.height), scale: opts.scale && Number(opts.scale), rotateYDeg: opts['rotate-y'] && Number(opts['rotate-y']), pivot: 'none' });
   }
+  if (opts.tint) {
+    const t = String(opts.tint).split(',').map(Number);
+    for (const m of doc.getRoot().listMaterials()) m.setBaseColorFactor([...m.getBaseColorFactor().slice(0, 3).map((c, i) => c * t[i]), 1]);
+  }
+  if (opts.fill) await addFill(doc, String(opts.fill).split(',').map(Number));
   if (doc.getRoot().listAnimations().length) await doc.transform(resample());
   if (!opts['keep-textures']) {
     await doc.transform(prune(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [max, max], quality: Number(opts.quality ?? 88) }));

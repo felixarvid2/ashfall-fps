@@ -90,7 +90,11 @@ export class PropBatcher {
     const key = `${p.asset}|${castShadow ? 1 : 0}`;
     let b = this.batches.get(key);
     if (!b) this.batches.set(key, (b = { asset: p.asset, castShadow, items: [], meshes: null }));
-    b.items.push({ x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw ?? 0, h: height, indoor, sphere: new THREE.Sphere(), matrices: [], level: -1, near: false });
+    const yaw = p.yaw ?? 0;
+    const o = p.modelOffset ?? { x: 0, z: 0 };
+    const x = p.pos.x + o.x * Math.cos(yaw) + o.z * Math.sin(yaw);
+    const z = p.pos.z - o.x * Math.sin(yaw) + o.z * Math.cos(yaw);
+    b.items.push({ x, y: p.pos.y, z, yaw, h: height, indoor, sphere: new THREE.Sphere(), matrices: [], level: -1, near: false });
   }
 
   private realize(b: Batch, source: InstanceLevel[]): void {

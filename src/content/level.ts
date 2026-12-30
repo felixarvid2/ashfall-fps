@@ -501,18 +501,19 @@ const MESAS: [string, number, number, number, number, number, string][] = [
 for (const m of MESAS) mesa(...m);
 
 // Hero landmark: the Meridian freighter hull (collidable cover) mid-Flats; wrecks around it and along the road.
-const wreck = (asset: string, x: number, z: number, h: number, collider: PropDef['collider'], yaw = 0): void => {
-  props.push({ asset, pos: V(x, 0, z), yaw, height: h, collider });
+const wreck = (asset: string, x: number, z: number, h: number, collider: PropDef['collider'], yaw = 0, modelOffset?: PropDef['modelOffset']): void => {
+  props.push({ asset, pos: V(x, 0, z), yaw, height: h, collider, modelOffset });
 };
-wreck('ashfall.props.meridian_freighter', -176, -58, 16, BOXC(27, 12, 12.5), 0.3);
-// Crashed landers / pods / tankers (Ashfall, copied unmodified).
-wreck('ashfall.props.crashed_lander', -118, 38, 3, BOXC(5.4, 2.6, 1.8), 0.5);
-wreck('ashfall.props.crashed_lander', -210, 24, 3, BOXC(5.4, 2.6, 1.8), 2.0);
-wreck('ashfall.props.crashed_lander', -160, -96, 3, BOXC(5.4, 2.6, 1.8), 1.0);
-wreck('ashfall.props.crashed_lander', -112, -64, 3, BOXC(5.4, 2.6, 1.8), -0.6);
-wreck('ashfall.props.crashed_lander', -190, -122, 3, BOXC(5.4, 2.6, 1.8), 0.2);
-wreck('ashfall.props.escape_pod', -134, 60, 1.45, BOXC(4.0, 2.2, 2.8), 0.9);
-wreck('ashfall.props.escape_pod', -150, -126, 1.45, BOXC(4.0, 2.2, 2.8), -0.4);
+// The box is the hull; the engine sticks out behind it, high enough to walk under.
+wreck('ashfall.props.meridian_freighter', -176, -58, 15, BOXC(27, 12, 12.5), 0.3, { x: 3.7, z: 0.8 });
+// Crashed landers, pods and tankers.
+wreck('ashfall.props.crashed_lander', -118, 38, 2.9, BOXC(5.4, 2.6, 1.8), 0.5);
+wreck('ashfall.props.crashed_lander', -210, 24, 2.9, BOXC(5.4, 2.6, 1.8), 2.0);
+wreck('ashfall.props.crashed_lander', -160, -96, 2.9, BOXC(5.4, 2.6, 1.8), 1.0);
+wreck('ashfall.props.crashed_lander', -112, -64, 2.9, BOXC(5.4, 2.6, 1.8), -0.6);
+wreck('ashfall.props.crashed_lander', -190, -122, 2.9, BOXC(5.4, 2.6, 1.8), 0.2);
+wreck('ashfall.props.escape_pod', -134, 60, 2.2, BOXC(4.0, 2.2, 2.8), 0.9);
+wreck('ashfall.props.escape_pod', -150, -126, 2.2, BOXC(4.0, 2.2, 2.8), -0.4);
 wreck('ashfall.props.water_tanker', -124, -22, 3.4, BOXC(5.2, 3.2, 2.4), 0.2);
 wreck('ashfall.props.water_tanker', -148, 6, 3.4, BOXC(5.2, 3.2, 2.4), 1.2);
 wreck('ashfall.props.water_tanker', -102, -92, 3.4, BOXC(5.2, 3.2, 2.4), -0.3);
