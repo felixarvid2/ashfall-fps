@@ -978,11 +978,19 @@ for (const [x, z] of [[74.6, 25], [74.6, -45], [177.4, 25], [177.4, -45]] as con
 }
 
 // ---------------------------------------------------------------------------
-// Landmarks (no collision)
+// Landmarks (no collision, except the crane's legs)
 // ---------------------------------------------------------------------------
 
 landmarks.push({ asset: 'prop.the_pillar', pos: V(0, 0, -310), height: 70 });
 landmarks.push({ asset: 'prop.giant_crane', pos: V(0, 0, -48), height: 35 });
+// The crane itself has no collider; its legs are cover up to the cross beams (the leaning parts above 8.5 m stay open).
+for (const [side, x] of [['w', -13.15], ['e', 12.45]] as const) {
+  for (const [end, dz] of [['n', -9.6], ['s', 9.6]] as const) {
+    box(`col_crane_foot_${side}${end}`, x, 0.75, -48 + dz, 2.5, 1.5, 7, 'invisible');
+    box(`col_crane_leg_${side}${end}`, x, 4.2, -48 + dz - Math.sign(dz) * 0.05, 2.5, 5.4, 3.4, 'invisible');
+  }
+  box(`col_crane_beam_${side}`, x, 7.7, -48, 2.5, 1.6, 18, 'invisible');
+}
 for (const [x, z, h] of [
   [-62, 100, 16], [66, 112, 18], [-66, 20, 17], [64, -12, 16], [-80, -70, 18], [200, -100, 16],
   [-78, -166, 17], [80, -170, 16], [-62, -215, 18], [64, -225, 16], [-40, -300, 19], [44, -296, 18],

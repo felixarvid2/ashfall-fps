@@ -187,6 +187,24 @@ describe('level data', () => {
     expect(L.killY).toBeLessThan(L.bounds.min.y + 15);
   });
 
+  it('the crane legs stop shots and walkers, and leave the ways past them open', () => {
+    const phys = new FakePhysics(L);
+    const g = grid(['yard'], 'slag');
+    const walk = flood(g, { x: 0, y: 0, z: -10 }, 0);
+    for (const x of [-13.15, 12.45]) {
+      for (const z of [-57.6, -38.4]) {
+        for (const y of [2, 4, 6.5]) expect(phys.raycast({ x: 0, y, z }, { x: Math.sign(x), y: 0, z: 0 }, 12)?.dist, `leg ${x},${z} at ${y} m`).toBeCloseTo(Math.abs(x) - 1.25, 1);
+      }
+      // The feet reach further out than the legs.
+      for (const z of [-60.8, -35.2]) expect(phys.raycast({ x: 0, y: 1, z }, { x: Math.sign(x), y: 0, z: 0 }, 12)?.dist, `foot ${x},${z}`).toBeCloseTo(Math.abs(x) - 1.25, 1);
+      // Between the legs of a pair shots pass under the cross beam.
+      expect(phys.raycast({ x: 0, y: 4, z: -50.5 }, { x: Math.sign(x), y: 0, z: 0 }, 16)).toBeNull();
+      // Under the crane, outside it, and beyond both feet.
+      for (const p of [{ x: 0, z: -48 }, { x: x * 1.5, z: -38 }, { x: x * 1.5, z: -60 }, { x, z: -30 }, { x, z: -66 }]) expect(reach(walk, { ...p, y: 0 }), `${p.x},${p.z}`).toBe(true);
+    }
+    for (const p of L.pickups) expect(L.boxes.some((b) => b.id?.startsWith('col_crane') && Math.abs(p.pos.x - b.pos.x) < b.size.x / 2 + 0.5 && Math.abs(p.pos.z - b.pos.z) < b.size.z / 2 + 0.5)).toBe(false);
+  });
+
   it('yard and slag sizes match the brief', () => {
     const floor = (id: string) => L.boxes.find((b) => b.id === `floor_${id}`)!;
     expect(floor('yard').size.x).toBe(70);

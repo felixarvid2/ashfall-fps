@@ -2,7 +2,7 @@
 
 Skriven 2026-12-30, utifrån renderkoden i `src/render/` och skärmbilder från gården, Cinder Flats, Hydroponic Vaults och reläet.
 
-**Status 2026-12-30:** etapp 0, 1, 3 och 4 är byggda. Etapp 2 är delvis klar: gården, Slag Fields och reläet har fått nya material. Bildfrekvensen är ännu inte mätt på ett riktigt grafikkort. Avsnittet "Hur det ser ut i dag" beskriver läget före arbetet.
+**Status 2027-01-01:** etapp 0, 1, 3, 4 och 5 är byggda, och etapp 6–9 är förslag. Etapp 2 är delvis klar: gården, Slag Fields och reläet har fått nya material. Bildfrekvensen är ännu inte mätt på ett riktigt grafikkort. Avsnittet "Hur det ser ut i dag" beskriver läget före arbetet.
 
 ## Kort version
 
@@ -173,7 +173,49 @@ Görs sist. Bättre ljus och material lyfter alla befintliga modeller och visar 
 
 **Kostnad:** 108 krediter av högst 160. Efter ditt ja den 30 december togs 97 av dem från de permanenta krediterna, i stället för att vänta till den 2 januari. Texturerna är 1024 px.
 
-**Kvar att fundera på:** kranens ben har ingen kollision, så de ser ut som skydd men stoppar varken skott eller spelare. Så var det även med den gamla kranen.
+**Kranens ben är skydd** sedan den 1 januari: fötter, ben och tvärbalkar stoppar skott och gående upp till 8,5 m. De lutande delarna ovanför är fortfarande öppna. Testboten klarade slaggfälten i 20 av 24 rundor, mot 21 av 24 utan benen. Dess väntplats flyttades då från mitten av kranen, där benen skymmer sikten, till framför den.
+
+## Förslag: etapp 6–9 (inte påbörjade)
+
+Utgår från nya bilder av alla sektorer och en genomgång av renderkoden den 1 januari. Inget av det kräver Meshy-krediter.
+
+**Först av allt:** kör grafiktestet på RTX 5060-datorn. Etapp 6 och 9 kostar grafikkraft, och svaret avgör hur mycket som får plats.
+
+### Etapp 6: Ytorna i Cinder Flats, Vaults och reläet (stor, syns mest)
+
+Klarar av det som är kvar av etapp 2. Bara 6 av 18 ytmaterial använder den nya ytshadern, och det är de andra som fyller bilden i Cinder och Vaults.
+
+- [ ] **Cinder Flats:** askans vita vågmönster upprepas över hela slätten. Byt till aska i två skalor med normalkarta, mörkare sot, grus och spår.
+- [ ] **Mjuka gränser** mellan väg och aska, jord och kakel, mossa och betong. I dag är de raka streck.
+- [ ] **Vaults:** normal- och roughnesskartor på jord, kakel, mossa och rötter. Väggar, tak och galler kan använda kartor som redan finns. Blöta och torra partier i stället för en jämn yta.
+- [ ] **Reläets däck:** en stor tom yta med samma rostmönster om och om igen, och det är där slutstriden står. Större plåtar, slitna gångstråk, brunnar, kablar och brännmärken.
+
+**Risk:** fler texturer i minnet. Räkna med att etapp 9:s komprimering behövs om startminnet redan är högt.
+
+### Etapp 7: Vapen och träffar (medel, känns mest)
+
+- [ ] **Mynningsljus på omgivningen** för karbinen, hagelvapnet, reservvapnet, Induction Array och Lumen Splicer. I dag lyser bara vapnet självt upp. Styrs av blixtreglaget.
+- [ ] **Rörliga delar:** slutstycke, trumma eller spole som rör sig vid skott och omladdning, plus hylsor och förbrukade celler som faller. Modellerna är gjutna i ett stycke, så delarna byggs med skript. Inga händer.
+- [ ] **Träffmärken på fiender:** glödande hål och sprickor som sitter kvar och mörknar, och olika stänk för kött, plåt och slagg.
+- [ ] **Träffar i världen efter material:** gnistor på plåt, damm på betong, aska i Cinder.
+
+### Etapp 8: Levande miljö (medel)
+
+- [ ] **Vind:** kablar, rankor, banderoller och kranens krok gungar. Räknas i shadern.
+- [ ] **Väder per sektor:** tätare askbyar i Cinder, glöd som driver över slaggen, dropp och fukt i Vaults.
+- [ ] **Modellerade containrar och pelare** på gården och reläet, i stället för rostiga lådor. Byggs med skript.
+- [ ] **Skriptbyggda ersättare** för tankbilen, generatorn, lastlådan och barrikaden.
+- [ ] **Färgvariation i Vaults:** varma nödlampor, kall fukt och blå lumen, så att salarna inte har samma gröna ton.
+
+### Etapp 9: Skärpa, speglingar och minne (medel)
+
+- [ ] **KTX2-komprimering.** Texturerna tar cirka 1,0 GB vid start och 0,1–0,4 GB till per gren. Komprimerat blir det ungefär en fjärdedel.
+- [ ] **Karbinen, hagelvapnet och reservvapnet till 1024 px**, som alla andra modeller. De har 2048 i dag, trots regeln om 1024, och tar cirka 200 MB ihop.
+- [ ] **Mot flimmer:** dämpning av blänk i normalkartor och SMAA som tillval. I dag finns bara MSAA.
+- [ ] **Speglande vatten** i Vaults på Hög och Ultra, i en låg upplösning.
+- [ ] **Kontaktskuggor** för små föremål och fiendernas fötter.
+
+**Föreslagen ordning:** mätning, 6, 7, 8, 9. Komprimeringen i 9 flyttas före 6 om mätningen visar att minnet är trångt.
 
 ## Inte nu
 
@@ -197,4 +239,4 @@ Etapp 0 och 1, och sedan etapp 2 enbart på **gården**. Gården är det första
 
 ## Att bestämma
 
-- **Ska kranens ben få kollision?** De skulle bli skydd i slaggfälten, men det ändrar striden där.
+- **Vilken etapp kommer härnäst?** Förslaget är etapp 6, med Cinder Flats först.

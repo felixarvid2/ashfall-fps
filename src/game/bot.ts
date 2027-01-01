@@ -47,7 +47,7 @@ const ROUTE_SLAG: Waypoint[] = [
   { x: 0, z: 20 },
   { x: 0, z: 6 },
   { x: 0, z: -10 }, // slag trigger
-  { x: 0, z: -45, after: 'slag' },
+  { x: 0, z: -26, after: 'slag' }, // in front of the crane: between its legs the bot waits without seeing who comes
   { x: 0, z: -83, act: 'cache' },
   { x: 0, z: -100 },
   { x: 0, z: -118 },
