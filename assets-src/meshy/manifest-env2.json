@@ -1,0 +1,434 @@
+[
+  {
+    "id": "meshy.props.shipping_container",
+    "file": "meshy/props/shipping_container.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/shipping_container_lod1.glb",
+      "meshy/props/shipping_container_lod2.glb"
+    ],
+    "heightMeters": 2.6,
+    "tris": 9282,
+    "bytes": 308364,
+    "forward": "+z",
+    "role": "Yard: container cover/skyline",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b8f-b25a-76ba-bc3a-4fc321c4dec5",
+      "01a22b90-5dc1-77a6-b8dd-fd43acfba40d"
+    ],
+    "credits": 18,
+    "notes": "Collider box 4.8x2.6x2.6 (x,y,z; long axis X). Doors ajar on one end. Slightly short for a 20ft container; scale z/x 1.2 if desired.",
+    "prompt": "Single original fictional sci-fi industrial prop: a rusted refinery-company shipping container, corrugated steel walls, dark scorched gunmetal with peeling burnt-orange and faded off-white paint, the double doors ajar and slightly open showing dark interior, heavy locking bars, dents and soot. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no letters, no numbers, no hands.",
+    "asset": "shipping_container"
+  },
+  {
+    "id": "meshy.props.forklift",
+    "file": "meshy/props/forklift.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/forklift_lod1.glb",
+      "meshy/props/forklift_lod2.glb"
+    ],
+    "heightMeters": 2.2,
+    "tris": 14008,
+    "bytes": 502768,
+    "forward": "+z",
+    "role": "Yard: abandoned scorched forklift cover",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b8f-ceb0-7690-81e8-6009e806ca83",
+      "01a22b90-63f2-753a-8d3c-df0d4c819cd6"
+    ],
+    "credits": 18,
+    "notes": "Collider box 2.8x2.2x1.2 (long axis X, forks at one end, forks included). Cage roof top at 2.2.",
+    "prompt": "Single original fictional sci-fi industrial prop: an abandoned heavy industrial forklift truck, scorched and rusted dark gunmetal body with worn burnt-orange hazard paint, raised fork tines, cage roof, chunky tires, burnt seat, soot stains. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no letters, no hands, no people.",
+    "asset": "forklift"
+  },
+  {
+    "id": "meshy.props.pallet_stack",
+    "file": "meshy/props/pallet_stack.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/pallet_stack_lod1.glb",
+      "meshy/props/pallet_stack_lod2.glb"
+    ],
+    "heightMeters": 2,
+    "tris": 12032,
+    "bytes": 514068,
+    "forward": "+z",
+    "role": "Yard: stacked crates on pallet",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b8f-e522-7690-87a8-3ca2d755a948",
+      "01a22b91-3903-7761-b8fd-bb27c0e1a434"
+    ],
+    "credits": 18,
+    "notes": "Collider box 0.9x2.0x0.87. Tall strapped crate tower; waist-high lower crate reads as cover, stack tapers.",
+    "prompt": "Single original fictional sci-fi industrial prop: a stack of heavy cargo crates on wooden pallets, steel-banded dark scorched gunmetal and rust crates of mixed sizes, tied down with worn yellow-orange cargo straps, scuffed hazard paint corners. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no letters, no numbers, no hands.",
+    "asset": "pallet_stack"
+  },
+  {
+    "id": "meshy.props.ore_hopper",
+    "file": "meshy/props/ore_hopper.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/ore_hopper_lod1.glb",
+      "meshy/props/ore_hopper_lod2.glb"
+    ],
+    "heightMeters": 4,
+    "tris": 13077,
+    "bytes": 532556,
+    "forward": "+z",
+    "role": "Yard: tall ore hopper on legs",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b91-d4bc-712d-968a-8615cb266b99",
+      "01a22b92-5fc0-76b3-8ada-985c9fdb8018"
+    ],
+    "credits": 18,
+    "notes": "Collider: four leg boxes ~0.3x4x0.3 at corners (span ~2.0x2.0) or one box 2.26x4x2.25 blocking only below 2 m. Ladder on one leg. Orange glow inside is baked albedo only.",
+    "prompt": "Single original fictional sci-fi industrial prop: a tall ore hopper with a funnel chute standing on four steel legs with cross bracing, riveted dark scorched gunmetal and rust body, worn burnt-orange hazard stripes, a small access ladder on one leg, soot and ore dust stains. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no letters, no hands.",
+    "asset": "ore_hopper"
+  },
+  {
+    "id": "meshy.props.slag_heap",
+    "file": "meshy/props/slag_heap.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/slag_heap_lod1.glb",
+      "meshy/props/slag_heap_lod2.glb"
+    ],
+    "heightMeters": 1.1,
+    "tris": 8300,
+    "bytes": 640344,
+    "forward": "+z",
+    "role": "Slag Fields: cooled slag mound with molten cracks",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b91-f28c-7380-89f7-1ab12a02927c",
+      "01a22b92-65b5-73fc-892c-be3687faa9a7"
+    ],
+    "credits": 18,
+    "notes": "Collider cylinder r1.4 h1.1 (mound, base ~2.9 m). Glowing cracks are baked albedo; emissive map hint: threshold orange pixels if desired.",
+    "prompt": "Single original fictional sci-fi environment prop: a mound of cooled black volcanic industrial slag, rough jagged glassy dark crust with a network of glowing molten orange cracks, a few rusted metal scraps embedded, wide base. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands.",
+    "asset": "slag_heap"
+  },
+  {
+    "id": "meshy.props.slag_boulder",
+    "file": "meshy/props/slag_boulder.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/slag_boulder_lod1.glb",
+      "meshy/props/slag_boulder_lod2.glb"
+    ],
+    "heightMeters": 1.5,
+    "tris": 6295,
+    "bytes": 343656,
+    "forward": "+z",
+    "role": "Slag Fields: slag boulder cover",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b92-bd2a-7163-b8cb-34b14b81c875",
+      "01a22b92-fa80-74ba-902a-217f5459f4a8"
+    ],
+    "credits": 18,
+    "notes": "Collider sphere/cylinder r0.77 h1.5. Dark glassy rock with faint orange veins.",
+    "prompt": "Single original fictional sci-fi environment prop: one large cooled slag boulder, rounded lumpy rock of black glassy industrial slag with rust-orange streaks, a few thin dull orange glowing cracks, rough pitted surface. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands.",
+    "asset": "slag_boulder"
+  },
+  {
+    "id": "meshy.props.mine_cart",
+    "file": "meshy/props/mine_cart.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/mine_cart_lod1.glb",
+      "meshy/props/mine_cart_lod2.glb"
+    ],
+    "heightMeters": 1.2,
+    "tris": 9850,
+    "bytes": 389228,
+    "forward": "+z",
+    "role": "Slag Fields: mine cart on rail stub",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b93-bd9d-746e-955b-13bbe41381b5",
+      "01a22b94-4016-72f8-afcd-754e1b37c245"
+    ],
+    "credits": 18,
+    "notes": "Collider box 1.6x1.2x0.94 (long axis X; tipped bucket, rail stub, slag spill at front).",
+    "prompt": "Single original fictional sci-fi industrial prop: a heavy steel ore mine cart tipped slightly on a short section of iron rail track with wooden sleepers, rusted dark scorched gunmetal bucket with rivets and burnt-orange paint wear, spilled lumps of black cooled slag at the front. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands.",
+    "asset": "mine_cart"
+  },
+  {
+    "id": "meshy.props.crane_hook",
+    "file": "meshy/props/crane_hook.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/crane_hook_lod1.glb",
+      "meshy/props/crane_hook_lod2.glb"
+    ],
+    "heightMeters": 2.5,
+    "tris": 14236,
+    "bytes": 587660,
+    "forward": "+z",
+    "role": "Slag Fields: fallen crane hook block with chain",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b94-bbca-7417-b1c4-d7e23f34a7a7",
+      "01a22b95-4e14-73ac-9336-565d4706280d"
+    ],
+    "credits": 18,
+    "notes": "Collider cylinder r0.9 h2.5 (hook block 1.9x2.2 footprint with coiled chain at base). Thin wire stubs at top may alias; fine at distance.",
+    "prompt": "Single original fictional sci-fi industrial prop: a giant overhead crane hook block lying on the ground, massive forged steel double hook with a heavy pulley housing painted worn burnt-orange and hazard yellow-black, thick rusted chain links and wire rope coiled beside it, soot and scorch marks. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands.",
+    "asset": "crane_hook"
+  },
+  {
+    "id": "meshy.props.broken_pipe",
+    "file": "meshy/props/broken_pipe.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/broken_pipe_lod1.glb",
+      "meshy/props/broken_pipe_lod2.glb"
+    ],
+    "heightMeters": 2.4,
+    "tris": 11842,
+    "bytes": 402688,
+    "forward": "+z",
+    "role": "Slag Fields: broken pipeline on supports",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b95-53cf-75bb-afd1-eaf512e6a5db",
+      "01a22b96-272f-7758-b0e3-59a02946ac1f"
+    ],
+    "credits": 18,
+    "notes": "Collider box 8.2x2.4x2.8 on supports (long axis X); torn open at one end - player can see in. Consider two cradle boxes + pipe cylinder r1.2 for walk-under gap.",
+    "prompt": "Single original fictional sci-fi industrial prop: a large broken pipeline section, a thick rusted steel pipe about two metres wide resting on two concrete-and-steel support cradles, one end torn open with jagged split edges, flange rings with bolts, scorched dark gunmetal with burnt-orange rust streaks and a few hazard paint marks. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands.",
+    "asset": "broken_pipe"
+  },
+  {
+    "id": "meshy.props.antenna_array",
+    "file": "meshy/props/antenna_array.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/antenna_array_lod1.glb",
+      "meshy/props/antenna_array_lod2.glb"
+    ],
+    "heightMeters": 3,
+    "tris": 13601,
+    "bytes": 474708,
+    "forward": "+z",
+    "role": "Relay approach: antenna cluster",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b96-2d95-76f0-90a8-88b15f5e611b",
+      "01a22b96-b229-75aa-917f-b5510c4bcaa9"
+    ],
+    "credits": 18,
+    "notes": "Collider box 1.04x3.0x1.03 (slender; lattice mast + whips + 2 dishes + equipment box). Dish at top.",
+    "prompt": "Single original fictional sci-fi industrial prop: a cluster of antenna masts and small parabolic dishes mounted together on one heavy steel base plate, a tall central lattice mast with three shorter whip antennas and two dishes angled in different directions, small equipment box at the base, scorched dark gunmetal with chipped off-white ceramic insulators, rust, a few sickly green indicator lights. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands.",
+    "asset": "antenna_array"
+  },
+  {
+    "id": "meshy.props.transformer",
+    "file": "meshy/props/transformer.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/transformer_lod1.glb",
+      "meshy/props/transformer_lod2.glb"
+    ],
+    "heightMeters": 2.2,
+    "tris": 11624,
+    "bytes": 421816,
+    "forward": "+z",
+    "role": "Relay approach: transformer with Lumen crystals",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b96-b72a-7368-a1c8-aa42012d705c",
+      "01a22b97-1e28-7618-a8bb-bfcb5b4c5753"
+    ],
+    "credits": 18,
+    "notes": "Collider box 1.77x2.2x1.33. Crystals baked in; Lumen green emissive hint on crystal pixels.",
+    "prompt": "Single original fictional sci-fi industrial prop: a large electrical transformer box on short legs with ribbed cooling fins and ceramic insulator bushings on top, scorched dark gunmetal with rust and chipped off-white paint, cracked casing with translucent sickly green crystal clusters growing out of the side and top. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands.",
+    "asset": "transformer"
+  },
+  {
+    "id": "meshy.props.cable_bundle",
+    "file": "meshy/props/cable_bundle.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/cable_bundle_lod1.glb",
+      "meshy/props/cable_bundle_lod2.glb"
+    ],
+    "heightMeters": 0.5,
+    "tris": 8937,
+    "bytes": 378312,
+    "forward": "+z",
+    "role": "Relay approach: cable bundle on tray (floor clutter)",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b97-807a-753d-8e32-a37399481773",
+      "01a22b98-b647-75f7-b09c-950425984ce5"
+    ],
+    "credits": 18,
+    "notes": "Collider box 1.35x0.5x0.57 (low, step-over). Brief asked ~1 m: long dimension is 1.35; scale up 1.5x for a bigger trunk run.",
+    "prompt": "Single original fictional sci-fi industrial prop: thick bundled power cables, several fat black and dark grey rubber-sheathed cables bundled with steel clamps, laid over an open steel cable tray with a few frayed ends hanging off one side, short straight section, worn burnt-orange cable tags without writing. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands.",
+    "asset": "cable_bundle"
+  },
+  {
+    "id": "meshy.props.server_cabinet",
+    "file": "meshy/props/server_cabinet.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/server_cabinet_lod1.glb",
+      "meshy/props/server_cabinet_lod2.glb"
+    ],
+    "heightMeters": 2,
+    "tris": 2180,
+    "bytes": 271088,
+    "forward": "+z",
+    "role": "Relay approach: relay electronics cabinet",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b98-bac1-72a1-badd-d8e14a5fc9d8",
+      "01a22b99-06df-739b-b10a-fb4f69c16e1e"
+    ],
+    "credits": 18,
+    "notes": "Collider box 1.13x2.0x1.0 (doors open on one side, open face ~ +Z side in raw orientation). Only 2.2k tris (smart topology) - low but reads fine. Green LEDs baked.",
+    "prompt": "Single original fictional sci-fi industrial prop: a tall weatherproof relay electronics cabinet standing on a base plate, scorched dark gunmetal with chipped off-white panels and rust, both front doors swung open revealing rack-mounted equipment modules with a few sickly green indicator lights and bundled wires, vented side panels. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no letters, no hands.",
+    "asset": "server_cabinet"
+  },
+  {
+    "id": "meshy.props.sandbag_wall",
+    "file": "meshy/props/sandbag_wall.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/sandbag_wall_lod1.glb",
+      "meshy/props/sandbag_wall_lod2.glb"
+    ],
+    "heightMeters": 1.2,
+    "tris": 10043,
+    "bytes": 295824,
+    "forward": "+z",
+    "role": "Relay approach: recovery team barricade",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b99-0d5c-758e-853e-7aff50409b35",
+      "01a22b99-dd31-751f-a93a-a4d47222c5f0"
+    ],
+    "credits": 18,
+    "notes": "Collider box 2.5x1.2x1.15 (steel plate is the tallest part, bags ~0.8 m).",
+    "prompt": "Single original fictional sci-fi prop: an improvised defensive barricade, a low wall of stacked tan and grey sandbags with a dented steel plate propped against the front as a shield, scuffed, dusty and soot-stained, small hazard-orange tape scrap. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no hands, no people.",
+    "asset": "sandbag_wall"
+  },
+  {
+    "id": "meshy.props.landing_beacon",
+    "file": "meshy/props/landing_beacon.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/landing_beacon_lod1.glb",
+      "meshy/props/landing_beacon_lod2.glb"
+    ],
+    "heightMeters": 1.6,
+    "tris": 9905,
+    "bytes": 473972,
+    "forward": "+z",
+    "role": "Extraction: landing beacon",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b99-e34d-74a6-8453-65200acd2908",
+      "01a22b9a-6e77-7727-9181-ac416878d820"
+    ],
+    "credits": 18,
+    "notes": "Collider cylinder r0.3 h1.6 (tripod base 0.6 m). Amber strobe dome baked, unlit; add point light + emissive on dome in-game.",
+    "prompt": "Single original fictional sci-fi prop: a deployable landing beacon on a folding steel tripod, a cylindrical dark gunmetal and chipped off-white housing with a clear amber strobe dome on top (unlit), a small antenna, carry handle and a few indicator lights, burnt-orange hazard bands, scuffed and dusty. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no letters, no hands.",
+    "asset": "landing_beacon"
+  },
+  {
+    "id": "meshy.props.equipment_crates",
+    "file": "meshy/props/equipment_crates.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/equipment_crates_lod1.glb",
+      "meshy/props/equipment_crates_lod2.glb"
+    ],
+    "heightMeters": 1,
+    "tris": 6522,
+    "bytes": 333576,
+    "forward": "+z",
+    "role": "Extraction: recovery gear case stack",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b9a-73be-76ec-ab05-97f3908797e6",
+      "01a22b9b-0194-74d2-9986-b873215b73ef"
+    ],
+    "credits": 18,
+    "notes": "Collider box 0.94x1.0x0.81. Teal strip lights baked.",
+    "prompt": "Single original fictional sci-fi prop: three stacked rugged hard-shell equipment gear cases of different sizes, matte dark gunmetal polymer with chipped off-white corners, metal latches, carry handles, and thin teal stripe, one case slightly ajar, scuffed and dusty. Three-quarter view, whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no letters, no hands.",
+    "asset": "equipment_crates"
+  },
+  {
+    "id": "meshy.props.burnt_effigy_cage",
+    "file": "meshy/props/burnt_effigy_cage.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/burnt_effigy_cage_lod1.glb",
+      "meshy/props/burnt_effigy_cage_lod2.glb"
+    ],
+    "heightMeters": 1.8,
+    "tris": 9841,
+    "bytes": 290904,
+    "forward": "+z",
+    "role": "Smelter lore: hanging iron cage with burnt bundle",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b9b-06b1-77be-af19-c05d7f2bb715",
+      "01a22b9b-940c-729f-9b7f-bf235b0c5a77"
+    ],
+    "credits": 18,
+    "notes": "Hanging cage with chain; pivot is at cage-bottom/ground, so place at y such that chain top meets ceiling/gantry or hang from a pole. Collider cylinder r0.45 h1.2 if grounded. No gore: charred cloth bundle only.",
+    "prompt": "Single original fictional dark-industrial cult prop: a hanging iron cage shaped like a rounded lantern-cage made of rusted black iron bars and rings, with a short chain at the top, containing a charred scorched bundle of burnt cloth and rope (no figure, no bones, no body), soot stains and ember-dark scorch marks. Whole object visible, isolated on plain light grey background, neutral studio lighting, no text, no logos, no symbols, no hands.",
+    "asset": "burnt_effigy_cage"
+  },
+  {
+    "id": "meshy.props.smelter_banner",
+    "file": "meshy/props/smelter_banner.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/props/smelter_banner_lod1.glb",
+      "meshy/props/smelter_banner_lod2.glb"
+    ],
+    "heightMeters": 4,
+    "tris": 11808,
+    "bytes": 379404,
+    "forward": "+z",
+    "role": "Smelter lore: scorched flame banner on iron pole",
+    "conceptModel": "nano-banana",
+    "meshModel": "meshy-t2.5 (smart-topology)",
+    "tasks": [
+      "01a22b9b-9966-7558-8aeb-a3d56ea22d38",
+      "01a22b9c-401b-7321-8056-c00781d0f8f7"
+    ],
+    "credits": 18,
+    "notes": "Collider cylinder r0.25 h4 (pole+base; cloth not solid). Flame emblem, no text. Cloth is thin; double-sided material.",
+    "prompt": "Single original fictional dark-industrial cult prop: a tall rusted iron banner pole standing on a heavy square iron base, with a crossbar at the top from which hangs a long scorched torn dark cloth banner with a simple stylized orange flame emblem painted on it, charred frayed edges, iron finial on top. No letters, no text. Whole object visible, isolated on plain light grey background, neutral studio lighting, no hands, no people.",
+    "asset": "smelter_banner"
+  }
+]

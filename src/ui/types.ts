@@ -1,3 +1,4 @@
+import type { Quality, ShadowQuality } from '../render/quality';
 import type { DraftOffer, MainWeaponId, Rarity, WeaponId } from '../sim/types';
 
 export interface Settings {
@@ -7,10 +8,18 @@ export interface Settings {
   masterVolume: number; // 0..1
   sfxVolume: number;
   ambienceVolume: number;
+  musicVolume: number;
   cameraBob: number; // 0..1
   screenShake: number; // 0..1
   flashIntensity: number; // 0..1
   renderScale: number; // 0.5 .. 1
+  /** Graphics preset; see src/render/quality.ts. */
+  quality: Quality;
+  ao: boolean;
+  bloom: number; // 0..1, 0 = off
+  shadows: ShadowQuality;
+  /** Lower the render scale automatically while frames miss the display's target. */
+  autoScale: boolean;
   showDebug: boolean;
 }
 
@@ -50,6 +59,8 @@ export interface HudModel {
   relayProgress: number | null; // 0..1
   interactPrompt: string | null;
   lowAmmo: boolean;
+  /** Weapon-specific meter (lance charge, array heat / vent, splicer links). */
+  gauge?: { label: string; value: number; tone: 'charge' | 'full' | 'heat' | 'alarm' | 'link' } | null;
   slots: { id: WeaponId; name: string; locked: boolean; active: boolean }[];
 }
 
@@ -67,6 +78,14 @@ export interface DebugModel {
   cards: string[];
   drawCalls: number;
   triangles: number;
+  /** GPU time of recent frames; null without EXT_disjoint_timer_query_webgl2. */
+  gpuP50: number | null;
+  gpuP95: number | null;
+  /** Effective size of the 3D frame in pixels. */
+  width: number;
+  height: number;
+  /** Auto scale factor on top of the render scale setting. */
+  dynamicScale: number;
 }
 
 export interface CardView {

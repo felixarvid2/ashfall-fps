@@ -1,0 +1,17 @@
+{
+ "pilot": 240,
+ "weapons": 290,
+ "enemies": 340,
+ "props": 620,
+ "art2d": 200,
+ "env2": 330,
+ "later2": 230,
+ "art2d_b": 70,
+ "final": 74,
+ "cinder": 400,
+ "enemies2": 1600,
+ "vaults": 850,
+ "weapons2": 450,
+ "art2d_c": 330,
+ "etapp5": 160
+}

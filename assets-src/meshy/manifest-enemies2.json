@@ -1,0 +1,504 @@
+[
+  {
+    "id": "meshy.enemies.vine_stalker",
+    "file": "meshy/enemies/vine_stalker.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.95,
+    "tris": 6500,
+    "bytes": 1038440,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "run_fast_3_inplace",
+      "run": "run_fast_3_inplace",
+      "attack": "Left_Slash",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Vine Stalker (Vaults ambusher)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c5-d69f-7353-9c44-34d4adebdc9a",
+      "01a2c1c7-5033-7522-bd1a-6f1af4e2b99a",
+      "01a2c1ca-61f3-71df-b13e-012c9d0d9153",
+      "01a2c1ca-f6ec-76ab-945b-9f98eccb8632"
+    ],
+    "credits": 59,
+    "notes": "dormant pose: CrouchLookAroundBow"
+  },
+  {
+    "id": "meshy.enemies.spore_carrier",
+    "file": "meshy/enemies/spore_carrier.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.9,
+    "tris": 6500,
+    "bytes": 801280,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Chest_Pound_Taunt",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Spore Carrier (area denial)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c5-dd0f-7467-8fe7-c9697f94f306",
+      "01a2c1c7-58ac-711c-9499-3190eee0f5d8",
+      "01a2c1ca-7599-71a6-a409-4045670c5758",
+      "01a2c1ca-f97f-762e-a97f-26cfd92a0e9a"
+    ],
+    "credits": 56,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.root_hound",
+    "file": "meshy/enemies/root_hound.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.15,
+    "tris": 6500,
+    "bytes": 1009016,
+    "forward": "+z",
+    "clips": {
+      "idle": "wolf_idle_fight",
+      "walk": "wolf_walk_forward",
+      "run": "wolf_run_fight_forward",
+      "attack": "wolf_jump_start",
+      "death": "wolf_dead"
+    },
+    "role": "Root Hound (snaring pack runner)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c5-e387-7157-9cd9-f057e001e59d",
+      "01a2c1c7-6144-758b-bc1a-875dc41c74a3",
+      "01a2c1ca-8724-72d6-a120-22e89ec41f46",
+      "01a2c1ca-fc3d-72a5-99c2-b0bfff658358"
+    ],
+    "credits": 56,
+    "notes": "quadruped rig"
+  },
+  {
+    "id": "meshy.enemies.vault_matriarch",
+    "file": "meshy/enemies/vault_matriarch.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 4.2,
+    "tris": 20000,
+    "bytes": 1110784,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Heavy_Hammer_Swing",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Vault Matriarch (Vaults mini-boss)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c7-1a14-779e-9714-a937392f248d",
+      "01a2c1ca-50d6-709a-a28a-f2650ad451a2",
+      "01a2c1cb-8469-70ca-837e-9d94cfea949b",
+      "01a2c1cd-b81f-700d-8c6a-c0954fd62603"
+    ],
+    "credits": 59,
+    "notes": "eruption: Charged_Ground_Slam; call: Chest_Pound_Taunt"
+  },
+  {
+    "id": "meshy.enemies.pyre_colossus",
+    "file": "meshy/enemies/pyre_colossus.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 4.2,
+    "tris": 20000,
+    "bytes": 1060036,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Charged_Spell_Cast",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Pyre Colossus (relay boss pool)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1c7-1f9b-76da-ab97-816525dffe1b",
+      "01a2c1ca-5a26-7778-9aad-10650bf83980",
+      "01a2c1cb-9632-7104-9ff2-d4546637050b",
+      "01a2c1cd-baf8-700d-804e-2efd9e8a963d"
+    ],
+    "credits": 59,
+    "notes": "shock: Charged_Ground_Slam; call: Chest_Pound_Taunt"
+  },
+  {
+    "id": "meshy.enemies.cinder_walker",
+    "file": "meshy/enemies/cinder_walker.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.75,
+    "tris": 6500,
+    "bytes": 854968,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "run": "Run_02",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Ash-crusted walker skin (Cinder Flats)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1cf-fc2e-7043-b75e-264961a46447",
+      "01a2c1d2-39bb-755c-8c5d-714a7d8a36c4",
+      "01a2c1d7-f535-7008-ad38-35effaf05c69",
+      "01a2c1dd-333f-7486-b499-4204c8191053"
+    ],
+    "credits": 59,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.slag_walker",
+    "file": "meshy/enemies/slag_walker.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.75,
+    "tris": 6500,
+    "bytes": 816544,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "run": "Run_02",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Molten slag walker skin (Slag Fields)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c1d0-09a0-770b-a3ab-2cbe869c5c8f",
+      "01a2c1d2-41c7-7388-9f18-6d1c8203b878",
+      "01a2c1d8-0a23-7735-b5dd-ba2d0da1cc45",
+      "01a2c1dd-35cc-71a0-8914-57046637165c"
+    ],
+    "credits": 59,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.slag_brute",
+    "file": "meshy/enemies/slag_brute.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.3,
+    "tris": 6500,
+    "bytes": 824768,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Shield_Push_Left",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Slag Brute (Slag Fields shielded heavy)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c22e-3f0f-7590-a4c5-405e997f3093",
+      "01a2c22e-efa0-7228-a288-09f073760939",
+      "01a2c231-2b39-701c-bc97-dbddbc4b709e",
+      "01a2c232-ba8b-74a7-9c94-4fbb50e8d5e8"
+    ],
+    "credits": 56,
+    "notes": "the mesh came out without the concept shield; the door slab is built in code (render/enemies.ts)"
+  },
+  {
+    "id": "meshy.enemies.ash_lancer",
+    "file": "meshy/enemies/ash_lancer.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.4,
+    "tris": 6500,
+    "bytes": 751292,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stylish_Walk_inplace",
+      "attack": "Cowboy_Quick_Draw_Shooting",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Ash Lancer (Cinder Flats marksman)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c22e-4c1c-735f-9a3f-9d41f8a60272",
+      "01a2c22e-fa12-730f-8111-9ece5cda0796",
+      "01a2c231-3e39-7172-977a-9eed2b24c489",
+      "01a2c232-bda9-741f-8b5d-8c6fcad6077f"
+    ],
+    "credits": 56,
+    "notes": "tell: Cowboy_Quick_Draw_Shooting"
+  },
+  {
+    "id": "meshy.enemies.crucible_sow",
+    "file": "meshy/enemies/crucible_sow.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 4,
+    "tris": 20000,
+    "bytes": 1006568,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Charged_Spell_Cast",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Crucible Sow (Slag Fields mini-boss)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c22e-4593-7131-9837-937377d0c131",
+      "01a2c22f-0424-70f7-bfbf-706dc245f1d7",
+      "01a2c231-502a-7389-b1ec-eaf94dafc5c5",
+      "01a2c232-c012-7271-a7bc-2fe9a23fb8fa"
+    ],
+    "credits": 59,
+    "notes": "pour: Charged_Spell_Cast; slam: Charged_Ground_Slam; call: Chest_Pound_Taunt"
+  },
+  {
+    "id": "meshy.enemies.ash_bombard",
+    "file": "meshy/enemies/ash_bombard.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 4.2,
+    "tris": 20000,
+    "bytes": 1148620,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Charged_Spell_Cast",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Dune Bombard (Cinder Flats mini-boss)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c22e-52ee-7363-ac53-8e9e60b440b4",
+      "01a2c22f-0c93-711f-a04f-1934f21fda6c",
+      "01a2c231-6271-71a9-a3fa-c2b6de955fd7",
+      "01a2c232-c304-774f-b8ab-fb57611559f5"
+    ],
+    "credits": 59,
+    "notes": "barrage: Charged_Spell_Cast; vent: Charged_Ground_Slam; call: Chest_Pound_Taunt"
+  },
+  {
+    "id": "enemy.loader",
+    "file": "meshy/enemies/cargo_loader.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 3.2,
+    "tris": 20000,
+    "bytes": 1368440,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Heavy_Hammer_Swing",
+      "slam": "Charged_Ground_Slam",
+      "call": "Chest_Pound_Taunt",
+      "death": "Fall_Dead_from_Abdominal_Injury"
+    },
+    "role": "Cargo Loader boss (remake)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c291-7a79-76e0-b1c1-97b5df553180",
+      "01a2c292-1b5d-7130-aa88-e36c54f47c0b",
+      "01a2c294-f831-77bd-a2bd-908a0ea62aed",
+      "01a2c295-9073-76a5-939f-7666dda9fd88"
+    ],
+    "credits": 59,
+    "notes": "replaces the pre-Meshy static enemies/cargo_loader.glb; sweep, slam and call clips are picked render-side"
+  },
+  {
+    "id": "enemy.walker",
+    "file": "meshy/enemies/refinery_walker.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.75,
+    "tris": 6500,
+    "bytes": 798068,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead",
+      "run": "Run_02"
+    },
+    "role": "Scorched Walker base skin (remake)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c291-87dc-7598-91c0-cd79d6bbac33",
+      "01a2c292-b785-75a6-a90c-d116b315d26c",
+      "01a2c295-9387-77d9-b285-3d704c548546",
+      "01a2c297-badd-731f-9715-ca14e574b2ad"
+    ],
+    "credits": 59,
+    "notes": "replaces the pre-Meshy enemies/infected_colonist.glb"
+  },
+  {
+    "id": "meshy.enemies.slag_foreman",
+    "file": "meshy/enemies/slag_foreman.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.5,
+    "tris": 6500,
+    "bytes": 851404,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Slag Fields elite (damage-reducing aura)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c291-923c-7654-9cff-fd27d77fef0c",
+      "01a2c292-bebf-714d-b5c0-e7171878e9c5",
+      "01a2c295-ae56-750e-928c-01c20fc0bdcb",
+      "01a2c297-bdb4-7771-8e12-4826c8c10842"
+    ],
+    "credits": 56,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.ash_broodback",
+    "file": "meshy/enemies/ash_broodback.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.3,
+    "tris": 6500,
+    "bytes": 675468,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Slow_Orc_Walk_inplace",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Cinder Flats elite (splits into crawlers)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c292-0deb-74df-a4da-13449d6772d0",
+      "01a2c295-0d9e-719d-abae-f6935583102c",
+      "01a2c297-c045-77f8-8ffd-6de04ebc13ce",
+      "01a2c299-189f-7258-972c-2e632cf8fea2"
+    ],
+    "credits": 56,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.graft_tender",
+    "file": "meshy/enemies/graft_tender.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 2.2,
+    "tris": 6500,
+    "bytes": 822400,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Stumble_Walk_inplace",
+      "attack": "Attack",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Vaults elite (regrows health)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c292-1417-759b-9341-c7c34289d3d9",
+      "01a2c292-c59a-7502-aeb0-0a753c063a48",
+      "01a2c295-1788-71b6-91f3-53df3078f201",
+      "01a2c297-d31b-77ce-afbe-6bd05fe261dc",
+      "01a2c299-1b8e-7659-b54d-22a979879da0"
+    ],
+    "credits": 62,
+    "notes": "concept re-rolled once (first came out as line art)"
+  },
+  {
+    "id": "meshy.enemies.signal_warden",
+    "file": "meshy/enemies/signal_warden.glb",
+    "kind": "model",
+    "lods": [
+      "meshy/enemies/signal_warden_lod1.glb",
+      "meshy/enemies/signal_warden_lod2.glb"
+    ],
+    "heightMeters": 4.2,
+    "tris": 20000,
+    "bytes": 999768,
+    "forward": "+z",
+    "clips": {},
+    "role": "Signal Warden (relay boss pool), hovering, procedural motion",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c2e8-06cc-7303-a187-39797940f129",
+      "01a2c2e8-869e-730b-a462-8c51f9ed7ba3"
+    ],
+    "credits": 36,
+    "notes": ""
+  },
+  {
+    "id": "meshy.enemies.ash_sapper",
+    "file": "meshy/enemies/ash_sapper.glb",
+    "kind": "skinned",
+    "lods": [],
+    "heightMeters": 1.85,
+    "tris": 6500,
+    "bytes": 460140,
+    "forward": "+z",
+    "clips": {
+      "idle": "Idle",
+      "walk": "Run_02",
+      "run": "Run_02",
+      "attack": "Male_Bend_Over_Pick_Up",
+      "hit": "Hit_Reaction",
+      "death": "Dead"
+    },
+    "role": "Ash Sapper (relay approach mine layer)",
+    "conceptModel": "nano-banana-2",
+    "meshModel": "meshy-7.5",
+    "tasks": [
+      "01a2c2e8-0a4b-7579-a00c-2652909dd890",
+      "01a2c2e8-91b3-72db-83f1-b75c3002939a",
+      "01a2c2ea-75b9-7239-a9ed-72c064584453",
+      "01a2c2ea-ccd9-7030-a95d-0cecd07b61d8"
+    ],
+    "credits": 56,
+    "notes": ""
+  }
+]

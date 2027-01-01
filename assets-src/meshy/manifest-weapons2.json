@@ -1,0 +1,146 @@
+[
+ {
+  "id": "meshy.weapons.shear_caster",
+  "file": "meshy/weapons/shear_caster.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.903,
+   1.072,
+   0.489
+  ],
+  "tris": 30000,
+  "bytes": 2314824,
+  "forward": "-x",
+  "role": "Shear Caster held viewmodel (Slag Fields rack; ricocheting saw blades)",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c22d-e16c-7392-b3c9-9ee20bf0005c",
+   "01a2c22f-27ca-751d-af27-9bdfaa28304b"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/shear_caster.webp"
+ },
+ {
+  "id": "meshy.weapons.tow_harpoon",
+  "file": "meshy/weapons/tow_harpoon.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.904,
+   0.696,
+   0.246
+  ],
+  "tris": 30000,
+  "bytes": 2473848,
+  "forward": "-x",
+  "role": "Tow Harpoon held viewmodel (Cinder Flats rack; winch harpoon)",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c22d-e51f-7450-9b28-1a775bc6d1d2",
+   "01a2c22f-3061-7498-8453-4c3848fb5353"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/tow_harpoon.webp"
+ },
+ {
+  "id": "meshy.weapons.service_emitter",
+  "file": "meshy/weapons/service_emitter.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.903,
+   1.217,
+   0.362
+  ],
+  "tris": 30000,
+  "bytes": 2183756,
+  "forward": "-x",
+  "role": "Service Emitter (backup, Q): compact pulse tool; replaces the 2026-11-30 wrist gauntlet",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c22d-e81d-7605-9422-7988ee13c88c",
+   "01a2c22f-3903-70cf-b295-d3c18abbab3d"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/service_emitter.webp"
+ },
+ {
+  "id": "meshy.weapons.undertow_driver",
+  "file": "meshy/weapons/undertow_driver.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.903,
+   1.009,
+   0.491
+  ],
+  "tris": 30000,
+  "bytes": 2538752,
+  "forward": "-x",
+  "role": "Undertow Driver held viewmodel (relay approach rack; gravity well)",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c286-ef37-7340-b848-799293b015d3",
+   "01a2c287-5118-766b-a8be-cf9e0d278167"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/undertow_driver.webp"
+ },
+ {
+  "id": "meshy.weapons.flak_culverin",
+  "file": "meshy/weapons/flak_culverin.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.904,
+   0.818,
+   0.472
+  ],
+  "tris": 30000,
+  "bytes": 2283372,
+  "forward": "-x",
+  "role": "Flak Culverin held viewmodel (Conveyor Yard rack; airburst)",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c286-f390-701e-9beb-67bca063d606",
+   "01a2c287-58ab-7141-b0e7-6e30cb3bf098"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X, bbox-centre pivot, 2048px WebP. Concept: assets-src/meshy/concepts/flak_culverin.webp"
+ },
+ {
+  "id": "meshy.weapons.arc_scattergun",
+  "file": "meshy/weapons/arc_scattergun.glb",
+  "kind": "model",
+  "lods": [],
+  "heightMeters": null,
+  "boundsModelUnits": [
+   1.905,
+   0.801,
+   0.28
+  ],
+  "tris": 30000,
+  "bytes": 2074112,
+  "forward": "-x",
+  "role": "Arc Scattergun held viewmodel (quality re-roll of the pilot mesh)",
+  "conceptModel": "nano-banana-2",
+  "meshModel": "meshy-7.5 remesh 30000 enable_pbr, 2k textures",
+  "tasks": [
+   "01a2c2b0-827d-70ec-9436-c1105639d375",
+   "01a2c2b0-db5b-7311-a667-40d394ebdd22"
+  ],
+  "credits": 36,
+  "notes": "Barrel along X, muzzle at -X. Concept: assets-src/meshy/concepts/arc_scattergun.webp"
+ }
+]
